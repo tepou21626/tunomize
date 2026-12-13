@@ -1,0 +1,187 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/core/track_title_widget.dart';
+import 'package:tunomize/ui/player/player_view_model.dart';
+
+class MiniPlayerView extends StatefulWidget {
+  const MiniPlayerView({super.key});
+
+  static const Map<TrackStatus, Icon> PLAY_BUTTON_ICONS = {
+    TrackStatus.PAUSED: Icon(Icons.play_arrow),
+    TrackStatus.PLAYING: Icon(Icons.pause),
+  };
+
+  static const Icon DEFAULT_PLAY_BUTTON_ICON = Icon(Icons.play_arrow);
+
+  @override
+  State<MiniPlayerView> createState() => _MiniPlayerViewState();
+}
+
+class _MiniPlayerViewState extends State<MiniPlayerView> {
+  double? _dragValue; // temp value while dragging
+
+  String _formatDuration(Duration duration) {
+    final minutes = duration.inMinutes;
+    final seconds = duration.inSeconds % 60;
+    return "${minutes.toString().padLeft(1, '0')}:${seconds.toString().padLeft(2, '0')}";
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<PlayerViewModel>(
+      builder: (context, viewModel, build) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Slider + duration row
+            ValueListenableBuilder(
+              valueListenable: viewModel.activeTrackPosition,
+              builder: (context, position, child) {
+                return ValueListenableBuilder(
+                  valueListenable: viewModel.activeTrackDuration,
+                  builder: (context, duration, child) {
+                    final maxSeconds = duration.inSeconds > 0
+                        ? duration.inSeconds.toDouble()
+                        : 1.0;
+
+                    final currentSeconds =
+                        _dragValue ??
+                        position.inSeconds.toDouble().clamp(0.0, maxSeconds);
+
+                    final previewing = _dragValue != null;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24.0,
+                        vertical: 0.0,
+                      ),
+                      child: Row(
+                        children: [
+                          // 👇 Current position with right padding
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4.0),
+                            child: Text(
+                              _formatDuration(
+                                Duration(seconds: currentSeconds.toInt()),
+                              ),
+                              style: TextStyle(
+                                fontWeight: previewing
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: previewing
+                                    ? Colors.blueAccent
+                                    : Colors.black,
+                              ),
+                            ),
+                          ),
+
+                          // 👇 Slider takes available space
+                          Expanded(
+                            child: Slider(
+                              value: currentSeconds,
+                              max: maxSeconds,
+                              onChanged: (value) {
+                                setState(() {
+                                  _dragValue = value; // preview mode
+                                });
+                              },
+                              onChangeEnd: (value) {
+                                viewModel.seekTo(
+                                  Duration(seconds: currentSeconds.toInt()),
+                                );
+                                setState(() {
+                                  _dragValue = null; // exit preview mode
+                                });
+                              },
+                            ),
+                          ),
+
+                          // 👇 Total duration with left padding
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4.0),
+                            child: Text(_formatDuration(duration)),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+
+            // Track info + controls
+            ListTile(
+              leading: viewModel.selectedAlbumCover.value != null
+                  ? Image.memory(
+                      viewModel.selectedAlbumCover.value as Uint8List,
+                      fit: BoxFit.cover,
+                    )
+                  : const Icon(Icons.music_note),
+              title: ValueListenableBuilder(
+                valueListenable: viewModel.selectedTrack,
+                builder: (context, value, child) {
+                  return value == null
+                      ? Text("<NULL>")
+                      : TrackTitleWidget(track: value);
+                },
+              ),
+              subtitle: ValueListenableBuilder(
+                valueListenable: viewModel.selectedTrack,
+                builder: (context, value, child) {
+                  return Text('Artist: ${value?.artist ?? "<NULL>"} ');
+                },
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.skip_previous),
+                    onPressed: () {
+                      viewModel.previous();
+                    },
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: viewModel.selectedTrackStatus,
+                    builder: (_, selectedTrackStatus, _) {
+                      return IconButton(
+                        onPressed: () {
+                          viewModel.toggleTrackStatus();
+                        },
+                        icon:
+                            MiniPlayerView
+                                .PLAY_BUTTON_ICONS[selectedTrackStatus] ??
+                            MiniPlayerView.DEFAULT_PLAY_BUTTON_ICON,
+                      );
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.skip_next),
+                    onPressed: () {
+                      viewModel.next();
+                    },
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: viewModel.currentVolume,
+                    builder: (_, volume, _) {
+                      return Slider(
+                        value: volume,
+                        min: 0.0,
+                        max: 1.0,
+                        onChanged: (value) {
+                          viewModel.adjustVolume(value);
+                        },
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

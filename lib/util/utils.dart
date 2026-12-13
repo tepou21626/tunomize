@@ -1,0 +1,72 @@
+enum TrackEditStatus { VIEW, EDIT }
+
+class Utils {}
+
+class SqlUtils {
+  static const String SQL_TABLE_TRACKS = 'tracks';
+  static const String SQL_TABLE_ARTISTS = 'artists';
+  static const String SQL_TABLE_MUSIC_DIRECTORIES = 'music_directories';
+
+  static const String SQL_COMMAND_CREATE_TRACKS_TABLE = """ 
+    CREATE TABLE IF NOT EXISTS tracks
+    (
+      id INTEGER PRIMARY KEY,
+      path TEXT
+    );
+  """;
+
+  static const String SQL_COMMAND_CREATE_ARTISTS_TABLE = """
+    CREATE TABLE IF NOT EXISTS artists
+    (
+      name TEXT PRIMARY KEY,
+      image BLOB
+    );
+  """;
+
+  static const String SQL_COMMAND_CREATE_ALBUMS_TABLE = """
+    CREATE TABLE IF NOT EXISTS albums
+    (
+      name TEXT PRIMARY KEY,
+      image BLOB
+    );
+  """;
+
+  static const String SQL_COMMAND_CREATE_TRACK_METADATA_TABLE = """
+    CREATE TABLE IF NOT EXISTS trackMetadata
+    (
+      trackId INTEGER PRIMARY KEY,
+      title TEXT,
+      artistName TEXT,
+      albumName TEXT,
+      year INTEGER
+    );
+  """;
+
+  static const String SQL_COMMAND_CREATE_MUSIC_DIRECTORIES_TABLE = """ 
+    CREATE TABLE IF NOT EXISTS music_directories
+    (
+      id INTEGER PRIMARY KEY,
+      path TEXT
+    );
+  """;
+
+  static const String SQL_COMMAND_DROP_TRACKS_TABLE = """
+    DROP TABLE IF EXISTS tracks;
+  """;
+
+  static const String SQL_COMMAND_DROP_ARTISTS_TABLE = """
+    DROP TABLE IF EXISTS artists;
+  """;
+
+  static const String SQL_COMMAND_DROP_ALBUMS_TABLE = """
+    DROP TABLE IF EXISTS albums;
+  """;
+
+  static const String SQL_COMMAND_DROP_TRACK_METADATA_TABLE = """
+    DROP TABLE IF EXISTS trackMetadata;
+  """;
+
+  static const String SQL_COMMAND_DROP_MUSIC_DIRECTORIES_TABLE = """
+    DROP TABLE IF EXISTS music_directories;
+  """;
+}

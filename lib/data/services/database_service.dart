@@ -1,0 +1,217 @@
+import 'dart:io';
+
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:tunomize/domain/models/album_dto.dart';
+import 'package:tunomize/domain/models/artist_dto.dart';
+import 'package:tunomize/domain/models/music_directory_dto.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/domain/models/track_dto.dart';
+import 'package:tunomize/domain/models/track_metadata_dto.dart';
+import 'package:tunomize/util/utils.dart';
+
+class DatabaseService {
+  DatabaseService() {
+    initWinDB();
+  }
+
+  // --------------- GETTERS ----------------
+
+  Future<Database> get database async {
+    if (_db != null) {
+      return _db!;
+    } else {
+      _db = await initWinDB();
+      return _db!;
+    }
+  }
+
+  // -------------- ATTRIBUTES --------------
+
+  Database? _db;
+
+  // --------------- METHODS ----------------
+
+  /// Initializes database.
+  Future<Database> initWinDB() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+
+    final currentDir = Directory.current.path;
+    final databasePath = "$currentDir\\tunomize.db";
+
+    // // ✅ In debug mode: wipe DB every time
+    // final dbFile = File(databasePath);
+    // if (dbFile.existsSync()) {
+    //   dbFile.deleteSync();
+    //   print("DEBUG: Database wiped at $databasePath");
+    // }
+
+    return await databaseFactory.openDatabase(
+      databasePath,
+      options: OpenDatabaseOptions(version: 1, onCreate: createTables),
+    );
+  }
+
+  Future<void> dropTables(Database database) async {
+    final db = database;
+    await db.execute(SqlUtils.SQL_COMMAND_DROP_TRACKS_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_DROP_ARTISTS_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_DROP_ALBUMS_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_DROP_TRACK_METADATA_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_DROP_MUSIC_DIRECTORIES_TABLE);
+  }
+
+  Future<void> createTables(Database database, int version) async {
+    final db = database;
+    dropTables(database);
+    await db.execute(SqlUtils.SQL_COMMAND_CREATE_TRACKS_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_CREATE_ARTISTS_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_CREATE_ALBUMS_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_CREATE_TRACK_METADATA_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_CREATE_MUSIC_DIRECTORIES_TABLE);
+  }
+
+  // -------------------- QUERIES --------------------
+
+  Future<List<TrackDto>> getAllTracks() async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      SqlUtils.SQL_TABLE_TRACKS
+    );
+
+    return List.generate(maps.length, (index) {
+      return TrackDto(id: maps[index]['id'], path: maps[index]['path']);
+    });
+  }
+
+  Future<TrackDto?> getTrackDtoFromFilePath(String filePath) async {
+    final db = await database;
+    final List<Map<String, dynamic>> results = await db.rawQuery(
+      'SELECT * FROM tracks WHERE path=?',
+      [filePath],
+    );
+    return results.isNotEmpty ? TrackDto.fromJson(results[0]) : null;
+  }
+
+  Future<TrackMetadataDto?> getTrackMetadataDtoByTrackId(int trackId) async {
+    final db = await database;
+    final List<Map<String, dynamic>> results = await db.rawQuery(
+      'SELECT * FROM trackMetadata WHERE path=?',
+      [trackId],
+    );
+    return results.isNotEmpty ? TrackMetadataDto.fromJson(results[0]) : null;
+  }
+
+  Future<List<MusicDirectoryDto>> getAllMusicDirectories() async {
+    final db = await database;
+    final List<Map<String, dynamic>> maps = await db.query(
+      SqlUtils.SQL_TABLE_MUSIC_DIRECTORIES,
+    );
+
+    return List.generate(maps.length, (index) {
+      return MusicDirectoryDto(id: maps[index]['id'], path: maps[index]['path']);
+    });
+  }
+
+  // ---------------- BATCH INSERTION ----------------
+
+  Future<void> batchInsertTracks(List<TrackDto> tracks) async {
+    final db = await database;
+    final batch = db.batch();
+
+    for (final TrackDto track in tracks) {
+      batch.insert(
+        SqlUtils.SQL_TABLE_TRACKS,
+        track.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+
+    await batch.commit();
+  }
+
+  Future<void> batchInsertArtists(List<ArtistDto> artists) async {
+    final db = await database;
+    final batch = db.batch();
+
+    for (final ArtistDto artist in artists) {
+      batch.insert(
+        'artists',
+        artist.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    await batch.commit();
+  }
+
+  Future<void> batchInsertAlbums(List<AlbumDto> albums) async {
+    final db = await database;
+    final batch = db.batch();
+
+    for (final AlbumDto album in albums) {
+      batch.insert(
+        'albums',
+        album.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    await batch.commit();
+  }
+
+  Future<void> batchInsertTrackMetadata(
+    List<TrackMetadataDto> metadataList,
+  ) async {
+    final db = await database;
+    final batch = db.batch();
+
+    for (final TrackMetadataDto metadata in metadataList) {
+      batch.insert(
+        'trackMetadata',
+        metadata.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    await batch.commit();
+  }
+
+  // ---------------- TRACK EDITION ----------------
+
+  Future<bool> editTrack(Track oldTrack, Track newTrack) async {
+    try {
+      final db = await database;
+      print("Modifying track at: ${oldTrack.path}");
+      print("New title: ${newTrack.title}");
+      print("New artist: ${newTrack.artist}");
+      print("New album: ${newTrack.album}");
+      print("New year: ${newTrack.year!.year}");
+      await db.execute(
+        """
+        INSERT INTO trackMetadata (trackId, title, artistName, albumName, year)
+        VALUES (
+          (SELECT id FROM tracks WHERE path = ?),
+          ?, ?, ?, ?
+        )
+        ON CONFLICT(trackId) DO UPDATE SET
+            title      = excluded.title,
+            artistName = excluded.artistName,
+            albumName  = excluded.albumName,
+            year       = excluded.year;
+        """,
+        [
+          oldTrack.path,
+          newTrack.title,
+          newTrack.artist,
+          newTrack.album,
+          newTrack.year!.year,
+        ],
+      );
+      return true;
+    } on Exception {
+      print("Error updating table!");
+      return false;
+    }
+  }
+}

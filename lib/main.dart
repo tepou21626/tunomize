@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'package:tunomize/data/repositories/tracks_repository.dart';
+import 'package:tunomize/data/services/database_service.dart';
+import 'package:tunomize/data/services/file_service.dart';
+import 'package:tunomize/data/services/music_player_service.dart';
+import 'package:tunomize/data/services/storage_service.dart';
+import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
+import 'package:tunomize/ui/player/player_view_model.dart';
+
+import 'ui/home/widgets/home_screen.dart';
+
+void main() {
+  JustAudioMediaKit.ensureInitialized();
+
+  runApp(
+    MultiProvider(
+      providers: [
+        // ------------ SERVICES ------------
+
+        Provider(create: (context) => FileService()),
+        Provider(create: (context) => MusicPlayerService()),
+        Provider(create: (context) => DatabaseService()),
+        Provider(
+          create: (context) =>
+              StorageService(fileService: context.read<FileService>()),
+        ),
+
+        // ---------- REPOSITORIES ----------
+
+        Provider(
+          create: (context) => TracksRepository(
+            fileService: context.read<FileService>(),
+            databaseService: context.read<DatabaseService>()
+          ),
+        ),
+        Provider(
+          create: (context) => PlaybackRepository(
+            fileService: context.read<FileService>(),
+            musicPlayerService: context.read<MusicPlayerService>(),
+            storageService: context.read<StorageService>(),
+          ),
+        ),
+
+        // ---------- VIEW MODELS ----------
+
+        ChangeNotifierProvider(
+          create: (context) => CollectionViewModel(
+            tracksRepository: context.read<TracksRepository>(),
+            playbackRepository: context.read<PlaybackRepository>()
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => PlayerViewModel(
+            playbackRepository: context.read<PlaybackRepository>()
+          ),
+        ),
+      ],
+      child: HomeScreen(),
+    ),
+  );
+}
