@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
@@ -9,18 +10,18 @@ class FileService {
     final directory = Directory(directoryPath);
 
     if (!await directory.exists()) {
-      throw Exception("Directory does not exist: $directoryPath");
+      return const [];
     }
 
-    // List files and filter by .mp3 extension
-    final files = directory
-        .listSync(recursive: true, followLinks: false)
-        .where(
-          (entity) =>
-              entity is File && entity.path.toLowerCase().endsWith('.mp3'),
-        )
-        .toList();
-
+    final files = <FileSystemEntity>[];
+    await for (final entity in directory.list(
+      recursive: true,
+      followLinks: false,
+    )) {
+      if (entity is File && entity.path.toLowerCase().endsWith('.mp3')) {
+        files.add(entity);
+      }
+    }
     return files;
   }
 
@@ -50,6 +51,16 @@ class FileService {
     );
 
     return track;
+  }
+
+  /// Reads a batch of tags away from the UI isolate. The returned maps contain
+  /// only isolate-safe primitive values.
+  Future<List<Map<String, Object?>>> loadTrackMetadataBatch(
+    List<String> filePaths,
+  ) {
+    return Isolate.run(
+      () => filePaths.map(_readTrackMetadata).toList(growable: false),
+    );
   }
 
   bool editTrackTitle(String filePath, String newTitle) {
@@ -82,5 +93,30 @@ class FileService {
     File musicFile = File(track.path);
     final metaData = readMetadata(musicFile, getImage: true);
     return metaData.pictures.isNotEmpty ? metaData.pictures[0].bytes : null;
+  }
+}
+
+Map<String, Object?> _readTrackMetadata(String filePath) {
+  try {
+    final metadata = readMetadata(File(filePath), getImage: false);
+    return {
+      'path': filePath,
+      'title': metadata.title ?? '',
+      'durationMicros': metadata.duration?.inMicroseconds ?? 0,
+      'artist': metadata.artist ?? 'Unknown Artist',
+      'album': metadata.album,
+      'year': metadata.year?.year,
+      'genres': metadata.genres,
+    };
+  } catch (_) {
+    return {
+      'path': filePath,
+      'title': '',
+      'durationMicros': 0,
+      'artist': 'Unknown Artist',
+      'album': null,
+      'year': null,
+      'genres': null,
+    };
   }
 }

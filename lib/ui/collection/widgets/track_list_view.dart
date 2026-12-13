@@ -9,18 +9,56 @@ class TrackListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Consumer<CollectionViewModel>(
-        builder: (context, viewModel, build) {
-          return ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: viewModel.tracks.length,
-            itemBuilder: (context, index) {
-              return TrackListItemWidget(trackIndex: index);
-            },
+    return Consumer<CollectionViewModel>(
+      builder: (context, viewModel, build) {
+        if (viewModel.tracks.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 96,
+                    height: 96,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [Color(0xFFECE7FF), Color(0xFFDDF8F3)],
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.music_note_rounded,
+                      size: 44,
+                      color: Color(0xFF7156E8),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    'Your next favourite starts here',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Add music to your library to see it here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.blueGrey.shade500),
+                  ),
+                ],
+              ),
+            ),
           );
-        },
-      ),
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          physics: const AlwaysScrollableScrollPhysics(),
+          itemCount: viewModel.tracks.length,
+          itemBuilder: (context, index) => TrackListItemWidget(trackIndex: index),
+        );
+      },
     );
   }
 }

@@ -1,11 +1,10 @@
+import 'dart:io';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/data/services/file_service.dart';
-import 'package:tunomize/domain/models/album_dto.dart';
-import 'package:tunomize/domain/models/artist_dto.dart';
 import 'package:tunomize/domain/models/track.dart';
-import 'package:tunomize/domain/models/track_dto.dart';
-import 'package:tunomize/domain/models/track_metadata_dto.dart';
 
 class TracksRepository {
   /// CONSTRUCTOR.
@@ -18,7 +17,9 @@ class TracksRepository {
     _tracks = [];
     _isInit = ValueNotifier<bool>(false);
 
-    initializeTracks().then((_) {
+    initializeTracks().catchError((Object error, StackTrace stackTrace) {
+      debugPrint('Could not initialize music library: $error');
+    }).whenComplete(() {
       _isInit.value = true;
     });
   }
@@ -34,47 +35,93 @@ class TracksRepository {
 
   /// Calls [FileService] to fetch all files in given directory.
   Future<void> initializeTracks() async {
-    var directories = [r"C:\Users\Tommy\Music", r"C:\Users\Tommy\Downloads"];
-    var musicFiles = [];
-    for (var d in directories) {
-      musicFiles.addAll(await _fileService.listMp3Files(d));
-    }
+    const directories = [r"C:\Users\Tommy\Music", r"C:\Users\Tommy\Downloads"];
+    final cachedRows = await _databaseService.getCachedTracks();
+    final cachedByPath = <String, Map<String, Object?>>{};
 
-    List<TrackDto> trackDtoList = [];
-    List<ArtistDto> artistDtoList = [];
-    List<AlbumDto> albumDtoList = [];
-    List<TrackMetadataDto> trackMetadataDtoList = [];
-    int counter = 0;
-
-    for (var file in musicFiles) {
-      Track track = _fileService.loadTrackDataFromPath(file.path);
-      TrackDto trackDto = TrackDto(id: counter, path: file.path);
-      trackDtoList.add(trackDto);
-      _tracks.add(track);
-
-      ArtistDto artistDto = ArtistDto(name: track.artist);
-      artistDtoList.add(artistDto);
-
-      if (track.album != null) {
-        AlbumDto albumDto = AlbumDto(name: track.album!);
-        albumDtoList.add(albumDto);
+    for (final row in cachedRows) {
+      final path = row['path'] as String;
+      cachedByPath[path] = row;
+      if (row['title'] != null) {
+        _tracks.add(_trackFromCache(row));
       }
+    }
+    _isInit.value = true;
 
-      TrackMetadataDto trackMetadataDto = TrackMetadataDto(
-        trackId: counter++,
-        title: track.title,
-        artistName: track.artist,
-        albumName: track.album,
-        year: track.year!.year,
-      );
-      trackMetadataDtoList.add(trackMetadataDto);
+    final files = <FileSystemEntity>[];
+    for (final directory in directories) {
+      files.addAll(await _fileService.listMp3Files(directory));
     }
 
-    await _databaseService.batchInsertTracks(trackDtoList);
-    await _databaseService.batchInsertArtists(artistDtoList);
-    await _databaseService.batchInsertAlbums(albumDtoList);
-    await _databaseService.batchInsertTrackMetadata(trackMetadataDtoList);
+    final changedFiles = <({String path, int modifiedAt})>[];
+    for (final file in files) {
+      final stat = await file.stat();
+      if (stat.type != FileSystemEntityType.file) continue;
+      final modifiedAt = stat.modified.millisecondsSinceEpoch;
+      final cached = cachedByPath[file.path];
+      if (cached == null ||
+          cached['modifiedAt'] != modifiedAt ||
+          cached['title'] == null) {
+        changedFiles.add((path: file.path, modifiedAt: modifiedAt));
+      }
+    }
+
+    const batchSize = 32;
+    for (var start = 0; start < changedFiles.length; start += batchSize) {
+      final batch = changedFiles.skip(start).take(batchSize).toList();
+      final metadata = await _fileService.loadTrackMetadataBatch(
+        batch.map((file) => file.path).toList(),
+      );
+      final records = <Map<String, Object?>>[];
+      for (var index = 0; index < metadata.length; index++) {
+        final item = metadata[index];
+        final file = batch[index];
+        item['modifiedAt'] = file.modifiedAt;
+        records.add(item);
+
+        final track = _trackFromMetadata(item);
+        final existingIndex = _tracks.indexWhere((t) => t.path == track.path);
+        if (existingIndex == -1) {
+          _tracks.add(track);
+        } else {
+          _tracks[existingIndex] = track;
+        }
+      }
+      await _databaseService.cacheTrackMetadataBatch(records);
+      _isInit.value = false;
+      _isInit.value = true;
+    }
   }
+
+  Track _trackFromCache(Map<String, Object?> row) => Track(
+    title: row['title'] as String? ?? '',
+    duration: Duration(
+      microseconds: (row['durationMicros'] as num?)?.toInt() ?? 0,
+    ),
+    artist: row['artistName'] as String? ?? 'Unknown Artist',
+    path: row['path'] as String,
+    album: row['albumName'] as String?,
+    year: row['year'] == null
+        ? null
+        : DateTime((row['year'] as num).toInt()),
+    genres: row['genres'] == null
+        ? null
+        : (jsonDecode(row['genres'] as String) as List).cast<String>(),
+  );
+
+  Track _trackFromMetadata(Map<String, Object?> metadata) => Track(
+    title: metadata['title'] as String? ?? '',
+    duration: Duration(
+      microseconds: metadata['durationMicros'] as int? ?? 0,
+    ),
+    artist: metadata['artist'] as String? ?? 'Unknown Artist',
+    path: metadata['path'] as String,
+    album: metadata['album'] as String?,
+    year: metadata['year'] == null
+        ? null
+        : DateTime((metadata['year'] as num).toInt()),
+    genres: (metadata['genres'] as List?)?.cast<String>(),
+  );
 
   bool editTrackTitle(Track track, String newTitle) {
     bool res = _fileService.editTrackTitle(track.path, newTitle);

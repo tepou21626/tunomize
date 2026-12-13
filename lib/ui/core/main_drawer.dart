@@ -12,39 +12,120 @@ class MainDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Drawer(
+      backgroundColor: const Color(0xFFF8F7FC),
       child: ListView(
-        padding: EdgeInsets.zero,
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
         children: [
-          const DrawerHeader(
-            decoration: BoxDecoration(color: Colors.blue),
-            child: Text('Drawer Header'),
+          Container(
+            height: 154,
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF7156E8), Color(0xFFB879D9)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: const Align(
+              alignment: Alignment.bottomLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 32),
+                  SizedBox(height: 10),
+                  Text(
+                    'tunomize',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          ListTile(
-            title: const Text('Home'),
+          const SizedBox(height: 18),
+          _DrawerItem(
+            icon: Icons.home_rounded,
+            label: 'Home',
             selected: selectedIndex == 0,
-            onTap: () {
-              onItemClicked(0);
-              Navigator.pop(context);
-            },
+            onTap: () => _select(context, 0),
           ),
-          ListTile(
-            title: const Text('Collection'),
+          _DrawerItem(
+            icon: Icons.library_music_rounded,
+            label: 'Collection',
             selected: selectedIndex == 1,
-            onTap: () {
-              onItemClicked(1);
-              Navigator.pop(context);
-            },
+            onTap: () => _select(context, 1),
           ),
-          ListTile(
-            title: const Text('Settings'),
+          _DrawerItem(
+            icon: Icons.tune_rounded,
+            label: 'Settings',
             selected: selectedIndex == 2,
-            onTap: () {
-              onItemClicked(2);
-              Navigator.pop(context);
-            },
+            onTap: () => _select(context, 2),
+          ),
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Text(
+              'MADE FOR YOUR MOMENTS',
+              style: TextStyle(
+                color: colors.primary.withValues(alpha: 0.65),
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+              ),
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _select(BuildContext context, int index) {
+    onItemClicked(index);
+    Navigator.pop(context);
+  }
+}
+
+class _DrawerItem extends StatelessWidget {
+  const _DrawerItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        selected: selected,
+        selectedTileColor: const Color(0xFFECE7FF),
+        leading: Icon(
+          icon,
+          color: selected ? colors.primary : Colors.blueGrey.shade400,
+        ),
+        title: Text(
+          label,
+          style: TextStyle(
+            color: selected ? colors.primary : const Color(0xFF454154),
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+          ),
+        ),
+        onTap: onTap,
       ),
     );
   }

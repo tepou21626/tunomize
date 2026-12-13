@@ -31,8 +31,8 @@ class TrackMetadataDto {
       trackId: json["trackId"] as int,
       title: json["title"] as String,
       artistName: json["artistName"] as String,
-      albumName: json["albumName"] as String,
-      year: json["year"] as int
+      albumName: json["albumName"] as String?,
+      year: json["year"] as int?,
     );
   }
 }

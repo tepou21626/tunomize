@@ -18,10 +18,21 @@ class PlayerScreen extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           child: Container(
             width: double.infinity,
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-              boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 5)],
+              gradient: LinearGradient(
+                colors: [Color(0xFFFFFFFF), Color(0xFFF1EDFF)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.all(Radius.circular(24)),
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x1F37246F),
+                  blurRadius: 22,
+                  offset: Offset(0, 7),
+                ),
+              ],
             ),
             child: const Column(
               mainAxisSize: MainAxisSize.min,

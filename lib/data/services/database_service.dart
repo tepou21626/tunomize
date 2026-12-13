@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tunomize/domain/models/album_dto.dart';
@@ -10,9 +11,7 @@ import 'package:tunomize/domain/models/track_metadata_dto.dart';
 import 'package:tunomize/util/utils.dart';
 
 class DatabaseService {
-  DatabaseService() {
-    initWinDB();
-  }
+  DatabaseService();
 
   // --------------- GETTERS ----------------
 
@@ -48,7 +47,30 @@ class DatabaseService {
 
     return await databaseFactory.openDatabase(
       databasePath,
-      options: OpenDatabaseOptions(version: 1, onCreate: createTables),
+      options: OpenDatabaseOptions(
+        version: 3,
+        onCreate: createTables,
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(SqlUtils.SQL_COMMAND_MIGRATE_TRACKS_V2);
+            await db.execute(
+              'DELETE FROM tracks WHERE id NOT IN '
+              '(SELECT MIN(id) FROM tracks GROUP BY path)',
+            );
+            await db.execute(
+              'CREATE UNIQUE INDEX IF NOT EXISTS tracks_path_unique ON tracks(path)',
+            );
+          }
+          if (oldVersion < 3) {
+            await db.execute(
+              'ALTER TABLE trackMetadata ADD COLUMN durationMicros INTEGER',
+            );
+            await db.execute(
+              'ALTER TABLE trackMetadata ADD COLUMN genres TEXT',
+            );
+          }
+        },
+      ),
     );
   }
 
@@ -63,7 +85,6 @@ class DatabaseService {
 
   Future<void> createTables(Database database, int version) async {
     final db = database;
-    dropTables(database);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_TRACKS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_ARTISTS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_ALBUMS_TABLE);
@@ -80,7 +101,69 @@ class DatabaseService {
     );
 
     return List.generate(maps.length, (index) {
-      return TrackDto(id: maps[index]['id'], path: maps[index]['path']);
+      return TrackDto(
+        id: maps[index]['id'],
+        path: maps[index]['path'],
+        modifiedAt: maps[index]['modifiedAt'] as int?,
+      );
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getCachedTracks() async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT tracks.id, tracks.path, tracks.modifiedAt,
+             trackMetadata.title, trackMetadata.artistName,
+             trackMetadata.albumName, trackMetadata.year,
+             trackMetadata.durationMicros, trackMetadata.genres
+      FROM tracks
+      LEFT JOIN trackMetadata ON trackMetadata.trackId = tracks.id
+      ORDER BY tracks.id
+    ''');
+  }
+
+  Future<void> cacheTrackMetadataBatch(
+    List<Map<String, Object?>> tracks,
+  ) async {
+    if (tracks.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final track in tracks) {
+        final path = track['path'] as String;
+        await txn.insert(
+          SqlUtils.SQL_TABLE_TRACKS,
+          {'path': path, 'modifiedAt': track['modifiedAt']},
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+        await txn.update(
+          SqlUtils.SQL_TABLE_TRACKS,
+          {'modifiedAt': track['modifiedAt']},
+          where: 'path = ?',
+          whereArgs: [path],
+        );
+        final rows = await txn.query(
+          SqlUtils.SQL_TABLE_TRACKS,
+          columns: ['id'],
+          where: 'path = ?',
+          whereArgs: [path],
+          limit: 1,
+        );
+        await txn.insert(
+          'trackMetadata',
+          {
+            'trackId': rows.single['id'],
+            'title': track['title'],
+            'artistName': track['artist'],
+            'albumName': track['album'],
+            'year': track['year'],
+            'durationMicros': track['durationMicros'],
+            'genres': track['genres'] == null
+                ? null
+                : jsonEncode(track['genres']),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
     });
   }
 
@@ -96,7 +179,7 @@ class DatabaseService {
   Future<TrackMetadataDto?> getTrackMetadataDtoByTrackId(int trackId) async {
     final db = await database;
     final List<Map<String, dynamic>> results = await db.rawQuery(
-      'SELECT * FROM trackMetadata WHERE path=?',
+      'SELECT * FROM trackMetadata WHERE trackId=?',
       [trackId],
     );
     return results.isNotEmpty ? TrackMetadataDto.fromJson(results[0]) : null;
@@ -186,7 +269,7 @@ class DatabaseService {
       print("New title: ${newTrack.title}");
       print("New artist: ${newTrack.artist}");
       print("New album: ${newTrack.album}");
-      print("New year: ${newTrack.year!.year}");
+      print("New year: ${newTrack.year?.year}");
       await db.execute(
         """
         INSERT INTO trackMetadata (trackId, title, artistName, albumName, year)
@@ -205,7 +288,7 @@ class DatabaseService {
           newTrack.title,
           newTrack.artist,
           newTrack.album,
-          newTrack.year!.year,
+          newTrack.year?.year,
         ],
       );
       return true;

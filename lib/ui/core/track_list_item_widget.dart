@@ -18,6 +18,12 @@ class TrackListItemWidget extends StatefulWidget {
 
 class _TrackListItemWidgetState extends State<TrackListItemWidget> {
   bool _isHovering = false;
+  static const _coverColors = [
+    [Color(0xFF7156E8), Color(0xFFB17BEA)],
+    [Color(0xFF12A89E), Color(0xFF6ED3B5)],
+    [Color(0xFFFF855E), Color(0xFFFFC16F)],
+    [Color(0xFF4888D8), Color(0xFF73C8D2)],
+  ];
 
   void _showTrackPopup(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -61,47 +67,63 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, build) {
         Track track = viewModel.tracks[widget.trackIndex];
+        final coverColors = _coverColors[widget.trackIndex % _coverColors.length];
 
         return MouseRegion(
           onEnter: (_) => setState(() => _isHovering = true),
           onExit: (_) => setState(() => _isHovering = false),
-          child: ListTile(
-            title: TrackTitleWidget(track: track),
-            subtitle: Text(track.artist),
-            onTap: () => viewModel.selectTrack(widget.trackIndex),
-            trailing: _isHovering
-                ? Builder(
-                    builder: (outerContext) {
-                      return PopupMenuButton<String>(
-                        icon: const Icon(Icons.more_vert),
-                        onSelected: (value) {
-                          print(value);
-                          switch (value) {
-                            case 'edit':
-                              print("ASdfasd");
-                              _showTrackPopup(outerContext);
-
-                              break;
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          PopupMenuItem<String>(
-                            value: 'edit',
-                            child: Text('Edit'),
-                          ),
-                          PopupMenuItem<String>(
-                            value: 'delete',
-                            child: Text('Delete'),
-                          ),
-                          PopupMenuItem<String>(
-                            value: 'details',
-                            child: Text('Details'),
-                          ),
-                        ],
-                      );
-                    },
-                  )
-                : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(
+              color: _isHovering ? const Color(0xFFEFEAFF) : Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0C30215F),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              leading: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: coverColors),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: const Icon(Icons.music_note_rounded, color: Colors.white),
+              ),
+              title: TrackTitleWidget(track: track),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  track.artist,
+                  style: TextStyle(color: Colors.blueGrey.shade500),
+                ),
+              ),
+              onTap: () => viewModel.selectTrack(widget.trackIndex),
+              trailing: Builder(
+                builder: (outerContext) => PopupMenuButton<String>(
+                  icon: Icon(
+                    Icons.more_horiz_rounded,
+                    color: _isHovering
+                        ? Theme.of(context).colorScheme.primary
+                        : Colors.blueGrey.shade400,
+                  ),
+                  onSelected: (value) {
+                    if (value == 'edit') _showTrackPopup(outerContext);
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit details')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              ),
+            ),
           ),
         );
       },

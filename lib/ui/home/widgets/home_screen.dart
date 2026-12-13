@@ -30,7 +30,44 @@ class HomeScreen extends StatelessWidget {
         //
         // This works for code too, not just values: Most code changes can be
         // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF7156E8),
+          primary: const Color(0xFF6548D8),
+          secondary: const Color(0xFF13A89E),
+          tertiary: const Color(0xFFFF8A62),
+          surface: const Color(0xFFF8F7FC),
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF8F7FC),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFF8F7FC),
+          foregroundColor: Color(0xFF28243A),
+          elevation: 0,
+          centerTitle: false,
+          titleTextStyle: TextStyle(
+            color: Color(0xFF28243A),
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 1,
+          shadowColor: Color(0x1434266E),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+        ),
+        tabBarTheme: const TabBarThemeData(
+          labelColor: Color(0xFF6548D8),
+          unselectedLabelColor: Color(0xFF827F91),
+          indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: Colors.transparent,
+        ),
+        sliderTheme: const SliderThemeData(
+          activeTrackColor: Color(0xFF7156E8),
+          thumbColor: Color(0xFF7156E8),
+          inactiveTrackColor: Color(0xFFDCD6F4),
+          overlayColor: Color(0x227156E8),
+        ),
       ),
       home: const HomePage(title: constants.APP_NAME),
     );
@@ -58,12 +95,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
 
-  static const TextStyle optionStyle = TextStyle(
-    fontSize: 30,
-    fontWeight: FontWeight.bold,
-  );
   static const List<Widget> _widgetOptions = <Widget>[
-    Text('Index 0: Home', style: optionStyle),
+    _HomeLanding(),
     CollectionScreen(),
     SettingsScreen()
   ];
@@ -92,10 +125,7 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          // Main content takes all available space
-          Expanded(child: Center(child: _widgetOptions[_selectedIndex])),
-
-          // Player always sticks to the bottom
+          Expanded(child: _widgetOptions[_selectedIndex]),
           const PlayerScreen(),
         ],
       ),
@@ -105,4 +135,139 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+}
+
+class _HomeLanding extends StatelessWidget {
+  const _HomeLanding();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF7156E8), Color(0xFF9D6BEA), Color(0xFFE58BAE)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x387156E8),
+                  blurRadius: 24,
+                  offset: Offset(0, 12),
+                ),
+              ],
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 34),
+                SizedBox(height: 22),
+                Text(
+                  'Your music,\nyour mood.',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    height: 1.08,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: 10),
+                Text(
+                  'Pick a track and let the moment play.',
+                  style: TextStyle(color: Colors.white70, fontSize: 15),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 30),
+          Text(
+            'Make it a soundtrack',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF28243A),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _HomeTipCard(
+                  icon: Icons.library_music_rounded,
+                  title: 'Your library',
+                  subtitle: 'All your favourites',
+                  color: const Color(0xFFECE7FF),
+                  iconColor: colors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _HomeTipCard(
+                  icon: Icons.headphones_rounded,
+                  title: 'Listen close',
+                  subtitle: 'Settle into a song',
+                  color: const Color(0xFFFFE9DF),
+                  iconColor: const Color(0xFFE9784C),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HomeTipCard extends StatelessWidget {
+  const _HomeTipCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.iconColor,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(icon, color: iconColor),
+        ),
+        const SizedBox(height: 14),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 12),
+        ),
+      ],
+    ),
+  );
 }

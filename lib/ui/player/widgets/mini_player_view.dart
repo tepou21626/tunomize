@@ -71,9 +71,9 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                                 fontWeight: previewing
                                     ? FontWeight.bold
                                     : FontWeight.normal,
-                                color: previewing
-                                    ? Colors.blueAccent
-                                    : Colors.black,
+                              color: previewing
+                                    ? Theme.of(context).colorScheme.primary
+                                    : const Color(0xFF716D7D),
                               ),
                             ),
                           ),
@@ -114,12 +114,31 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
 
             // Track info + controls
             ListTile(
-              leading: viewModel.selectedAlbumCover.value != null
-                  ? Image.memory(
-                      viewModel.selectedAlbumCover.value as Uint8List,
-                      fit: BoxFit.cover,
-                    )
-                  : const Icon(Icons.music_note),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: viewModel.selectedAlbumCover.value != null
+                      ? Image.memory(
+                          viewModel.selectedAlbumCover.value as Uint8List,
+                          fit: BoxFit.cover,
+                        )
+                      : Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.graphic_eq_rounded,
+                            color: Colors.white,
+                          ),
+                        ),
+                ),
+              ),
               title: ValueListenableBuilder(
                 valueListenable: viewModel.selectedTrack,
                 builder: (context, value, child) {

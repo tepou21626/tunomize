@@ -11,8 +11,13 @@ class SqlUtils {
     CREATE TABLE IF NOT EXISTS tracks
     (
       id INTEGER PRIMARY KEY,
-      path TEXT
+      path TEXT UNIQUE,
+      modifiedAt INTEGER
     );
+  """;
+
+  static const String SQL_COMMAND_MIGRATE_TRACKS_V2 = """
+    ALTER TABLE tracks ADD COLUMN modifiedAt INTEGER;
   """;
 
   static const String SQL_COMMAND_CREATE_ARTISTS_TABLE = """
@@ -38,7 +43,9 @@ class SqlUtils {
       title TEXT,
       artistName TEXT,
       albumName TEXT,
-      year INTEGER
+      year INTEGER,
+      durationMicros INTEGER,
+      genres TEXT
     );
   """;
 
