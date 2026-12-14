@@ -272,16 +272,19 @@ class DatabaseService {
       print("New year: ${newTrack.year?.year}");
       await db.execute(
         """
-        INSERT INTO trackMetadata (trackId, title, artistName, albumName, year)
+        INSERT INTO trackMetadata (
+          trackId, title, artistName, albumName, year, genres
+        )
         VALUES (
           (SELECT id FROM tracks WHERE path = ?),
-          ?, ?, ?, ?
+          ?, ?, ?, ?, ?
         )
         ON CONFLICT(trackId) DO UPDATE SET
             title      = excluded.title,
             artistName = excluded.artistName,
             albumName  = excluded.albumName,
-            year       = excluded.year;
+            year       = excluded.year,
+            genres     = excluded.genres;
         """,
         [
           oldTrack.path,
@@ -289,6 +292,7 @@ class DatabaseService {
           newTrack.artist,
           newTrack.album,
           newTrack.year?.year,
+          newTrack.genres == null ? null : jsonEncode(newTrack.genres),
         ],
       );
       return true;

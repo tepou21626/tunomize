@@ -32,6 +32,7 @@ class CollectionViewModel extends ChangeNotifier {
     bool res = await _tracksRepository.editTrackMetadata(oldTrack, newTrack);
     if (res) {
       oldTrack.copyFrom(newTrack);
+      _playbackRepository.refreshTrackMetadata(oldTrack);
     } else {
       print("Error saving changes to track!");
     }

@@ -1,113 +1,199 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
-import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 
-// Define a custom Form widget.
 class TrackInfoWidget extends StatefulWidget {
   const TrackInfoWidget({
     super.key,
-    required Track oldTrack,
-    required Track newTrack,
-  }) : _oldTrack = oldTrack,
-       _newTrack = newTrack;
+    required this.track,
+    required this.originalTrack,
+    required this.formKey,
+  });
 
-  final Track _oldTrack;
-  final Track _newTrack;
+  final Track track;
+  final Track originalTrack;
+  final GlobalKey<FormState> formKey;
 
   @override
-  TrackInfoWidgetState createState() {
-    return TrackInfoWidgetState();
-  }
+  State<TrackInfoWidget> createState() => _TrackInfoWidgetState();
 }
 
-class TrackInfoWidgetState extends State<TrackInfoWidget> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _titleTextController;
-  late final TextEditingController _artistTextController;
-
-  bool hasChangedTitle() {
-    return widget._newTrack.title != widget._oldTrack.title;
-  }
-
-  bool hasChangedArtist() {
-    return widget._newTrack.artist != widget._oldTrack.artist;
-  }
+class _TrackInfoWidgetState extends State<TrackInfoWidget> {
+  late final TextEditingController _titleController;
+  late final TextEditingController _artistController;
+  late final TextEditingController _albumController;
+  late final TextEditingController _yearController;
+  late final TextEditingController _genresController;
 
   @override
   void initState() {
     super.initState();
-    _titleTextController = TextEditingController(text: widget._oldTrack.title);
-    _artistTextController = TextEditingController(text: widget._oldTrack.artist);
+    _titleController = TextEditingController(text: widget.track.title);
+    _artistController = TextEditingController(text: widget.track.artist);
+    _albumController = TextEditingController(text: widget.track.album ?? '');
+    _yearController = TextEditingController(
+      text: widget.track.year?.year.toString() ?? '',
+    );
+    _genresController = TextEditingController(
+      text: widget.track.genres?.join(', ') ?? '',
+    );
   }
 
   @override
   void dispose() {
-    // Clean up the controller when the widget is disposed.
-    _titleTextController.dispose();
+    _titleController.dispose();
+    _artistController.dispose();
+    _albumController.dispose();
+    _yearController.dispose();
+    _genresController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<CollectionViewModel>(
-      builder: (context, viewModel, child) {
-        return Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              // ------------- TRACK TITLE -------------
-              Row(
-                children: [
-                  Text(hasChangedTitle() ? "Title*: " : "Title: "),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _titleTextController,
-                      onChanged: (value) => setState(() {
-                        widget._newTrack.title = value;
-                      }),
-                      decoration: const InputDecoration(
-                        hintText: "Enter track title",
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter some text';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                ],
-              ),
-
-              // ------------- ARTIST NAME -------------
-              Row(
-                children: [
-                  Text(hasChangedArtist() ? "Artist*: " : "Artist: "),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _artistTextController,
-                      onChanged: (value) => setState(() {
-                        widget._newTrack.artist = value;
-                      }),
-                      decoration: const InputDecoration(
-                        hintText: "Enter artist name",
-                      ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter some text';
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                ],
+    return Form(
+      key: widget.formKey,
+      child: Column(
+        children: [
+          _field(
+            controller: _titleController,
+            label: 'Title',
+            icon: Icons.music_note_rounded,
+            isChanged: widget.track.title != widget.originalTrack.title,
+            onChanged: (value) => setState(() {
+              widget.track.title = value.trim();
+            }),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Add a title for this track'
+                : null,
+          ),
+          const SizedBox(height: 14),
+          _field(
+            controller: _artistController,
+            label: 'Artist',
+            icon: Icons.person_rounded,
+            isChanged: widget.track.artist != widget.originalTrack.artist,
+            onChanged: (value) => setState(() {
+              widget.track.artist = value.trim();
+            }),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Add an artist name'
+                : null,
+          ),
+          const SizedBox(height: 14),
+          _field(
+            controller: _albumController,
+            label: 'Album',
+            icon: Icons.album_rounded,
+            isChanged: widget.track.album != widget.originalTrack.album,
+            onChanged: (value) => setState(() {
+              widget.track.album = value.trim().isEmpty ? null : value.trim();
+            }),
+          ),
+          const SizedBox(height: 14),
+          _field(
+            controller: _yearController,
+            label: 'Year',
+            icon: Icons.calendar_month_rounded,
+            isChanged:
+                widget.track.year?.year != widget.originalTrack.year?.year,
+            keyboardType: TextInputType.number,
+            onChanged: (value) => setState(() {
+              final year = int.tryParse(value.trim());
+              widget.track.year = year == null ? null : DateTime(year);
+            }),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) return null;
+              final year = int.tryParse(value.trim());
+              if (year == null || year < 1000 || year > 9999) {
+                return 'Enter a year from 1000 to 9999';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 14),
+          _field(
+            controller: _genresController,
+            label: 'Genres',
+            hint: 'Separate genres with commas',
+            icon: Icons.local_offer_rounded,
+            isChanged: !_sameGenres(
+              widget.track.genres,
+              widget.originalTrack.genres,
+            ),
+            onChanged: (value) => setState(() {
+              final genres = value
+                  .split(',')
+                  .map((genre) => genre.trim())
+                  .where((genre) => genre.isNotEmpty)
+                  .toList();
+              widget.track.genres = genres.isEmpty ? null : genres;
+            }),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Icon(Icons.schedule_rounded, size: 17, color: Color(0xFF817D90)),
+              const SizedBox(width: 9),
+              Text(
+                'Duration  ${_formatDuration(widget.track.duration)}',
+                style: const TextStyle(color: Color(0xFF817D90), fontSize: 13),
               ),
             ],
           ),
-        );
-      },
+        ],
+      ),
     );
+  }
+
+  Widget _field({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    required ValueChanged<String> onChanged,
+    bool isChanged = false,
+    String? hint,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: isChanged ? '$label *' : label,
+        hintText: hint,
+        prefixIcon: Icon(icon, size: 20),
+        filled: true,
+        fillColor: const Color(0xFFF8F7FC),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFEAE7F1)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFEAE7F1)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFF7156E8), width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  String _formatDuration(Duration duration) =>
+      '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  bool _sameGenres(List<String>? left, List<String>? right) {
+    if (identical(left, right)) return true;
+    if (left == null || right == null || left.length != right.length) {
+      return false;
+    }
+    for (var index = 0; index < left.length; index++) {
+      if (left[index] != right[index]) return false;
+    }
+    return true;
   }
 }

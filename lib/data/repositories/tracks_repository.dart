@@ -130,21 +130,8 @@ class TracksRepository {
   }
 
   Future<bool> editTrackMetadata(Track oldTrack, Track newTrack) async {
-    String trackPath = oldTrack.path;
-    print("Old track title: ${oldTrack.title}");
-    String? trackTitle = oldTrack.title == newTrack.title
-        ? null
-        : newTrack.title;
-    String? trackArtist = oldTrack.artist == newTrack.artist
-        ? null
-        : newTrack.artist;
-    bool fileRes = _fileService.editTrackMetadata(
-      trackPath,
-      trackTitle,
-      trackArtist,
-    );
-    bool dbRes = await _databaseService.editTrack(oldTrack, newTrack);
-
-    return fileRes && dbRes;
+    final fileSaved = _fileService.editTrackMetadata(oldTrack.path, newTrack);
+    if (!fileSaved) return false;
+    return _databaseService.editTrack(oldTrack, newTrack);
   }
 }

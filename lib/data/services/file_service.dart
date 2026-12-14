@@ -75,12 +75,15 @@ class FileService {
     return true;
   }
 
-  bool editTrackMetadata(String filePath, String? newTitle, String? newArtist) {
+  bool editTrackMetadata(String filePath, Track track) {
     try {
       File musicFile = File(filePath);
       updateMetadata(musicFile, (metadata) {
-        if (newTitle != null) metadata.setTitle(newTitle);
-        if (newArtist != null) metadata.setArtist(newArtist);
+        metadata.setTitle(track.title);
+        metadata.setArtist(track.artist);
+        metadata.setAlbum(track.album);
+        metadata.setYear(track.year);
+        metadata.setGenres(track.genres ?? const []);
       });
     } on Exception {
       print("Error updating track file!");

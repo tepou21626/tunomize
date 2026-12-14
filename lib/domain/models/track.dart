@@ -25,7 +25,7 @@ class Track {
       path: path,
       album: album,
       year: year,
-      genres: genres
+      genres: genres == null ? null : List<String>.from(genres!),
     );
   }
 

@@ -1,46 +1,198 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/player/widgets/mini_player_view.dart';
 
 class PlayerScreen extends StatelessWidget {
-  const PlayerScreen({super.key});
+  const PlayerScreen({
+    super.key,
+    required this.isExpanded,
+    required this.onToggleExpanded,
+  });
+
+  final bool isExpanded;
+  final VoidCallback onToggleExpanded;
 
   @override
   Widget build(BuildContext context) {
     return Consumer<PlayerViewModel>(
-      builder: (context, viewModel, child) {
-        if (viewModel.selectedTrack.value == null) {
-          return const SizedBox.shrink();
-        }
-
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFFFFFFFF), Color(0xFFF1EDFF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.all(Radius.circular(24)),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x1F37246F),
-                  blurRadius: 22,
-                  offset: Offset(0, 7),
+      builder: (context, viewModel, _) {
+        return ValueListenableBuilder<Track?>(
+          valueListenable: viewModel.selectedTrack,
+          builder: (context, track, _) {
+            if (track == null) return const SizedBox.shrink();
+            return Align(
+              alignment: Alignment.bottomCenter,
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeInOut,
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFFFFFFF), Color(0xFFF1EDFF)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.all(Radius.circular(24)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x1F37246F),
+                        blurRadius: 22,
+                        offset: Offset(0, 7),
+                      ),
+                    ],
+                  ),
+                  child: isExpanded
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                left: 22,
+                                top: 8,
+                                right: 12,
+                                bottom: 0,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.graphic_eq_rounded,
+                                    size: 17,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'NOW PLAYING',
+                                    style: TextStyle(
+                                      color: Theme.of(context).colorScheme.primary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  IconButton(
+                                    tooltip: 'Collapse player',
+                                    onPressed: onToggleExpanded,
+                                    icon: const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const MiniPlayerView(),
+                          ],
+                        )
+                      : _CollapsedPlayerBar(
+                          track: track,
+                          viewModel: viewModel,
+                          onExpand: onToggleExpanded,
+                        ),
                 ),
-              ],
-            ),
-            child: const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [MiniPlayerView()],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
   }
+}
+
+class _CollapsedPlayerBar extends StatelessWidget {
+  const _CollapsedPlayerBar({
+    required this.track,
+    required this.viewModel,
+    required this.onExpand,
+  });
+
+  final Track track;
+  final PlayerViewModel viewModel;
+  final VoidCallback onExpand;
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = viewModel.selectedAlbumCover.value;
+    return SizedBox(
+      height: 76,
+      child: Row(
+        children: [
+          const SizedBox(width: 12),
+          _CoverArt(cover: cover),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  track.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  track.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          ValueListenableBuilder<TrackStatus>(
+            valueListenable: viewModel.selectedTrackStatus,
+            builder: (context, status, _) => IconButton.filledTonal(
+              tooltip: status == TrackStatus.PLAYING ? 'Pause' : 'Play',
+              onPressed: viewModel.toggleTrackStatus,
+              icon: Icon(
+                status == TrackStatus.PLAYING
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: 'Expand player',
+            onPressed: onExpand,
+            icon: const Icon(Icons.keyboard_arrow_up_rounded),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+    );
+  }
+}
+
+class _CoverArt extends StatelessWidget {
+  const _CoverArt({this.cover});
+
+  final Uint8List? cover;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(14),
+    child: SizedBox(
+      width: 50,
+      height: 50,
+      child: cover == null
+          ? const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
+                ),
+              ),
+              child: Icon(Icons.graphic_eq_rounded, color: Colors.white),
+            )
+          : Image.memory(cover!, fit: BoxFit.cover),
+    ),
+  );
 }

@@ -100,6 +100,12 @@ class PlaybackRepository {
     _storageService.saveSelectedTrack(track);
   }
 
+  void refreshTrackMetadata(Track track) {
+    if (_currentTrack.value?.path == track.path) {
+      _currentTrack.value = track.clone();
+    }
+  }
+
   void nextTrack() {
     if (_currentIndex.value == null) return;
     final nextIndex = _currentIndex.value! + 1;

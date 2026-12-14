@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
-
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
-import 'package:tunomize/ui/core/track_info_widget.dart';
 import 'package:tunomize/ui/core/track_title_widget.dart';
 
 class TrackListItemWidget extends StatefulWidget {
@@ -18,6 +16,7 @@ class TrackListItemWidget extends StatefulWidget {
 
 class _TrackListItemWidgetState extends State<TrackListItemWidget> {
   bool _isHovering = false;
+
   static const _coverColors = [
     [Color(0xFF7156E8), Color(0xFFB17BEA)],
     [Color(0xFF12A89E), Color(0xFF6ED3B5)],
@@ -25,50 +24,19 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
     [Color(0xFF4888D8), Color(0xFF73C8D2)],
   ];
 
-  void _showTrackPopup(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-
-    showDialog(
+  void _editTrack(BuildContext context, Track track) {
+    showDialog<void>(
       context: context,
-      builder: (ctx) {
-        return Consumer<CollectionViewModel>(
-          builder: (context, viewModel, build) {
-            final track = viewModel.tracks[widget.trackIndex];
-            return AlertDialog(
-              title: Text(track.title),
-              content: SizedBox(
-                width: screenWidth * 0.7, // 👈 at least 70% of screen width
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [TrackInfoWidget(oldTrack: track, newTrack: track)],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    // onClickSave(viewModel).then((res) { if (res) Navigator.pop(ctx); });
-                  },
-                  child: const Text("Save"),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text("Close"),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => EditTrackDialogWidget(track: track),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<CollectionViewModel>(
-      builder: (context, viewModel, build) {
-        Track track = viewModel.tracks[widget.trackIndex];
+      builder: (context, viewModel, _) {
+        final track = viewModel.tracks[widget.trackIndex];
         final coverColors = _coverColors[widget.trackIndex % _coverColors.length];
-
         return MouseRegion(
           onEnter: (_) => setState(() => _isHovering = true),
           onExit: (_) => setState(() => _isHovering = false),
@@ -87,7 +55,10 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
               ],
             ),
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 5,
+              ),
               leading: Container(
                 width: 48,
                 height: 48,
@@ -106,22 +77,20 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                 ),
               ),
               onTap: () => viewModel.selectTrack(widget.trackIndex),
-              trailing: Builder(
-                builder: (outerContext) => PopupMenuButton<String>(
-                  icon: Icon(
-                    Icons.more_horiz_rounded,
-                    color: _isHovering
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.blueGrey.shade400,
-                  ),
-                  onSelected: (value) {
-                    if (value == 'edit') _showTrackPopup(outerContext);
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit details')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
+              trailing: PopupMenuButton<String>(
+                tooltip: 'Track options',
+                icon: Icon(
+                  Icons.more_horiz_rounded,
+                  color: _isHovering
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.blueGrey.shade400,
                 ),
+                onSelected: (value) {
+                  if (value == 'edit') _editTrack(context, track);
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Edit details')),
+                ],
               ),
             ),
           ),

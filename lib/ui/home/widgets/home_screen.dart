@@ -94,6 +94,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
+  bool _isPlayerPanelExpanded = true;
 
   static const List<Widget> _widgetOptions = <Widget>[
     _HomeLanding(),
@@ -126,7 +127,12 @@ class _HomePageState extends State<HomePage> {
       body: Column(
         children: [
           Expanded(child: _widgetOptions[_selectedIndex]),
-          const PlayerScreen(),
+          PlayerScreen(
+            isExpanded: _isPlayerPanelExpanded,
+            onToggleExpanded: () => setState(() {
+              _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
+            }),
+          ),
         ],
       ),
       drawer: MainDrawer(
