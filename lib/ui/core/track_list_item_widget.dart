@@ -7,6 +7,7 @@ import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
 import 'package:tunomize/ui/core/album_edit_action_widget.dart';
 import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:tunomize/ui/core/track_artwork_widget.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 class TrackListItemWidget extends StatefulWidget {
   const TrackListItemWidget({super.key, required this.trackIndex});
@@ -80,9 +81,11 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                     final album = viewModel.albumByName(track.album!);
                     if (album != null) showAlbumEditDialog(context, album);
                   }
+                  if (value == 'add_playlist') _addToPlaylist(context, track);
                 },
                 itemBuilder: (context) => [
                   const PopupMenuItem(value: 'edit', child: Text('Edit details')),
+                  const PopupMenuItem(value: 'add_playlist', child: Text('Add to playlist')),
                   const PopupMenuItem(
                     value: 'edit_artist',
                     child: Text('Edit artist'),
@@ -100,5 +103,21 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
         );
       },
     );
+  }
+
+  Future<void> _addToPlaylist(BuildContext context, Track track) async {
+    final vm = context.read<PlaylistViewModel>();
+    if (vm.playlists.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create a playlist first.')));
+      return;
+    }
+    final id = await showDialog<int>(context: context, builder: (dialogContext) => SimpleDialog(
+      title: const Text('Add to playlist'),
+      children: [for (final playlist in vm.playlists) SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, playlist.id), child: Text(playlist.name))],
+    ));
+    if (id == null || !context.mounted) return;
+    final playlist = vm.playlists.firstWhere((item) => item.id == id);
+    await vm.addTrack(playlist, track);
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
   }
 }

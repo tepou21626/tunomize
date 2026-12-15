@@ -3,6 +3,7 @@ import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/albums_repository.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'package:tunomize/data/repositories/playlists_repository.dart';
 import 'package:tunomize/data/repositories/artists_repository.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
 import 'package:tunomize/data/services/database_service.dart';
@@ -13,6 +14,7 @@ import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/settings/settings_view_model.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 import 'ui/home/widgets/home_screen.dart';
 
@@ -32,7 +34,6 @@ void main() {
           create: (context) =>
               StorageService(fileService: context.read<FileService>()),
         ),
-
         // ---------- REPOSITORIES ----------
 
         Provider(
@@ -40,6 +41,12 @@ void main() {
             fileService: context.read<FileService>(),
             databaseService: context.read<DatabaseService>(),
             storageService: context.read<StorageService>(),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => PlaylistsRepository(
+            databaseService: context.read<DatabaseService>(),
+            tracks: () => context.read<TracksRepository>().tracks,
           ),
         ),
         ChangeNotifierProvider(
@@ -84,6 +91,12 @@ void main() {
         ChangeNotifierProvider(
           create: (context) => PlayerViewModel(
             playbackRepository: context.read<PlaybackRepository>()
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => PlaylistViewModel(
+            repository: context.read<PlaylistsRepository>(),
+            playbackRepository: context.read<PlaybackRepository>(),
           ),
         ),
         ChangeNotifierProvider(

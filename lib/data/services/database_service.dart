@@ -49,7 +49,7 @@ class DatabaseService {
     return await databaseFactory.openDatabase(
       databasePath,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -73,6 +73,10 @@ class DatabaseService {
           if (oldVersion < 4) {
             await db.execute(SqlUtils.SQL_COMMAND_CREATE_ARTISTS_TABLE);
           }
+          if (oldVersion < 5) {
+            await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLISTS_TABLE);
+            await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLIST_TRACKS_TABLE);
+          }
         },
       ),
     );
@@ -85,6 +89,8 @@ class DatabaseService {
     await db.execute(SqlUtils.SQL_COMMAND_DROP_ALBUMS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_DROP_TRACK_METADATA_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_DROP_MUSIC_DIRECTORIES_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_DROP_PLAYLIST_TRACKS_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_DROP_PLAYLISTS_TABLE);
   }
 
   Future<void> createTables(Database database, int version) async {
@@ -94,6 +100,32 @@ class DatabaseService {
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_ALBUMS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_TRACK_METADATA_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_MUSIC_DIRECTORIES_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLISTS_TABLE);
+    await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLIST_TRACKS_TABLE);
+  }
+
+  Future<List<Map<String, Object?>>> getPlaylists() async => (await database).query('playlists', orderBy: 'id');
+  Future<List<String>> getPlaylistTrackPaths(int id) async {
+    final rows = await (await database).query('playlist_tracks', columns: ['trackPath'], where: 'playlistId = ?', whereArgs: [id], orderBy: 'position');
+    return rows.map((row) => row['trackPath'] as String).toList();
+  }
+  Future<int> createPlaylist(String name) async => (await database).insert('playlists', {'name': name});
+  Future<void> renamePlaylist(int id, String name) async => (await database).update('playlists', {'name': name}, where: 'id = ?', whereArgs: [id]);
+  Future<void> deletePlaylist(int id) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('playlist_tracks', where: 'playlistId = ?', whereArgs: [id]);
+      await txn.delete('playlists', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+  Future<void> setPlaylistTrackPaths(int id, List<String> paths) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('playlist_tracks', where: 'playlistId = ?', whereArgs: [id]);
+      for (var i = 0; i < paths.length; i++) {
+        await txn.insert('playlist_tracks', {'playlistId': id, 'trackPath': paths[i], 'position': i});
+      }
+    });
   }
 
   // -------------------- QUERIES --------------------

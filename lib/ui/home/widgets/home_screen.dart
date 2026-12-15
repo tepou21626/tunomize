@@ -7,6 +7,7 @@ import 'package:tunomize/ui/core/main_drawer.dart';
 import 'package:tunomize/ui/player/widgets/player_screen.dart';
 import 'package:tunomize/ui/settings/widgets/settings_screen.dart';
 import 'package:tunomize/ui/settings/settings_view_model.dart';
+import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -141,7 +142,8 @@ class _HomePageState extends State<HomePage> {
   static const List<Widget> _widgetOptions = <Widget>[
     _HomeLanding(),
     CollectionScreen(),
-    SettingsScreen()
+    SettingsScreen(),
+    PlaylistsScreen(),
   ];
 
   void _onItemClicked(int index) {

@@ -7,6 +7,8 @@ class SqlUtils {
   static const String SQL_TABLE_ARTISTS = 'artists';
   static const String SQL_TABLE_ALBUMS = 'albums';
   static const String SQL_TABLE_MUSIC_DIRECTORIES = 'music_directories';
+  static const String SQL_TABLE_PLAYLISTS = 'playlists';
+  static const String SQL_TABLE_PLAYLIST_TRACKS = 'playlist_tracks';
 
   static const String SQL_COMMAND_CREATE_TRACKS_TABLE = """ 
     CREATE TABLE IF NOT EXISTS tracks
@@ -58,6 +60,14 @@ class SqlUtils {
     );
   """;
 
+  static const String SQL_COMMAND_CREATE_PLAYLISTS_TABLE = """
+    CREATE TABLE IF NOT EXISTS playlists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE);
+  """;
+
+  static const String SQL_COMMAND_CREATE_PLAYLIST_TRACKS_TABLE = """
+    CREATE TABLE IF NOT EXISTS playlist_tracks (playlistId INTEGER NOT NULL, trackPath TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (playlistId, position), UNIQUE (playlistId, trackPath));
+  """;
+
   static const String SQL_COMMAND_DROP_TRACKS_TABLE = """
     DROP TABLE IF EXISTS tracks;
   """;
@@ -77,4 +87,6 @@ class SqlUtils {
   static const String SQL_COMMAND_DROP_MUSIC_DIRECTORIES_TABLE = """
     DROP TABLE IF EXISTS music_directories;
   """;
+  static const String SQL_COMMAND_DROP_PLAYLIST_TRACKS_TABLE = "DROP TABLE IF EXISTS playlist_tracks;";
+  static const String SQL_COMMAND_DROP_PLAYLISTS_TABLE = "DROP TABLE IF EXISTS playlists;";
 }
