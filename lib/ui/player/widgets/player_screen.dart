@@ -6,6 +6,7 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/player/widgets/mini_player_view.dart';
 import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
+import 'package:tunomize/ui/core/album_edit_action_widget.dart';
 
 class PlayerScreen extends StatelessWidget {
   const PlayerScreen({
@@ -154,6 +155,19 @@ class _CollapsedPlayerBar extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (track.album != null && track.album!.trim().isNotEmpty)
+                  AlbumEditActionWidget(
+                    albumName: track.album!,
+                    child: Text(
+                      track.album!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

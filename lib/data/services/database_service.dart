@@ -144,6 +144,121 @@ class DatabaseService {
     );
   }
 
+  Future<Map<String, Uint8List?>> getAlbumImages() async {
+    final db = await database;
+    final rows = await db.query('albums', columns: ['name', 'image']);
+    return {
+      for (final row in rows)
+        row['name'] as String: row['image'] as Uint8List?,
+    };
+  }
+
+  Future<Uint8List?> getAlbumImage(String name) async {
+    final db = await database;
+    final exactRows = await db.query(
+      SqlUtils.SQL_TABLE_ALBUMS,
+      columns: ['image'],
+      where: 'name = ?',
+      whereArgs: [name],
+      limit: 1,
+    );
+    if (exactRows.isNotEmpty) {
+      final image = exactRows.first['image'] as Uint8List?;
+      if (image != null) return image;
+    }
+
+    final names = await db.query(SqlUtils.SQL_TABLE_ALBUMS, columns: ['name']);
+    String? matchingName;
+    for (final row in names) {
+      final storedName = row['name'] as String;
+      if (storedName.toLowerCase() == name.toLowerCase()) {
+        matchingName = storedName;
+        break;
+      }
+    }
+    if (matchingName == null) return null;
+    final rows = await db.query(
+      SqlUtils.SQL_TABLE_ALBUMS,
+      columns: ['image'],
+      where: 'name = ?',
+      whereArgs: [matchingName],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) return rows.first['image'] as Uint8List?;
+    return null;
+  }
+
+  Future<void> cacheAlbumImage(String name, Uint8List image) async {
+    final db = await database;
+    await db.insert(
+      'albums',
+      {'name': name, 'image': image},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<bool> updateAlbumInfo({
+    required String oldName,
+    required String newName,
+    Uint8List? image,
+  }) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        final albumRows = await txn.query(
+          SqlUtils.SQL_TABLE_ALBUMS,
+          columns: ['name', 'image'],
+        );
+        final oldRows = albumRows
+            .where((row) => (row['name'] as String).toLowerCase() == oldName.toLowerCase())
+            .toList();
+        final duplicate = albumRows.any((row) {
+          final name = row['name'] as String;
+          return name.toLowerCase() == newName.toLowerCase() &&
+              name.toLowerCase() != oldName.toLowerCase();
+        });
+        if (duplicate) throw StateError('An album with that name already exists.');
+
+        Uint8List? previousImage;
+        for (final row in oldRows) {
+          previousImage ??= row['image'] as Uint8List?;
+          await txn.delete(
+            SqlUtils.SQL_TABLE_ALBUMS,
+            where: 'name = ?',
+            whereArgs: [row['name']],
+          );
+        }
+
+        final metadataRows = await txn.query(
+          'trackMetadata',
+          columns: ['albumName'],
+        );
+        final previousNames = metadataRows
+            .map((row) => row['albumName'] as String?)
+            .whereType<String>()
+            .where((name) => name.toLowerCase() == oldName.toLowerCase())
+            .toSet();
+        for (final previousName in previousNames) {
+          await txn.update(
+            'trackMetadata',
+            {'albumName': newName},
+            where: 'albumName = ?',
+            whereArgs: [previousName],
+          );
+        }
+        await txn.insert(
+          SqlUtils.SQL_TABLE_ALBUMS,
+          {'name': newName, 'image': image ?? previousImage},
+          conflictAlgorithm: ConflictAlgorithm.abort,
+        );
+      });
+      return true;
+    } catch (error) {
+      print('Could not update album info: $error');
+      return false;
+    }
+  }
+
   Future<bool> updateArtistInfo({
     required String oldName,
     required String newName,
@@ -217,6 +332,7 @@ class DatabaseService {
       for (final track in tracks) {
         final path = track['path'] as String;
         final artistName = (track['artist'] as String?)?.trim();
+        final albumName = (track['album'] as String?)?.trim();
         await txn.insert(
           SqlUtils.SQL_TABLE_TRACKS,
           {'path': path, 'modifiedAt': track['modifiedAt']},
@@ -226,6 +342,13 @@ class DatabaseService {
           await txn.insert(
             SqlUtils.SQL_TABLE_ARTISTS,
             {'name': artistName},
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        }
+        if (albumName != null && albumName.isNotEmpty) {
+          await txn.insert(
+            SqlUtils.SQL_TABLE_ALBUMS,
+            {'name': albumName},
             conflictAlgorithm: ConflictAlgorithm.ignore,
           );
         }
@@ -364,6 +487,14 @@ class DatabaseService {
         {'name': newTrack.artist.trim()},
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
+      final albumName = newTrack.album?.trim();
+      if (albumName != null && albumName.isNotEmpty) {
+        await db.insert(
+          SqlUtils.SQL_TABLE_ALBUMS,
+          {'name': albumName},
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
       print("Modifying track at: ${oldTrack.path}");
       print("New title: ${newTrack.title}");
       print("New artist: ${newTrack.artist}");

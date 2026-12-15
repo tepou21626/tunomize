@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:tunomize/ui/collection/widgets/track_list_view.dart';
 import 'package:tunomize/ui/collection/widgets/artist_views.dart';
+import 'package:tunomize/ui/collection/widgets/album_views.dart';
+import 'package:tunomize/ui/collection/widgets/track_list_view.dart';
 
 class CollectionScreen extends StatelessWidget {
   const CollectionScreen({super.key});
@@ -24,56 +25,10 @@ class CollectionScreen extends StatelessWidget {
           children: [
             TrackListView(),
             const ArtistTabView(),
-            _LibraryPlaceholder(
-              icon: Icons.album_rounded,
-              title: 'Albums are on the way',
-              subtitle: 'Your records will feel right at home here.',
-            ),
+            const AlbumTabView(),
           ],
         ),
       ),
     );
   }
-}
-
-class _LibraryPlaceholder extends StatelessWidget {
-  const _LibraryPlaceholder({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primaryContainer,
-                  Theme.of(context).colorScheme.tertiaryContainer,
-                ],
-              ),
-            ),
-            child: Icon(icon, size: 40, color: Theme.of(context).colorScheme.primary),
-          ),
-          const SizedBox(height: 20),
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Text(subtitle, textAlign: TextAlign.center),
-        ],
-      ),
-    ),
-  );
 }

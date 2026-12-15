@@ -1,10 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:tunomize/data/repositories/albums_repository.dart';
 import 'package:tunomize/data/repositories/artists_repository.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
 import 'package:tunomize/domain/models/artist.dart';
+import 'package:tunomize/domain/models/album.dart';
 import 'package:tunomize/domain/models/track.dart';
 
 class CollectionViewModel extends ChangeNotifier {
@@ -12,11 +14,14 @@ class CollectionViewModel extends ChangeNotifier {
     required TracksRepository tracksRepository,
     required PlaybackRepository playbackRepository,
     required ArtistsRepository artistsRepository,
+    required AlbumsRepository albumsRepository,
   }) {
     _tracksRepository = tracksRepository;
     _playbackRepository = playbackRepository;
     _artistsRepository = artistsRepository;
+    _albumsRepository = albumsRepository;
     _artistsRepository.addListener(_onArtistsChanged);
+    _albumsRepository.addListener(_onAlbumsChanged);
 
     // Fetch tracks from music directories.
     _tracksListener = () {
@@ -28,13 +33,16 @@ class CollectionViewModel extends ChangeNotifier {
   late final TracksRepository _tracksRepository;
   late final PlaybackRepository _playbackRepository;
   late final ArtistsRepository _artistsRepository;
+  late final AlbumsRepository _albumsRepository;
   late final VoidCallback _tracksListener;
   String? _selectedArtistName;
+  String? _selectedAlbumName;
 
   List<Track> get tracks => _tracksRepository.tracks;
   bool get isInitialized => _tracksRepository.isInit.value;
 
   List<Artist> get artists => _artistsRepository.artists;
+  List<Album> get albums => _albumsRepository.albums;
   Artist? get selectedArtist => _selectedArtistName == null
       ? null
       : _artistsRepository.artistByName(_selectedArtistName!);
@@ -42,10 +50,23 @@ class CollectionViewModel extends ChangeNotifier {
   int get completedArtistImageRequests =>
       _artistsRepository.completedImageRequests;
   int get totalArtistImageRequests => _artistsRepository.totalImageRequests;
+  Album? get selectedAlbum => _selectedAlbumName == null
+      ? null
+      : _albumsRepository.albumByName(_selectedAlbumName!);
+  bool get isLoadingAlbumImages => _albumsRepository.isLoadingImages;
+  int get completedAlbumImageRequests =>
+      _albumsRepository.completedImageRequests;
+  int get totalAlbumImageRequests => _albumsRepository.totalImageRequests;
   List<String> get artistNames =>
       _artistsRepository.artists.map((artist) => artist.name).toList();
+  List<String> get albumNames =>
+      _albumsRepository.albums.map((album) => album.name).toList();
 
   Artist? artistByName(String name) => _artistsRepository.artistByName(name);
+  Album? albumByName(String name) => _albumsRepository.albumByName(name);
+
+  Future<Uint8List?> loadTrackArtwork(Track track) =>
+      _albumsRepository.artworkForTrack(track);
 
   Future<bool> editArtist({
     required Artist artist,
@@ -70,6 +91,29 @@ class CollectionViewModel extends ChangeNotifier {
     return saved;
   }
 
+  Future<bool> editAlbum({
+    required Album album,
+    required String newName,
+    Uint8List? image,
+  }) async {
+    final saved = await _albumsRepository.updateAlbum(
+      album: album,
+      newName: newName,
+      image: image,
+    );
+    if (saved) {
+      if (_selectedAlbumName?.toLowerCase() == album.name.toLowerCase()) {
+        _selectedAlbumName = newName.trim();
+      }
+      final currentTrack = _playbackRepository.currentTrack.value;
+      if (currentTrack != null) {
+        _playbackRepository.refreshTrackMetadata(currentTrack);
+      }
+      notifyListeners();
+    }
+    return saved;
+  }
+
   void openArtist(String artistName) {
     _selectedArtistName = artistName;
     notifyListeners();
@@ -80,7 +124,18 @@ class CollectionViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void openAlbum(String albumName) {
+    _selectedAlbumName = albumName;
+    notifyListeners();
+  }
+
+  void closeAlbum() {
+    _selectedAlbumName = null;
+    notifyListeners();
+  }
+
   void _onArtistsChanged() => notifyListeners();
+  void _onAlbumsChanged() => notifyListeners();
 
   Future<void> selectTrack(int index) async {
     await _playbackRepository.setQueue(
@@ -96,6 +151,7 @@ class CollectionViewModel extends ChangeNotifier {
       oldTrack.copyFrom(newTrack);
       _playbackRepository.refreshTrackMetadata(oldTrack);
       _artistsRepository.refresh();
+      _albumsRepository.refresh();
     } else {
       print("Error saving changes to track!");
     }
@@ -107,6 +163,7 @@ class CollectionViewModel extends ChangeNotifier {
   void dispose() {
     _tracksRepository.isInit.removeListener(_tracksListener);
     _artistsRepository.removeListener(_onArtistsChanged);
+    _albumsRepository.removeListener(_onAlbumsChanged);
     super.dispose();
   }
 }

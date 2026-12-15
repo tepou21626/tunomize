@@ -75,24 +75,38 @@ class FileService {
     return true;
   }
 
-  bool editTrackArtist(String filePath, String newArtist) {
-    try {
-      updateMetadata(File(filePath), (metadata) {
-        metadata.setArtist(newArtist);
-      });
-      return true;
-    } on Exception {
-      return false;
-    }
+  Future<List<bool>> editTrackArtists(Map<String, String> artistByPath) {
+    return editTrackTags({
+      for (final entry in artistByPath.entries)
+        entry.key: {'artist': entry.value},
+    });
   }
 
-  Future<List<bool>> editTrackArtists(Map<String, String> artistByPath) {
+  Future<List<bool>> editTrackAlbums(Map<String, String> albumByPath) {
+    return editTrackTags({
+      for (final entry in albumByPath.entries)
+        entry.key: {'album': entry.value},
+    });
+  }
+
+  Future<List<bool>> editTrackTags(
+    Map<String, Map<String, String>> updatesByPath,
+  ) {
     return Isolate.run(
-      () => artistByPath.entries
-          .map((entry) => _writeArtistMetadata(entry.key, entry.value))
+      () => updatesByPath.entries
+          .map((entry) => _writeTrackTags(entry.key, entry.value))
           .toList(growable: false),
     );
   }
+
+  Future<Uint8List?> loadEmbeddedAlbumCover(String filePath) => Isolate.run(() {
+    try {
+      final metadata = readMetadata(File(filePath), getImage: true);
+      return metadata.pictures.isEmpty ? null : metadata.pictures.first.bytes;
+    } catch (_) {
+      return null;
+    }
+  });
 
   bool editTrackMetadata(String filePath, Track track) {
     try {
@@ -118,10 +132,13 @@ class FileService {
   }
 }
 
-bool _writeArtistMetadata(String filePath, String artist) {
+bool _writeTrackTags(String filePath, Map<String, String> updates) {
   try {
     updateMetadata(File(filePath), (metadata) {
-      metadata.setArtist(artist);
+      final artist = updates['artist'];
+      if (artist != null) metadata.setArtist(artist);
+      final album = updates['album'];
+      if (album != null) metadata.setAlbum(album);
     });
     return true;
   } catch (_) {

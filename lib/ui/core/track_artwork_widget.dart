@@ -1,0 +1,88 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
+
+class TrackArtworkWidget extends StatefulWidget {
+  const TrackArtworkWidget({
+    super.key,
+    required this.track,
+    required this.colorIndex,
+  });
+
+  final Track track;
+  final int colorIndex;
+
+  @override
+  State<TrackArtworkWidget> createState() => _TrackArtworkWidgetState();
+}
+
+class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
+  static const _coverColors = [
+    [Color(0xFF7156E8), Color(0xFFB17BEA)],
+    [Color(0xFF12A89E), Color(0xFF6ED3B5)],
+    [Color(0xFFFF855E), Color(0xFFFFC16F)],
+    [Color(0xFF4888D8), Color(0xFF73C8D2)],
+  ];
+
+  Future<Uint8List?>? _imageFuture;
+  late String _loadedPath;
+  String? _loadedAlbum;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadArtwork();
+  }
+
+  @override
+  void didUpdateWidget(covariant TrackArtworkWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.track.path != widget.track.path ||
+        oldWidget.track.album != widget.track.album ||
+        _loadedPath != widget.track.path ||
+        _loadedAlbum != widget.track.album) {
+      _loadArtwork();
+    }
+  }
+
+  void _loadArtwork() {
+    _loadedPath = widget.track.path;
+    _loadedAlbum = widget.track.album;
+    _imageFuture = context.read<CollectionViewModel>().loadTrackArtwork(
+      widget.track,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _coverColors[widget.colorIndex % _coverColors.length];
+    return SizedBox.square(
+      dimension: 48,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: FutureBuilder<Uint8List?>(
+          future: _imageFuture,
+          builder: (context, snapshot) {
+            final image = snapshot.data;
+            if (image == null || image.isEmpty) {
+              return _placeholder(colors);
+            }
+            return Image.memory(
+              image,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _placeholder(colors),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _placeholder(List<Color> colors) => DecoratedBox(
+    decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
+    child: const Icon(Icons.music_note_rounded, color: Colors.white),
+  );
+}

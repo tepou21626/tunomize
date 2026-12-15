@@ -8,12 +8,14 @@ class TrackInfoWidget extends StatefulWidget {
     required this.originalTrack,
     required this.formKey,
     required this.artistSuggestions,
+    required this.albumSuggestions,
   });
 
   final Track track;
   final Track originalTrack;
   final GlobalKey<FormState> formKey;
   final List<String> artistSuggestions;
+  final List<String> albumSuggestions;
 
   @override
   State<TrackInfoWidget> createState() => _TrackInfoWidgetState();
@@ -21,7 +23,6 @@ class TrackInfoWidget extends StatefulWidget {
 
 class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   late final TextEditingController _titleController;
-  late final TextEditingController _albumController;
   late final TextEditingController _yearController;
   late final TextEditingController _genresController;
 
@@ -29,7 +30,6 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.track.title);
-    _albumController = TextEditingController(text: widget.track.album ?? '');
     _yearController = TextEditingController(
       text: widget.track.year?.year.toString() ?? '',
     );
@@ -41,7 +41,6 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   @override
   void dispose() {
     _titleController.dispose();
-    _albumController.dispose();
     _yearController.dispose();
     _genresController.dispose();
     super.dispose();
@@ -68,15 +67,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
           const SizedBox(height: 14),
           _artistField(),
           const SizedBox(height: 14),
-          _field(
-            controller: _albumController,
-            label: 'Album',
-            icon: Icons.album_rounded,
-            isChanged: widget.track.album != widget.originalTrack.album,
-            onChanged: (value) => setState(() {
-              widget.track.album = value.trim().isEmpty ? null : value.trim();
-            }),
-          ),
+          _albumField(),
           const SizedBox(height: 14),
           _field(
             controller: _yearController,
@@ -202,6 +193,58 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
               itemBuilder: (context, index) => ListTile(
                 dense: true,
                 leading: const Icon(Icons.person_outline_rounded),
+                title: Text(matches[index]),
+                onTap: () => onSelected(matches[index]),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _albumField() => Autocomplete<String>(
+    initialValue: TextEditingValue(text: widget.track.album ?? ''),
+    optionsBuilder: (value) {
+      final query = value.text.trim().toLowerCase();
+      if (query.isEmpty) return const Iterable<String>.empty();
+      return widget.albumSuggestions
+          .where((name) => name.toLowerCase().contains(query))
+          .where((name) => name.toLowerCase() != query)
+          .take(8);
+    },
+    onSelected: (album) => setState(() => widget.track.album = album),
+    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) =>
+        TextFormField(
+          controller: controller,
+          focusNode: focusNode,
+          textCapitalization: TextCapitalization.words,
+          onFieldSubmitted: (_) => onFieldSubmitted(),
+          onChanged: (value) => setState(() {
+            widget.track.album = value.trim().isEmpty ? null : value.trim();
+          }),
+          decoration: _decoration(
+            'Album',
+            Icons.album_rounded,
+            isChanged: widget.track.album != widget.originalTrack.album,
+          ),
+        ),
+    optionsViewBuilder: (context, onSelected, options) {
+      final matches = options.toList();
+      return Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          elevation: 5,
+          borderRadius: BorderRadius.circular(14),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240, maxWidth: 420),
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              shrinkWrap: true,
+              itemCount: matches.length,
+              itemBuilder: (context, index) => ListTile(
+                dense: true,
+                leading: const Icon(Icons.album_outlined),
                 title: Text(matches[index]),
                 onTap: () => onSelected(matches[index]),
               ),

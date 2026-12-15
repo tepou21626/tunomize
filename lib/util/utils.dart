@@ -5,6 +5,7 @@ class Utils {}
 class SqlUtils {
   static const String SQL_TABLE_TRACKS = 'tracks';
   static const String SQL_TABLE_ARTISTS = 'artists';
+  static const String SQL_TABLE_ALBUMS = 'albums';
   static const String SQL_TABLE_MUSIC_DIRECTORIES = 'music_directories';
 
   static const String SQL_COMMAND_CREATE_TRACKS_TABLE = """ 

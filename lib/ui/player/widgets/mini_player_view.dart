@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
+import 'package:tunomize/ui/core/album_edit_action_widget.dart';
 import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 
@@ -161,9 +162,21 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                 valueListenable: viewModel.selectedTrack,
                 builder: (context, value, child) {
                   final artistName = value?.artist ?? '';
-                  return ArtistEditActionWidget(
-                    artistName: artistName,
-                    child: Text('Artist: $artistName'),
+                  final albumName = value?.album;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ArtistEditActionWidget(
+                        artistName: artistName,
+                        child: Text('Artist: $artistName'),
+                      ),
+                      if (albumName != null && albumName.trim().isNotEmpty)
+                        AlbumEditActionWidget(
+                          albumName: albumName,
+                          child: Text('Album: $albumName'),
+                        ),
+                    ],
                   );
                 },
               ),

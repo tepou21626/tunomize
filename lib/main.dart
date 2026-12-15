@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
+import 'package:tunomize/data/repositories/albums_repository.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/data/repositories/artists_repository.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
@@ -48,6 +49,13 @@ void main() {
             artistImageService: context.read<ArtistImageService>(),
           ),
         ),
+        ChangeNotifierProvider(
+          create: (context) => AlbumsRepository(
+            tracksRepository: context.read<TracksRepository>(),
+            databaseService: context.read<DatabaseService>(),
+            fileService: context.read<FileService>(),
+          ),
+        ),
         Provider(
           create: (context) {
             final tracksRepository = context.read<TracksRepository>();
@@ -70,6 +78,7 @@ void main() {
             tracksRepository: context.read<TracksRepository>(),
             playbackRepository: context.read<PlaybackRepository>(),
             artistsRepository: context.read<ArtistsRepository>(),
+            albumsRepository: context.read<AlbumsRepository>(),
           ),
         ),
         ChangeNotifierProvider(

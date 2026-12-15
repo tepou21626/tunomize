@@ -202,4 +202,49 @@ class TracksRepository {
     }
     return true;
   }
+
+  Future<bool> updateAlbumName({
+    required String oldName,
+    required String newName,
+    Uint8List? image,
+  }) async {
+    final affectedTracks = _tracks
+        .where(
+          (track) => track.album?.trim().toLowerCase() == oldName.toLowerCase(),
+        )
+        .toList();
+    final oldNames = {
+      for (final track in affectedTracks) track.path: track.album!,
+    };
+    final results = await _fileService.editTrackAlbums({
+      for (final path in oldNames.keys) path: newName,
+    });
+    final changedPaths = <String>{};
+    var resultIndex = 0;
+    for (final path in oldNames.keys) {
+      if (results[resultIndex]) changedPaths.add(path);
+      resultIndex++;
+    }
+    if (changedPaths.length != affectedTracks.length) {
+      await _fileService.editTrackAlbums({
+        for (final path in changedPaths) path: oldNames[path]!,
+      });
+      return false;
+    }
+
+    final saved = await _databaseService.updateAlbumInfo(
+      oldName: oldName,
+      newName: newName,
+      image: image,
+    );
+    if (!saved) {
+      await _fileService.editTrackAlbums(oldNames);
+      return false;
+    }
+
+    for (final track in affectedTracks) {
+      track.album = newName;
+    }
+    return true;
+  }
 }

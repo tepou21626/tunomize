@@ -4,7 +4,9 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
 import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
+import 'package:tunomize/ui/core/album_edit_action_widget.dart';
 import 'package:tunomize/ui/core/track_title_widget.dart';
+import 'package:tunomize/ui/core/track_artwork_widget.dart';
 
 class TrackListItemWidget extends StatefulWidget {
   const TrackListItemWidget({super.key, required this.trackIndex});
@@ -17,13 +19,6 @@ class TrackListItemWidget extends StatefulWidget {
 
 class _TrackListItemWidgetState extends State<TrackListItemWidget> {
   bool _isHovering = false;
-
-  static const _coverColors = [
-    [Color(0xFF7156E8), Color(0xFFB17BEA)],
-    [Color(0xFF12A89E), Color(0xFF6ED3B5)],
-    [Color(0xFFFF855E), Color(0xFFFFC16F)],
-    [Color(0xFF4888D8), Color(0xFF73C8D2)],
-  ];
 
   void _editTrack(BuildContext context, Track track) {
     showDialog<void>(
@@ -38,7 +33,6 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
       builder: (context, viewModel, _) {
         final track = viewModel.tracks[widget.trackIndex];
         final colors = Theme.of(context).colorScheme;
-        final coverColors = _coverColors[widget.trackIndex % _coverColors.length];
         return MouseRegion(
           onEnter: (_) => setState(() => _isHovering = true),
           onExit: (_) => setState(() => _isHovering = false),
@@ -55,14 +49,9 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                 horizontal: 14,
                 vertical: 5,
               ),
-              leading: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: coverColors),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: const Icon(Icons.music_note_rounded, color: Colors.white),
+              leading: TrackArtworkWidget(
+                track: track,
+                colorIndex: widget.trackIndex,
               ),
               title: TrackTitleWidget(track: track),
               subtitle: Padding(
@@ -87,10 +76,22 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                     final artist = viewModel.artistByName(track.artist);
                     if (artist != null) showArtistEditDialog(context, artist);
                   }
+                  if (value == 'edit_album' && track.album != null) {
+                    final album = viewModel.albumByName(track.album!);
+                    if (album != null) showAlbumEditDialog(context, album);
+                  }
                 },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit details')),
-                  PopupMenuItem(value: 'edit_artist', child: Text('Edit artist')),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(value: 'edit', child: Text('Edit details')),
+                  const PopupMenuItem(
+                    value: 'edit_artist',
+                    child: Text('Edit artist'),
+                  ),
+                  if (track.album?.trim().isNotEmpty == true)
+                    const PopupMenuItem(
+                      value: 'edit_album',
+                      child: Text('Edit album'),
+                    ),
                 ],
               ),
               ),

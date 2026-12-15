@@ -123,6 +123,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                     originalTrack: widget.track,
                     formKey: _formKey,
                     artistSuggestions: viewModel.artistNames,
+                    albumSuggestions: viewModel.albumNames,
                   ),
                 ),
               ),
