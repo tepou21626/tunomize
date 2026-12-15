@@ -112,10 +112,10 @@ class PlaybackRepository {
     Duration.zero,
   );
 
-  void setQueue(List<Track> tracks, {int startIndex = 0}) async {
+  Future<void> setQueue(List<Track> tracks, {int startIndex = 0}) async {
     _queue.clear();
     _queue.addAll(tracks);
-    playAtIndex(startIndex);
+    await playAtIndex(startIndex);
   }
 
   Future<void> playAtIndex(int index) async {

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
+import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
 import 'package:tunomize/ui/core/track_title_widget.dart';
 
 class TrackListItemWidget extends StatefulWidget {
@@ -82,9 +83,14 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                 ),
                 onSelected: (value) {
                   if (value == 'edit') _editTrack(context, track);
+                  if (value == 'edit_artist') {
+                    final artist = viewModel.artistByName(track.artist);
+                    if (artist != null) showArtistEditDialog(context, artist);
+                  }
                 },
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'edit', child: Text('Edit details')),
+                  PopupMenuItem(value: 'edit_artist', child: Text('Edit artist')),
                 ],
               ),
               ),

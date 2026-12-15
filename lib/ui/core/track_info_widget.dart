@@ -7,11 +7,13 @@ class TrackInfoWidget extends StatefulWidget {
     required this.track,
     required this.originalTrack,
     required this.formKey,
+    required this.artistSuggestions,
   });
 
   final Track track;
   final Track originalTrack;
   final GlobalKey<FormState> formKey;
+  final List<String> artistSuggestions;
 
   @override
   State<TrackInfoWidget> createState() => _TrackInfoWidgetState();
@@ -19,7 +21,6 @@ class TrackInfoWidget extends StatefulWidget {
 
 class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   late final TextEditingController _titleController;
-  late final TextEditingController _artistController;
   late final TextEditingController _albumController;
   late final TextEditingController _yearController;
   late final TextEditingController _genresController;
@@ -28,7 +29,6 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.track.title);
-    _artistController = TextEditingController(text: widget.track.artist);
     _albumController = TextEditingController(text: widget.track.album ?? '');
     _yearController = TextEditingController(
       text: widget.track.year?.year.toString() ?? '',
@@ -41,7 +41,6 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   @override
   void dispose() {
     _titleController.dispose();
-    _artistController.dispose();
     _albumController.dispose();
     _yearController.dispose();
     _genresController.dispose();
@@ -67,18 +66,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
                 : null,
           ),
           const SizedBox(height: 14),
-          _field(
-            controller: _artistController,
-            label: 'Artist',
-            icon: Icons.person_rounded,
-            isChanged: widget.track.artist != widget.originalTrack.artist,
-            onChanged: (value) => setState(() {
-              widget.track.artist = value.trim();
-            }),
-            validator: (value) => value == null || value.trim().isEmpty
-                ? 'Add an artist name'
-                : null,
-          ),
+          _artistField(),
           const SizedBox(height: 14),
           _field(
             controller: _albumController,
@@ -162,31 +150,93 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
     TextInputType? keyboardType,
     String? Function(String?)? validator,
   }) {
-    final colors = Theme.of(context).colorScheme;
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       onChanged: onChanged,
       validator: validator,
-      decoration: InputDecoration(
-        labelText: isChanged ? '$label *' : label,
-        hintText: hint,
-        prefixIcon: Icon(icon, size: 20),
-        filled: true,
-        fillColor: colors.surfaceContainerHighest,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: colors.outlineVariant),
+      decoration: _decoration(label, icon, isChanged: isChanged, hint: hint),
+    );
+  }
+
+  Widget _artistField() => Autocomplete<String>(
+    initialValue: TextEditingValue(text: widget.track.artist),
+    optionsBuilder: (value) {
+      final query = value.text.trim().toLowerCase();
+      if (query.isEmpty) return const Iterable<String>.empty();
+      return widget.artistSuggestions
+          .where((name) => name.toLowerCase().contains(query))
+          .where((name) => name.toLowerCase() != query)
+          .take(8);
+    },
+    onSelected: (artist) => setState(() => widget.track.artist = artist),
+    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) =>
+        TextFormField(
+          controller: controller,
+          focusNode: focusNode,
+          textCapitalization: TextCapitalization.words,
+          onFieldSubmitted: (_) => onFieldSubmitted(),
+          onChanged: (value) => setState(() => widget.track.artist = value.trim()),
+          validator: (value) => value == null || value.trim().isEmpty
+              ? 'Add an artist name'
+              : null,
+          decoration: _decoration(
+            'Artist',
+            Icons.person_rounded,
+            isChanged: widget.track.artist != widget.originalTrack.artist,
+          ),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: colors.outlineVariant),
+    optionsViewBuilder: (context, onSelected, options) {
+      final matches = options.toList();
+      return Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          elevation: 5,
+          borderRadius: BorderRadius.circular(14),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240, maxWidth: 420),
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              shrinkWrap: true,
+              itemCount: matches.length,
+              itemBuilder: (context, index) => ListTile(
+                dense: true,
+                leading: const Icon(Icons.person_outline_rounded),
+                title: Text(matches[index]),
+                onTap: () => onSelected(matches[index]),
+              ),
+            ),
+          ),
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: colors.primary, width: 1.5),
-        ),
+      );
+    },
+  );
+
+  InputDecoration _decoration(
+    String label,
+    IconData icon, {
+    bool isChanged = false,
+    String? hint,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return InputDecoration(
+      labelText: isChanged ? '$label *' : label,
+      hintText: hint,
+      prefixIcon: Icon(icon, size: 20),
+      filled: true,
+      fillColor: colors.surfaceContainerHighest,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: BorderSide(color: colors.outlineVariant),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: BorderSide(color: colors.outlineVariant),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: BorderSide(color: colors.primary, width: 1.5),
       ),
     );
   }

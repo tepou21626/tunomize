@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/player/widgets/mini_player_view.dart';
+import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
 
 class PlayerScreen extends StatelessWidget {
   const PlayerScreen({
@@ -141,13 +142,16 @@ class _CollapsedPlayerBar extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  track.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 12,
+                ArtistEditActionWidget(
+                  artistName: track.artist,
+                  child: Text(
+                    track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],

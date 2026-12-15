@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tunomize/domain/models/album_dto.dart';
@@ -48,7 +49,7 @@ class DatabaseService {
     return await databaseFactory.openDatabase(
       databasePath,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -68,6 +69,9 @@ class DatabaseService {
             await db.execute(
               'ALTER TABLE trackMetadata ADD COLUMN genres TEXT',
             );
+          }
+          if (oldVersion < 4) {
+            await db.execute(SqlUtils.SQL_COMMAND_CREATE_ARTISTS_TABLE);
           }
         },
       ),
@@ -122,6 +126,88 @@ class DatabaseService {
     ''');
   }
 
+  Future<Map<String, Uint8List?>> getArtistImages() async {
+    final db = await database;
+    final rows = await db.query('artists', columns: ['name', 'image']);
+    return {
+      for (final row in rows)
+        row['name'] as String: row['image'] as Uint8List?,
+    };
+  }
+
+  Future<void> cacheArtistImage(String name, Uint8List image) async {
+    final db = await database;
+    await db.insert(
+      'artists',
+      {'name': name, 'image': image},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<bool> updateArtistInfo({
+    required String oldName,
+    required String newName,
+    Uint8List? image,
+  }) async {
+    try {
+      final db = await database;
+      await db.transaction((txn) async {
+        final artistRows = await txn.query(
+          SqlUtils.SQL_TABLE_ARTISTS,
+          columns: ['name', 'image'],
+        );
+        final oldRows = artistRows
+            .where((row) => (row['name'] as String).toLowerCase() == oldName.toLowerCase())
+            .toList();
+        final duplicate = artistRows.any((row) {
+          final name = row['name'] as String;
+          return name.toLowerCase() == newName.toLowerCase() &&
+              name.toLowerCase() != oldName.toLowerCase();
+        });
+        if (duplicate) {
+          throw StateError('An artist with that name already exists.');
+        }
+
+        Uint8List? previousImage;
+        for (final row in oldRows) {
+          previousImage ??= row['image'] as Uint8List?;
+          await txn.delete(
+            SqlUtils.SQL_TABLE_ARTISTS,
+            where: 'name = ?',
+            whereArgs: [row['name']],
+          );
+        }
+
+        final metadataRows = await txn.query(
+          'trackMetadata',
+          columns: ['artistName'],
+        );
+        final previousNames = metadataRows
+            .map((row) => row['artistName'] as String?)
+            .whereType<String>()
+            .where((name) => name.toLowerCase() == oldName.toLowerCase())
+            .toSet();
+        for (final previousName in previousNames) {
+          await txn.update(
+            'trackMetadata',
+            {'artistName': newName},
+            where: 'artistName = ?',
+            whereArgs: [previousName],
+          );
+        }
+        await txn.insert(
+          SqlUtils.SQL_TABLE_ARTISTS,
+          {'name': newName, 'image': image ?? previousImage},
+          conflictAlgorithm: ConflictAlgorithm.abort,
+        );
+      });
+      return true;
+    } catch (error) {
+      print('Could not update artist info: $error');
+      return false;
+    }
+  }
+
   Future<void> cacheTrackMetadataBatch(
     List<Map<String, Object?>> tracks,
   ) async {
@@ -130,11 +216,19 @@ class DatabaseService {
     await db.transaction((txn) async {
       for (final track in tracks) {
         final path = track['path'] as String;
+        final artistName = (track['artist'] as String?)?.trim();
         await txn.insert(
           SqlUtils.SQL_TABLE_TRACKS,
           {'path': path, 'modifiedAt': track['modifiedAt']},
           conflictAlgorithm: ConflictAlgorithm.ignore,
         );
+        if (artistName != null && artistName.isNotEmpty) {
+          await txn.insert(
+            SqlUtils.SQL_TABLE_ARTISTS,
+            {'name': artistName},
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        }
         await txn.update(
           SqlUtils.SQL_TABLE_TRACKS,
           {'modifiedAt': track['modifiedAt']},
@@ -265,6 +359,11 @@ class DatabaseService {
   Future<bool> editTrack(Track oldTrack, Track newTrack) async {
     try {
       final db = await database;
+      await db.insert(
+        SqlUtils.SQL_TABLE_ARTISTS,
+        {'name': newTrack.artist.trim()},
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
       print("Modifying track at: ${oldTrack.path}");
       print("New title: ${newTrack.title}");
       print("New artist: ${newTrack.artist}");

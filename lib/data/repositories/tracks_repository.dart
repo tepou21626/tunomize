@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/services/database_service.dart';
@@ -157,5 +158,48 @@ class TracksRepository {
     final fileSaved = _fileService.editTrackMetadata(oldTrack.path, newTrack);
     if (!fileSaved) return false;
     return _databaseService.editTrack(oldTrack, newTrack);
+  }
+
+  Future<bool> updateArtistName({
+    required String oldName,
+    required String newName,
+    Uint8List? image,
+  }) async {
+    final affectedTracks = _tracks
+        .where((track) => track.artist.trim().toLowerCase() == oldName.toLowerCase())
+        .toList();
+    final oldNames = {
+      for (final track in affectedTracks) track.path: track.artist,
+    };
+    final results = await _fileService.editTrackArtists({
+      for (final path in oldNames.keys) path: newName,
+    });
+    final changedPaths = <String>{};
+    var resultIndex = 0;
+    for (final path in oldNames.keys) {
+      if (results[resultIndex]) changedPaths.add(path);
+      resultIndex++;
+    }
+    if (changedPaths.length != affectedTracks.length) {
+      await _fileService.editTrackArtists({
+        for (final path in changedPaths) path: oldNames[path]!,
+      });
+      return false;
+    }
+
+    final saved = await _databaseService.updateArtistInfo(
+      oldName: oldName,
+      newName: newName,
+      image: image,
+    );
+    if (!saved) {
+      await _fileService.editTrackArtists(oldNames);
+      return false;
+    }
+
+    for (final track in affectedTracks) {
+      track.artist = newName;
+    }
+    return true;
   }
 }

@@ -75,6 +75,25 @@ class FileService {
     return true;
   }
 
+  bool editTrackArtist(String filePath, String newArtist) {
+    try {
+      updateMetadata(File(filePath), (metadata) {
+        metadata.setArtist(newArtist);
+      });
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  Future<List<bool>> editTrackArtists(Map<String, String> artistByPath) {
+    return Isolate.run(
+      () => artistByPath.entries
+          .map((entry) => _writeArtistMetadata(entry.key, entry.value))
+          .toList(growable: false),
+    );
+  }
+
   bool editTrackMetadata(String filePath, Track track) {
     try {
       File musicFile = File(filePath);
@@ -96,6 +115,17 @@ class FileService {
     File musicFile = File(track.path);
     final metaData = readMetadata(musicFile, getImage: true);
     return metaData.pictures.isNotEmpty ? metaData.pictures[0].bytes : null;
+  }
+}
+
+bool _writeArtistMetadata(String filePath, String artist) {
+  try {
+    updateMetadata(File(filePath), (metadata) {
+      metadata.setArtist(artist);
+    });
+    return true;
+  } catch (_) {
+    return false;
   }
 }
 

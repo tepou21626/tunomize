@@ -41,6 +41,7 @@ dependencies:
   media_kit_libs_windows_audio: any
   shared_preferences: ^2.5.3
   sqflite_common_ffi: ^2.3.6
+  file_picker: ^10.3.10
 
 dev_dependencies:
   flutter_test:

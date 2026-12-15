@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tunomize/ui/collection/widgets/track_list_view.dart';
+import 'package:tunomize/ui/collection/widgets/artist_views.dart';
 
 class CollectionScreen extends StatelessWidget {
   const CollectionScreen({super.key});
@@ -22,11 +23,7 @@ class CollectionScreen extends StatelessWidget {
         body: TabBarView(
           children: [
             TrackListView(),
-            _LibraryPlaceholder(
-              icon: Icons.people_alt_rounded,
-              title: 'Artists are on the way',
-              subtitle: 'Your music collection is taking shape.',
-            ),
+            const ArtistTabView(),
             _LibraryPlaceholder(
               icon: Icons.album_rounded,
               title: 'Albums are on the way',

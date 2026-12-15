@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'package:tunomize/data/repositories/artists_repository.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
 import 'package:tunomize/data/services/database_service.dart';
+import 'package:tunomize/data/services/artist_image_service.dart';
 import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/data/services/music_player_service.dart';
 import 'package:tunomize/data/services/storage_service.dart';
@@ -24,6 +26,7 @@ void main() {
         Provider(create: (context) => FileService()),
         Provider(create: (context) => MusicPlayerService()),
         Provider(create: (context) => DatabaseService()),
+        Provider(create: (context) => ArtistImageService()),
         Provider(
           create: (context) =>
               StorageService(fileService: context.read<FileService>()),
@@ -36,6 +39,13 @@ void main() {
             fileService: context.read<FileService>(),
             databaseService: context.read<DatabaseService>(),
             storageService: context.read<StorageService>(),
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => ArtistsRepository(
+            tracksRepository: context.read<TracksRepository>(),
+            databaseService: context.read<DatabaseService>(),
+            artistImageService: context.read<ArtistImageService>(),
           ),
         ),
         Provider(
@@ -58,7 +68,8 @@ void main() {
         ChangeNotifierProvider(
           create: (context) => CollectionViewModel(
             tracksRepository: context.read<TracksRepository>(),
-            playbackRepository: context.read<PlaybackRepository>()
+            playbackRepository: context.read<PlaybackRepository>(),
+            artistsRepository: context.read<ArtistsRepository>(),
           ),
         ),
         ChangeNotifierProvider(
