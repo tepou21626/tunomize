@@ -33,11 +33,10 @@ class MusicPlayerService {
       throw Error();
     }
 
-    // Use Uri.file for local files
-    final fileUri = Uri.file(track.path);
-
-    // Set audio source
-    return _player.setUrl(fileUri.toString());
+    // Load local files through the player's file source instead of converting
+    // the path to a file:// URL (which can be rejected by some platform
+    // player backends).
+    return _player.setFilePath(file.path);
   }
 
   Future<void> adjustPosition(Duration? targetPosition) {

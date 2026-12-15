@@ -1,4 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
+import 'dart:io';
 import 'package:tunomize/assets/constants.dart';
 import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -21,4 +23,36 @@ class StorageService {
 
     return _fileService.loadTrackDataFromPath(trackPath);
   }
+
+  Future<bool> loadDarkThemeEnabled() async =>
+      await _storage.getBool(StorageConstants.DARK_THEME_ENABLED) ?? false;
+
+  Future<void> saveDarkThemeEnabled(bool enabled) =>
+      _storage.setBool(StorageConstants.DARK_THEME_ENABLED, enabled);
+
+  Future<List<String>> loadMusicDirectories() async {
+    final value = await _storage.getString(StorageConstants.MUSIC_DIRECTORIES);
+    if (value == null) {
+      if (Platform.isWindows) {
+        final userDirectory = Platform.environment['USERPROFILE'];
+        if (userDirectory == null || userDirectory.isEmpty) return [];
+        return [
+          '$userDirectory${Platform.pathSeparator}Music',
+          '$userDirectory${Platform.pathSeparator}Downloads',
+        ];
+      }
+      if (Platform.isAndroid) {
+        const sharedStorage = '/storage/emulated/0';
+        return ['$sharedStorage/Music', '$sharedStorage/Download'];
+      }
+      return [];
+    }
+    return (jsonDecode(value) as List).cast<String>();
+  }
+
+  Future<void> saveMusicDirectories(List<String> directories) =>
+      _storage.setString(
+        StorageConstants.MUSIC_DIRECTORIES,
+        jsonEncode(directories),
+      );
 }

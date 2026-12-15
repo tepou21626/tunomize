@@ -33,16 +33,19 @@ class PlayerScreen extends StatelessWidget {
                 child: Container(
                   width: double.infinity,
                   margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Color(0xFFFFFFFF), Color(0xFFF1EDFF)],
+                      colors: [
+                        Theme.of(context).colorScheme.surface,
+                        Theme.of(context).colorScheme.surfaceContainerHigh,
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.all(Radius.circular(24)),
                     boxShadow: [
                       BoxShadow(
-                        color: Color(0x1F37246F),
+                        color: Colors.black.withValues(alpha: 0.16),
                         blurRadius: 22,
                         offset: Offset(0, 7),
                       ),
@@ -142,7 +145,10 @@ class _CollapsedPlayerBar extends StatelessWidget {
                   track.artist,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 12),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),

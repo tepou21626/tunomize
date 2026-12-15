@@ -9,6 +9,7 @@ class TrackListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, build) {
         if (viewModel.tracks.isEmpty) {
@@ -21,16 +22,19 @@ class TrackListView extends StatelessWidget {
                   Container(
                     width: 96,
                     height: 96,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: LinearGradient(
-                        colors: [Color(0xFFECE7FF), Color(0xFFDDF8F3)],
+                        colors: [
+                          colors.primaryContainer,
+                          colors.secondaryContainer,
+                        ],
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.music_note_rounded,
                       size: 44,
-                      color: Color(0xFF7156E8),
+                      color: colors.primary,
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -45,7 +49,7 @@ class TrackListView extends StatelessWidget {
                   Text(
                     'Add music to your library to see it here.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.blueGrey.shade500),
+                    style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ],
               ),

@@ -132,11 +132,18 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(Icons.schedule_rounded, size: 17, color: Color(0xFF817D90)),
+              Icon(
+                Icons.schedule_rounded,
+                size: 17,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
               const SizedBox(width: 9),
               Text(
                 'Duration  ${_formatDuration(widget.track.duration)}',
-                style: const TextStyle(color: Color(0xFF817D90), fontSize: 13),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
               ),
             ],
           ),
@@ -155,6 +162,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
     TextInputType? keyboardType,
     String? Function(String?)? validator,
   }) {
+    final colors = Theme.of(context).colorScheme;
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
@@ -165,19 +173,19 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
         hintText: hint,
         prefixIcon: Icon(icon, size: 20),
         filled: true,
-        fillColor: const Color(0xFFF8F7FC),
+        fillColor: colors.surfaceContainerHighest,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFFEAE7F1)),
+          borderSide: BorderSide(color: colors.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFFEAE7F1)),
+          borderSide: BorderSide(color: colors.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFF7156E8), width: 1.5),
+          borderSide: BorderSide(color: colors.primary, width: 1.5),
         ),
       ),
     );

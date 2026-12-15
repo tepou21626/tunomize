@@ -9,6 +9,8 @@ const String APP_NAME = "Tunomize";
 class StorageConstants {
   static const String SELECTED_TRACK_PATH = "selected_track_path";
   static const String SELECTED_TRACK_POSITION = "selected_track_position";
+  static const String DARK_THEME_ENABLED = "dark_theme_enabled";
+  static const String MUSIC_DIRECTORIES = "music_directories";
 }
 
 // ------------------ PLAYBACK VARIABLES --------------------

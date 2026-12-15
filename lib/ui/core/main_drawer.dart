@@ -14,7 +14,7 @@ class MainDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Drawer(
-      backgroundColor: const Color(0xFFF8F7FC),
+      backgroundColor: colors.surface,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
         children: [
@@ -113,15 +113,15 @@ class _DrawerItem extends StatelessWidget {
       child: ListTile(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         selected: selected,
-        selectedTileColor: const Color(0xFFECE7FF),
+        selectedTileColor: colors.primaryContainer,
         leading: Icon(
           icon,
-          color: selected ? colors.primary : Colors.blueGrey.shade400,
+          color: selected ? colors.primary : colors.onSurfaceVariant,
         ),
         title: Text(
           label,
           style: TextStyle(
-            color: selected ? colors.primary : const Color(0xFF454154),
+            color: selected ? colors.primary : colors.onSurface,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
           ),
         ),

@@ -46,3 +46,6 @@ app.*.map.json
 
 # SQLite
 *.db
+
+# Reports
+/android/build/reports/problems

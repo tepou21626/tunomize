@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/data/services/file_service.dart';
+import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/domain/models/track.dart';
 
 class TracksRepository {
@@ -11,13 +12,15 @@ class TracksRepository {
   TracksRepository({
     required FileService fileService,
     required DatabaseService databaseService,
+    required StorageService storageService,
   }) {
     _fileService = fileService;
     _databaseService = databaseService;
+    _storageService = storageService;
     _tracks = [];
     _isInit = ValueNotifier<bool>(false);
 
-    initializeTracks().catchError((Object error, StackTrace stackTrace) {
+    _initialized = initializeTracks().catchError((Object error, StackTrace stackTrace) {
       debugPrint('Could not initialize music library: $error');
     }).whenComplete(() {
       _isInit.value = true;
@@ -26,21 +29,27 @@ class TracksRepository {
 
   late final FileService _fileService;
   late final DatabaseService _databaseService;
+  late final StorageService _storageService;
 
   late final List<Track> _tracks;
   late ValueNotifier<bool> _isInit;
+  late final Future<void> _initialized;
 
   List<Track> get tracks => _tracks;
   ValueNotifier<bool> get isInit => _isInit;
+  Future<void> get initialized => _initialized;
 
   /// Calls [FileService] to fetch all files in given directory.
   Future<void> initializeTracks() async {
-    const directories = [r"C:\Users\Tommy\Music", r"C:\Users\Tommy\Downloads"];
+    final directories = await _storageService.loadMusicDirectories();
     final cachedRows = await _databaseService.getCachedTracks();
     final cachedByPath = <String, Map<String, Object?>>{};
 
     for (final row in cachedRows) {
       final path = row['path'] as String;
+      if (!directories.any((directory) => _isWithinDirectory(path, directory))) {
+        continue;
+      }
       cachedByPath[path] = row;
       if (row['title'] != null) {
         _tracks.add(_trackFromCache(row));
@@ -91,6 +100,21 @@ class TracksRepository {
       _isInit.value = false;
       _isInit.value = true;
     }
+  }
+
+  Future<void> refreshMusicDirectories() async {
+    _tracks.clear();
+    _isInit.value = false;
+    await initializeTracks();
+  }
+
+  bool _isWithinDirectory(String path, String directory) {
+    final normalizedPath = path.replaceAll('\\', '/').toLowerCase();
+    final normalizedDirectory = directory
+        .replaceAll('\\', '/')
+        .toLowerCase()
+        .replaceAll(RegExp(r'/+$'), '');
+    return normalizedPath.startsWith('$normalizedDirectory/');
   }
 
   Track _trackFromCache(Map<String, Object?> row) => Track(

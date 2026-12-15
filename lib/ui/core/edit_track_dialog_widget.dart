@@ -129,10 +129,10 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                 padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Changes are saved to the audio file.',
-                        style: TextStyle(color: Color(0xFF817D90), fontSize: 12),
+                        style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
                       ),
                     ),
                     TextButton(
@@ -151,7 +151,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                       label: const Text('Save changes'),
                       style: FilledButton.styleFrom(
                         backgroundColor: colors.primary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: colors.onPrimary,
                       ),
                     ),
                   ],

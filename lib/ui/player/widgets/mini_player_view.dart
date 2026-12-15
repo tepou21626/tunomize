@@ -73,7 +73,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                                     : FontWeight.normal,
                               color: previewing
                                     ? Theme.of(context).colorScheme.primary
-                                    : const Color(0xFF716D7D),
+                                    : Theme.of(context).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -83,19 +83,26 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                             child: Slider(
                               value: currentSeconds,
                               max: maxSeconds,
-                              onChanged: (value) {
-                                setState(() {
-                                  _dragValue = value; // preview mode
-                                });
-                              },
-                              onChangeEnd: (value) {
-                                viewModel.seekTo(
-                                  Duration(seconds: currentSeconds.toInt()),
-                                );
-                                setState(() {
-                                  _dragValue = null; // exit preview mode
-                                });
-                              },
+                              // A zero duration means the source has not
+                              // loaded, so seeking cannot work yet.
+                              // Slider has no enabled flag; use null callbacks.
+                              onChanged: duration.inSeconds <= 0
+                                  ? null
+                                  : (value) {
+                                      setState(() {
+                                        _dragValue = value;
+                                      });
+                                    },
+                              onChangeEnd: duration.inSeconds <= 0
+                                  ? null
+                                  : (value) {
+                                      viewModel.seekTo(
+                                        Duration(seconds: value.toInt()),
+                                      );
+                                      setState(() {
+                                        _dragValue = null;
+                                      });
+                                    },
                             ),
                           ),
 
@@ -113,7 +120,9 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
             ),
 
             // Track info + controls
-            ListTile(
+            Material(
+              color: Colors.transparent,
+              child: ListTile(
               leading: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 child: SizedBox(
@@ -196,6 +205,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                     },
                   ),
                 ],
+              ),
               ),
             ),
           ],

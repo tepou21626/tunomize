@@ -9,6 +9,7 @@ import 'package:tunomize/data/services/music_player_service.dart';
 import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
+import 'package:tunomize/ui/settings/settings_view_model.dart';
 
 import 'ui/home/widgets/home_screen.dart';
 
@@ -33,15 +34,23 @@ void main() {
         Provider(
           create: (context) => TracksRepository(
             fileService: context.read<FileService>(),
-            databaseService: context.read<DatabaseService>()
+            databaseService: context.read<DatabaseService>(),
+            storageService: context.read<StorageService>(),
           ),
         ),
         Provider(
-          create: (context) => PlaybackRepository(
-            fileService: context.read<FileService>(),
-            musicPlayerService: context.read<MusicPlayerService>(),
-            storageService: context.read<StorageService>(),
-          ),
+          create: (context) {
+            final tracksRepository = context.read<TracksRepository>();
+            final playbackRepository = PlaybackRepository(
+              fileService: context.read<FileService>(),
+              musicPlayerService: context.read<MusicPlayerService>(),
+              storageService: context.read<StorageService>(),
+            );
+            tracksRepository.initialized.then(
+              (_) => playbackRepository.restoreLastTrack(tracksRepository.tracks),
+            );
+            return playbackRepository;
+          },
         ),
 
         // ---------- VIEW MODELS ----------
@@ -55,6 +64,12 @@ void main() {
         ChangeNotifierProvider(
           create: (context) => PlayerViewModel(
             playbackRepository: context.read<PlaybackRepository>()
+          ),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => SettingsViewModel(
+            storageService: context.read<StorageService>(),
+            tracksRepository: context.read<TracksRepository>(),
           ),
         ),
       ],

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'package:tunomize/assets/constants.dart' as constants;
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 import 'package:tunomize/ui/core/main_drawer.dart';
 import 'package:tunomize/ui/player/widgets/player_screen.dart';
 import 'package:tunomize/ui/settings/widgets/settings_screen.dart';
+import 'package:tunomize/ui/settings/settings_view_model.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -12,7 +14,7 @@ class HomeScreen extends StatelessWidget {
   // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return Consumer<SettingsViewModel>(builder: (context, settings, _) => MaterialApp(
       title: constants.APP_NAME,
       theme: ThemeData(
         // This is the theme of your application.
@@ -69,8 +71,48 @@ class HomeScreen extends StatelessWidget {
           overlayColor: Color(0x227156E8),
         ),
       ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF7156E8),
+          brightness: Brightness.dark,
+          primary: const Color(0xFFB6A5FF),
+          secondary: const Color(0xFF5AD8CB),
+          surface: const Color(0xFF171622),
+        ),
+        scaffoldBackgroundColor: const Color(0xFF111018),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF111018),
+          foregroundColor: Color(0xFFF4F1FF),
+          elevation: 0,
+          centerTitle: false,
+          titleTextStyle: TextStyle(
+            color: Color(0xFFF4F1FF),
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        cardTheme: CardThemeData(
+          color: const Color(0xFF211F2D),
+          elevation: 1,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+        ),
+        tabBarTheme: const TabBarThemeData(
+          labelColor: Color(0xFFB6A5FF),
+          unselectedLabelColor: Color(0xFFAAA6B8),
+          indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: Colors.transparent,
+        ),
+        sliderTheme: const SliderThemeData(
+          activeTrackColor: Color(0xFFB6A5FF),
+          thumbColor: Color(0xFFB6A5FF),
+          inactiveTrackColor: Color(0xFF49445A),
+        ),
+      ),
+      themeMode: settings.themeMode,
       home: const HomePage(title: constants.APP_NAME),
-    );
+    ));
   }
 }
 
@@ -199,7 +241,7 @@ class _HomeLanding extends StatelessWidget {
             'Make it a soundtrack',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
-              color: const Color(0xFF28243A),
+              color: colors.onSurface,
             ),
           ),
           const SizedBox(height: 14),
@@ -210,7 +252,7 @@ class _HomeLanding extends StatelessWidget {
                   icon: Icons.library_music_rounded,
                   title: 'Your library',
                   subtitle: 'All your favourites',
-                  color: const Color(0xFFECE7FF),
+                  color: colors.primaryContainer,
                   iconColor: colors.primary,
                 ),
               ),
@@ -220,8 +262,8 @@ class _HomeLanding extends StatelessWidget {
                   icon: Icons.headphones_rounded,
                   title: 'Listen close',
                   subtitle: 'Settle into a song',
-                  color: const Color(0xFFFFE9DF),
-                  iconColor: const Color(0xFFE9784C),
+                  color: colors.tertiaryContainer,
+                  iconColor: colors.onTertiaryContainer,
                 ),
               ),
             ],
@@ -251,7 +293,7 @@ class _HomeTipCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       borderRadius: BorderRadius.circular(22),
     ),
     child: Column(
@@ -271,7 +313,10 @@ class _HomeTipCard extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: TextStyle(color: Colors.blueGrey.shade500, fontSize: 12),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 12,
+          ),
         ),
       ],
     ),

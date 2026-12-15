@@ -38,12 +38,50 @@ class PlaybackRepository {
       }
     });
 
-    // Load last selected track.
-    storageService.loadSelectedTrack().then((selectedTrack) {
-      if (selectedTrack != null) {
-        _currentTrack.value = selectedTrack;
-      }
-    });
+  }
+
+  /// Restores the last selected track once the library is ready. The track is
+  /// loaded into the audio player but playback remains paused.
+  Future<void> restoreLastTrack(List<Track> libraryTracks) async {
+    final savedTrack = await _storageService.loadSelectedTrack();
+    if (savedTrack == null) return;
+
+    final libraryIndex = libraryTracks.indexWhere(
+      (track) => track.path == savedTrack.path,
+    );
+    if (libraryIndex >= 0) {
+      _queue
+        ..clear()
+        ..addAll(libraryTracks);
+      _currentIndex.value = libraryIndex;
+    } else {
+      _queue
+        ..clear()
+        ..add(savedTrack);
+      _currentIndex.value = 0;
+    }
+
+    _currentTrack.value = libraryIndex >= 0
+        ? libraryTracks[libraryIndex]
+        : savedTrack;
+    try {
+      _currentAlbumCover.value = _fileService.getAlbumCover(
+        _currentTrack.value!,
+      );
+    } catch (error) {
+      debugPrint('Could not read album art for ${savedTrack.path}: $error');
+      _currentAlbumCover.value = null;
+    }
+    try {
+      final duration = await _musicPlayerService.selectTrack(
+        _currentTrack.value!,
+      );
+      _activeTrackDuration.value = duration ?? Duration.zero;
+      _status.value = TrackStatus.PAUSED;
+    } catch (error, stackTrace) {
+      _status.value = TrackStatus.PAUSED;
+      debugPrint('Could not restore ${savedTrack.path}: $error\n$stackTrace');
+    }
   }
 
   // Queue and playback state
@@ -85,19 +123,31 @@ class PlaybackRepository {
 
     // Update current index.
     _currentIndex.value = index;
+    _activeTrackPosition.value = Duration.zero;
+    _activeTrackDuration.value = Duration.zero;
 
     // Update current track.
     final track = _queue[index];
     _currentTrack.value = track;
 
-    // Update current album cover.
-    _currentAlbumCover.value = _fileService.getAlbumCover(track);
+    // Album art is optional; a malformed or unsupported tag must not prevent
+    // the audio file itself from loading.
+    try {
+      _currentAlbumCover.value = _fileService.getAlbumCover(track);
+    } catch (error) {
+      debugPrint('Could not read album art for ${track.path}: $error');
+      _currentAlbumCover.value = null;
+    }
 
-    await _musicPlayerService.selectTrack(track);
-    _musicPlayerService.play();
-
-    _status.value = TrackStatus.PLAYING;
-    _storageService.saveSelectedTrack(track);
+    try {
+      await _musicPlayerService.selectTrack(track);
+      await _musicPlayerService.play();
+      _status.value = TrackStatus.PLAYING;
+      _storageService.saveSelectedTrack(track);
+    } catch (error, stackTrace) {
+      _status.value = TrackStatus.PAUSED;
+      debugPrint('Could not play ${track.path}: $error\n$stackTrace');
+    }
   }
 
   void refreshTrackMetadata(Track track) {

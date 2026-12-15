@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
+import 'package:provider/provider.dart';
+import 'package:tunomize/ui/settings/settings_view_model.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -20,16 +23,8 @@ class SettingsScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            const _SettingsPlaceholder(
-              icon: Icons.speaker_rounded,
-              title: 'Sound your way',
-              subtitle: 'Playback options will live here.',
-            ),
-            const _SettingsPlaceholder(
-              icon: Icons.color_lens_rounded,
-              title: 'A little more you',
-              subtitle: 'Choose the look that feels right.',
-            ),
+            const _GeneralSettings(),
+            const _AppearanceSettings(),
             const _SettingsPlaceholder(
               icon: Icons.favorite_rounded,
               title: 'Made for music lovers',
@@ -38,6 +33,151 @@ class SettingsScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _GeneralSettings extends StatelessWidget {
+  const _GeneralSettings();
+
+  Future<void> _editDirectory(
+    BuildContext context, {
+    String? initialPath,
+    int? index,
+  }) async {
+    final controller = TextEditingController(text: initialPath);
+    final path = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(index == null ? 'Add music directory' : 'Edit music directory'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Directory path',
+            hintText: r'C:\Users\You\Music',
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (path == null || path.isEmpty || !context.mounted) return;
+    if (!await Directory(path).exists()) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That directory does not exist.')),
+        );
+      }
+      return;
+    }
+    final settings = context.read<SettingsViewModel>();
+    final directories = settings.musicDirectories.toList();
+    final normalized = path.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '').toLowerCase();
+    if (directories.asMap().entries.any((entry) => entry.key != index &&
+        entry.value.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '').toLowerCase() == normalized)) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That directory is already listed.')),
+        );
+      }
+      return;
+    }
+    if (index == null) {
+      directories.add(path);
+    } else {
+      directories[index] = path;
+    }
+    await settings.setMusicDirectories(directories);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsViewModel>();
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.folder_open_rounded),
+                title: const Text('Music directories'),
+                subtitle: const Text('Tunomize searches these folders for MP3 files.'),
+                trailing: IconButton(
+                  tooltip: 'Add directory',
+                  icon: const Icon(Icons.add),
+                  onPressed: () => _editDirectory(context),
+                ),
+              ),
+              if (settings.musicDirectories.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Text('No music directories added.'),
+                ),
+              ...settings.musicDirectories.asMap().entries.map((entry) => ListTile(
+                leading: const SizedBox(width: 24),
+                title: Text(entry.value, maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Edit directory',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _editDirectory(
+                        context,
+                        initialPath: entry.value,
+                        index: entry.key,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Delete directory',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () {
+                        final directories = settings.musicDirectories.toList()
+                          ..removeAt(entry.key);
+                        settings.setMusicDirectories(directories);
+                      },
+                    ),
+                  ],
+                ),
+              )),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AppearanceSettings extends StatelessWidget {
+  const _AppearanceSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsViewModel>();
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Card(
+          child: SwitchListTile.adaptive(
+            secondary: Icon(settings.isDarkTheme ? Icons.dark_mode_rounded : Icons.light_mode_rounded),
+            title: const Text('Dark theme'),
+            subtitle: const Text('Use a darker look throughout Tunomize.'),
+            value: settings.isDarkTheme,
+            onChanged: settings.setDarkTheme,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -54,8 +194,10 @@ class _SettingsPlaceholder extends StatelessWidget {
   final String subtitle;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
       padding: const EdgeInsets.all(32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -65,11 +207,14 @@ class _SettingsPlaceholder extends StatelessWidget {
             height: 84,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
-              gradient: const LinearGradient(
-                colors: [Color(0xFFECE7FF), Color(0xFFDDF8F3)],
+              gradient: LinearGradient(
+                colors: [
+                  colors.primaryContainer,
+                  colors.tertiaryContainer,
+                ],
               ),
             ),
-            child: Icon(icon, size: 38, color: Theme.of(context).colorScheme.primary),
+            child: Icon(icon, size: 38, color: colors.primary),
           ),
           const SizedBox(height: 18),
           Text(title, style: Theme.of(context).textTheme.titleLarge),
@@ -78,5 +223,6 @@ class _SettingsPlaceholder extends StatelessWidget {
         ],
       ),
     ),
-  );
+    );
+  }
 }

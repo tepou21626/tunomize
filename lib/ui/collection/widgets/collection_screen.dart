@@ -60,13 +60,16 @@ class _LibraryPlaceholder extends StatelessWidget {
           Container(
             width: 88,
             height: 88,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: LinearGradient(
-                colors: [Color(0xFFE7E0FF), Color(0xFFFFE3D7)],
+                colors: [
+                  Theme.of(context).colorScheme.primaryContainer,
+                  Theme.of(context).colorScheme.tertiaryContainer,
+                ],
               ),
             ),
-            child: Icon(icon, size: 40, color: Color(0xFF7156E8)),
+            child: Icon(icon, size: 40, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(height: 20),
           Text(title, style: Theme.of(context).textTheme.titleLarge),

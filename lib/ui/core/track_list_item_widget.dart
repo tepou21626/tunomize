@@ -36,6 +36,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, _) {
         final track = viewModel.tracks[widget.trackIndex];
+        final colors = Theme.of(context).colorScheme;
         final coverColors = _coverColors[widget.trackIndex % _coverColors.length];
         return MouseRegion(
           onEnter: (_) => setState(() => _isHovering = true),
@@ -43,18 +44,12 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             margin: const EdgeInsets.symmetric(vertical: 5),
-            decoration: BoxDecoration(
-              color: _isHovering ? const Color(0xFFEFEAFF) : Colors.white,
+            child: Material(
+              color: _isHovering ? colors.primaryContainer : colors.surface,
               borderRadius: BorderRadius.circular(18),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0C30215F),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ListTile(
+              elevation: 1,
+              shadowColor: const Color(0x0C30215F),
+              child: ListTile(
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 5,
@@ -73,7 +68,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   track.artist,
-                  style: TextStyle(color: Colors.blueGrey.shade500),
+                  style: TextStyle(color: colors.onSurfaceVariant),
                 ),
               ),
               onTap: () => viewModel.selectTrack(widget.trackIndex),
@@ -83,7 +78,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                   Icons.more_horiz_rounded,
                   color: _isHovering
                       ? Theme.of(context).colorScheme.primary
-                      : Colors.blueGrey.shade400,
+                      : colors.onSurfaceVariant,
                 ),
                 onSelected: (value) {
                   if (value == 'edit') _editTrack(context, track);
@@ -91,6 +86,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'edit', child: Text('Edit details')),
                 ],
+              ),
               ),
             ),
           ),
