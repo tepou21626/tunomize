@@ -13,10 +13,12 @@ class PlayerScreen extends StatelessWidget {
     super.key,
     required this.isExpanded,
     required this.onToggleExpanded,
+    this.onPlaylistSelected,
   });
 
   final bool isExpanded;
   final VoidCallback onToggleExpanded;
+  final ValueChanged<int>? onPlaylistSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +94,7 @@ class PlayerScreen extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            const MiniPlayerView(),
+                            MiniPlayerView(onPlaylistSelected: onPlaylistSelected),
                           ],
                         )
                       : _CollapsedPlayerBar(

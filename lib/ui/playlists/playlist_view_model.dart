@@ -8,10 +8,25 @@ class PlaylistViewModel extends ChangeNotifier {
   PlaylistViewModel({required PlaylistsRepository repository, required PlaybackRepository playbackRepository})
       : _repository = repository, _playback = playbackRepository {
     _repository.addListener(notifyListeners);
+    _playback.currentTrack.addListener(notifyListeners);
   }
   final PlaylistsRepository _repository;
   final PlaybackRepository _playback;
   List<Playlist> get playlists => _repository.playlists;
+  bool isLiked(Track track) => _repository.isLiked(track);
+  Future<void> toggleLiked(Track track) => _repository.toggleLiked(track);
+  Playlist? get activePlaylist {
+    final queuePaths = _playback.queue.map((track) => track.path).toList();
+    if (queuePaths.isEmpty) return null;
+    for (final playlist in playlists) {
+      if (playlist.trackPaths.length == queuePaths.length &&
+          List.generate(queuePaths.length, (index) =>
+              playlist.trackPaths[index] == queuePaths[index]).every((match) => match)) {
+        return playlist;
+      }
+    }
+    return null;
+  }
   List<Track> tracksFor(Playlist playlist) => _repository.tracksFor(playlist);
   Future<void> create(String name) => _repository.create(name);
   Future<void> rename(Playlist playlist, String name) => _repository.rename(playlist, name);
@@ -26,6 +41,7 @@ class PlaylistViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _repository.removeListener(notifyListeners);
+    _playback.currentTrack.removeListener(notifyListeners);
     super.dispose();
   }
 }

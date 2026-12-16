@@ -16,6 +16,31 @@ class StorageService {
     _storage.setString(StorageConstants.SELECTED_TRACK_PATH, track.path);
   }
 
+  Future<void> savePlaybackState({
+    required List<String> queuePaths,
+    required int currentIndex,
+    required int positionMilliseconds,
+    required double volume,
+  }) => _storage.setString(
+    StorageConstants.PLAYBACK_STATE,
+    jsonEncode({
+      'queuePaths': queuePaths,
+      'currentIndex': currentIndex,
+      'positionMilliseconds': positionMilliseconds,
+      'volume': volume,
+    }),
+  );
+
+  Future<Map<String, dynamic>?> loadPlaybackState() async {
+    final value = await _storage.getString(StorageConstants.PLAYBACK_STATE);
+    if (value == null) return null;
+    try {
+      return (jsonDecode(value) as Map).cast<String, dynamic>();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<Track?> loadSelectedTrack() async {
     String? trackPath = await _storage.getString(StorageConstants.SELECTED_TRACK_PATH);
 

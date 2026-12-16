@@ -7,9 +7,12 @@ import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
 import 'package:tunomize/ui/core/album_edit_action_widget.dart';
 import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 class MiniPlayerView extends StatefulWidget {
-  const MiniPlayerView({super.key});
+  const MiniPlayerView({super.key, this.onPlaylistSelected});
+
+  final ValueChanged<int>? onPlaylistSelected;
 
   static const Map<TrackStatus, Icon> PLAY_BUTTON_ICONS = {
     TrackStatus.PAUSED: Icon(Icons.play_arrow),
@@ -167,6 +170,29 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Consumer<PlaylistViewModel>(
+                        builder: (context, playlists, _) {
+                          final playlist = playlists.activePlaylist;
+                          if (playlist == null) return const SizedBox.shrink();
+                          return InkWell(
+                            onTap: widget.onPlaylistSelected == null
+                                ? null
+                                : () => widget.onPlaylistSelected!(playlist.id),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                'Playlist: ${playlist.name}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                       ArtistEditActionWidget(
                         artistName: artistName,
                         child: Text('Artist: $artistName'),
@@ -183,6 +209,34 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Consumer<PlaylistViewModel>(
+                    builder: (context, playlists, _) =>
+                        ValueListenableBuilder<Track?>(
+                      valueListenable: viewModel.selectedTrack,
+                      builder: (context, track, _) {
+                        final isLiked = track != null && playlists.isLiked(track);
+                        return IconButton(
+                          tooltip: isLiked ? 'Unlike song' : 'Like song',
+                          onPressed: track == null
+                              ? null
+                              : () => playlists.toggleLiked(track),
+                          icon: Icon(
+                            isLiked ? Icons.favorite : Icons.favorite_border,
+                          ),
+                          color: isLiked
+                              ? Theme.of(context).colorScheme.error
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                        );
+                      },
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Add to playlist',
+                    icon: const Icon(Icons.playlist_add),
+                    onPressed: viewModel.selectedTrack.value == null
+                        ? null
+                        : () => _addToPlaylist(context, viewModel.selectedTrack.value!),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.skip_previous),
                     onPressed: () {
@@ -230,5 +284,36 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
         );
       },
     );
+  }
+
+  Future<void> _addToPlaylist(BuildContext context, Track track) async {
+    final vm = context.read<PlaylistViewModel>();
+    if (vm.playlists.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Create a playlist first.')),
+      );
+      return;
+    }
+    final id = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Add to playlist'),
+        children: [
+          for (final playlist in vm.playlists)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, playlist.id),
+              child: Text(playlist.name),
+            ),
+        ],
+      ),
+    );
+    if (id == null || !context.mounted) return;
+    final playlist = vm.playlists.firstWhere((item) => item.id == id);
+    await vm.addTrack(playlist, track);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Added to ${playlist.name}')),
+      );
+    }
   }
 }

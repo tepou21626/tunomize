@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:tunomize/data/repositories/playback_repository.dart';
 
 import 'package:tunomize/assets/constants.dart' as constants;
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
@@ -135,8 +136,9 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _selectedIndex = 0;
+  int? _selectedPlaylistId;
   bool _isPlayerPanelExpanded = true;
 
   static const List<Widget> _widgetOptions = <Widget>[
@@ -145,6 +147,27 @@ class _HomePageState extends State<HomePage> {
     SettingsScreen(),
     PlaylistsScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      context.read<PlaybackRepository>().savePlaybackState();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   void _onItemClicked(int index) {
     setState(() {
@@ -156,7 +179,13 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
+        title: InkWell(
+          onTap: () => _onItemClicked(0),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(widget.title),
+          ),
+        ),
         leading: Builder(
           builder: (context) {
             return IconButton(
@@ -170,9 +199,20 @@ class _HomePageState extends State<HomePage> {
       ),
       body: Column(
         children: [
-          Expanded(child: _widgetOptions[_selectedIndex]),
+          Expanded(
+            child: _selectedIndex == 3
+                ? PlaylistsScreen(
+                    key: ValueKey(_selectedPlaylistId),
+                    selectedPlaylistId: _selectedPlaylistId,
+                  )
+                : _widgetOptions[_selectedIndex],
+          ),
           PlayerScreen(
             isExpanded: _isPlayerPanelExpanded,
+            onPlaylistSelected: (playlistId) => setState(() {
+              _selectedPlaylistId = playlistId;
+              _selectedIndex = 3;
+            }),
             onToggleExpanded: () => setState(() {
               _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
             }),

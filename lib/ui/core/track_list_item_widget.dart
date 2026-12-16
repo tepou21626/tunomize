@@ -63,7 +63,25 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                 ),
               ),
               onTap: () => viewModel.selectTrack(widget.trackIndex),
-              trailing: PopupMenuButton<String>(
+              trailing: Consumer<PlaylistViewModel>(
+                builder: (context, playlists, _) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: playlists.isLiked(track)
+                          ? 'Unlike song'
+                          : 'Like song',
+                      onPressed: () => playlists.toggleLiked(track),
+                      icon: Icon(
+                        playlists.isLiked(track)
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        color: playlists.isLiked(track)
+                            ? Theme.of(context).colorScheme.error
+                            : colors.onSurfaceVariant,
+                      ),
+                    ),
+                    PopupMenuButton<String>(
                 tooltip: 'Track options',
                 icon: Icon(
                   Icons.more_horiz_rounded,
@@ -96,6 +114,9 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                       child: Text('Edit album'),
                     ),
                 ],
+                    ),
+                  ],
+                ),
               ),
               ),
             ),

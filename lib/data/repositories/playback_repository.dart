@@ -25,6 +25,10 @@ class PlaybackRepository {
     // Listen for playback events
     _musicPlayerService.positionStream.listen((position) {
       _activeTrackPosition.value = position;
+      if (position.inSeconds - _lastSavedPositionSeconds >= 5) {
+        _lastSavedPositionSeconds = position.inSeconds;
+        savePlaybackState();
+      }
     });
 
     _musicPlayerService.durationStream.listen((duration) {
@@ -43,6 +47,53 @@ class PlaybackRepository {
   /// Restores the last selected track once the library is ready. The track is
   /// loaded into the audio player but playback remains paused.
   Future<void> restoreLastTrack(List<Track> libraryTracks) async {
+    final savedState = await _storageService.loadPlaybackState();
+    if (savedState != null) {
+      final paths = (savedState['queuePaths'] as List?)?.whereType<String>().toList() ?? [];
+      final tracksByPath = {for (final track in libraryTracks) track.path: track};
+      final restoredQueue = <Track>[];
+      for (final path in paths) {
+        final track = tracksByPath[path];
+        if (track != null) {
+          restoredQueue.add(track);
+        } else {
+          try {
+            restoredQueue.add(_fileService.loadTrackDataFromPath(path));
+          } catch (error) {
+            debugPrint('Could not restore queued track $path: $error');
+          }
+        }
+      }
+      if (restoredQueue.isNotEmpty) {
+        _queue..clear()..addAll(restoredQueue);
+        final savedIndex = (savedState['currentIndex'] as num?)?.toInt() ?? 0;
+        final index = savedIndex.clamp(0, restoredQueue.length - 1).toInt();
+        _currentIndex.value = index;
+        _currentTrack.value = restoredQueue[index];
+        final savedVolume = (savedState['volume'] as num?)?.toDouble();
+        if (savedVolume != null) {
+          final volume = savedVolume.clamp(0.0, 1.0).toDouble();
+          await _musicPlayerService.setVolume(volume);
+          _currentVolume.value = volume;
+        }
+        try {
+          _currentAlbumCover.value = _fileService.getAlbumCover(restoredQueue[index]);
+          final duration = await _musicPlayerService.selectTrack(restoredQueue[index]);
+          _activeTrackDuration.value = duration ?? Duration.zero;
+          final milliseconds = (savedState['positionMilliseconds'] as num?)?.toInt() ?? 0;
+          final position = milliseconds.clamp(0, _activeTrackDuration.value.inMilliseconds).toInt();
+          await _musicPlayerService.adjustPosition(Duration(milliseconds: position));
+          _activeTrackPosition.value = Duration(milliseconds: position);
+          _lastSavedPositionSeconds = position ~/ 1000;
+          _status.value = TrackStatus.PAUSED;
+          return;
+        } catch (error, stackTrace) {
+          _status.value = TrackStatus.PAUSED;
+          debugPrint('Could not restore playback state: $error\n$stackTrace');
+        }
+      }
+    }
+
     final savedTrack = await _storageService.loadSelectedTrack();
     if (savedTrack == null) return;
 
@@ -103,6 +154,18 @@ class PlaybackRepository {
   late final ValueNotifier<Track?> _currentTrack;
   late final ValueNotifier<Uint8List?> _currentAlbumCover;
   late final ValueNotifier<double> _currentVolume;
+  int _lastSavedPositionSeconds = -5;
+
+  Future<void> savePlaybackState() async {
+    if (_currentTrack.value == null || _currentIndex.value == null) return;
+    await _storageService.savePlaybackState(
+      queuePaths: _queue.map((track) => track.path).toList(),
+      currentIndex: _currentIndex.value!,
+      positionMilliseconds: _activeTrackPosition.value.inMilliseconds,
+      volume: _currentVolume.value,
+    );
+    _storageService.saveSelectedTrack(_currentTrack.value!);
+  }
 
   final ValueNotifier<TrackStatus> _status = ValueNotifier(TrackStatus.PAUSED);
   final ValueNotifier<Duration> _activeTrackPosition = ValueNotifier(
@@ -129,6 +192,7 @@ class PlaybackRepository {
     // Update current track.
     final track = _queue[index];
     _currentTrack.value = track;
+    savePlaybackState();
 
     // Album art is optional; a malformed or unsupported tag must not prevent
     // the audio file itself from loading.
@@ -144,6 +208,7 @@ class PlaybackRepository {
       await _musicPlayerService.play();
       _status.value = TrackStatus.PLAYING;
       _storageService.saveSelectedTrack(track);
+      savePlaybackState();
     } catch (error, stackTrace) {
       _status.value = TrackStatus.PAUSED;
       debugPrint('Could not play ${track.path}: $error\n$stackTrace');
@@ -182,15 +247,19 @@ class PlaybackRepository {
   void pause() {
     _musicPlayerService.pause();
     _status.value = TrackStatus.PAUSED;
+    savePlaybackState();
   }
 
   void seek(Duration position) {
     _musicPlayerService.adjustPosition(position);
     _activeTrackPosition.value = position;
+    _lastSavedPositionSeconds = position.inSeconds;
+    savePlaybackState();
   }
 
   void setVolume(double targetVolume) {
     _musicPlayerService.setVolume(targetVolume);
     _currentVolume.value = targetVolume;
+    savePlaybackState();
   }
 }

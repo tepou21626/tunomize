@@ -6,16 +6,22 @@ import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 class PlaylistsScreen extends StatelessWidget {
-  const PlaylistsScreen({super.key});
+  const PlaylistsScreen({super.key, this.selectedPlaylistId});
+
+  final int? selectedPlaylistId;
 
   @override
   Widget build(BuildContext context) => Consumer<PlaylistViewModel>(
     builder: (context, vm, _) {
       final playlists = vm.playlists;
       final count = playlists.length;
+      final selectedIndex = playlists.indexWhere(
+        (playlist) => playlist.id == selectedPlaylistId,
+      );
       return DefaultTabController(
         key: ValueKey(count),
         length: count + 2,
+        initialIndex: selectedIndex < 0 ? 0 : selectedIndex + 1,
         child: Column(children: [
           TabBar(isScrollable: true, tabs: [
             const Tab(text: 'Overview'),
@@ -77,10 +83,43 @@ class _PlaylistPage extends StatelessWidget {
         final track = tracks[index];
         return Card(key: ValueKey(track.path), child: ListTile(
           leading: TrackArtworkWidget(track: track, colorIndex: index),
-          title: TrackTitleWidget(track: track),
+          title: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  '${index + 1}.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Expanded(child: TrackTitleWidget(track: track)),
+            ],
+          ),
           subtitle: Text(track.artist),
           onTap: () => vm.play(playlist, index),
-          trailing: IconButton(icon: const Icon(Icons.remove_circle_outline), tooltip: 'Remove from playlist', onPressed: () => vm.removeTrack(playlist, track)),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
+                onPressed: () => vm.toggleLiked(track),
+                icon: Icon(
+                  vm.isLiked(track) ? Icons.favorite : Icons.favorite_border,
+                  color: vm.isLiked(track)
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.remove_circle_outline),
+                tooltip: 'Remove from playlist',
+                onPressed: () => vm.removeTrack(playlist, track),
+              ),
+            ],
+          ),
         ));
       },
     );
