@@ -1,26 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
+import 'package:tunomize/data/repositories/playlists_repository.dart';
 
 class SettingsViewModel extends ChangeNotifier {
-  SettingsViewModel({required StorageService storageService, required TracksRepository tracksRepository})
-    : _storageService = storageService, _tracksRepository = tracksRepository {
+  SettingsViewModel({required StorageService storageService, required TracksRepository tracksRepository, required PlaylistsRepository playlistsRepository})
+    : _storageService = storageService,
+      _tracksRepository = tracksRepository,
+      _playlistsRepository = playlistsRepository {
     _loadThemePreference();
   }
 
   final StorageService _storageService;
   final TracksRepository _tracksRepository;
+  final PlaylistsRepository _playlistsRepository;
   bool _isDarkTheme = false;
   List<String> _musicDirectories = [];
+  int _mostPlayedLimit = 50;
 
   bool get isDarkTheme => _isDarkTheme;
   ThemeMode get themeMode => _isDarkTheme ? ThemeMode.dark : ThemeMode.light;
   List<String> get musicDirectories => List.unmodifiable(_musicDirectories);
+  int get mostPlayedLimit => _mostPlayedLimit;
 
   Future<void> _loadThemePreference() async {
     _isDarkTheme = await _storageService.loadDarkThemeEnabled();
     _musicDirectories = await _storageService.loadMusicDirectories();
+    _mostPlayedLimit = (await _storageService.loadMostPlayedLimit()).clamp(1, 500).toInt();
+    await _playlistsRepository.setMostPlayedLimit(_mostPlayedLimit);
     notifyListeners();
+  }
+
+  Future<void> setMostPlayedLimit(int limit) async {
+    _mostPlayedLimit = limit.clamp(1, 500).toInt();
+    notifyListeners();
+    await _storageService.saveMostPlayedLimit(_mostPlayedLimit);
+    await _playlistsRepository.setMostPlayedLimit(_mostPlayedLimit);
   }
 
   Future<void> setMusicDirectories(List<String> directories) async {
@@ -28,6 +43,7 @@ class SettingsViewModel extends ChangeNotifier {
     await _storageService.saveMusicDirectories(directories);
     notifyListeners();
     await _tracksRepository.refreshMusicDirectories();
+    await _playlistsRepository.refreshMostPlayed();
   }
 
   Future<void> setDarkTheme(bool enabled) async {

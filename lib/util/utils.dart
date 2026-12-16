@@ -48,7 +48,8 @@ class SqlUtils {
       albumName TEXT,
       year INTEGER,
       durationMicros INTEGER,
-      genres TEXT
+      genres TEXT,
+      playCount INTEGER NOT NULL DEFAULT 0
     );
   """;
 

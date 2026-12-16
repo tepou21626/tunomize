@@ -28,6 +28,8 @@ class CollectionViewModel extends ChangeNotifier {
       notifyListeners();
     };
     _tracksRepository.isInit.addListener(_tracksListener);
+    _playCountListener = () => notifyListeners();
+    _tracksRepository.playCountRevision.addListener(_playCountListener);
   }
 
   late final TracksRepository _tracksRepository;
@@ -35,6 +37,7 @@ class CollectionViewModel extends ChangeNotifier {
   late final ArtistsRepository _artistsRepository;
   late final AlbumsRepository _albumsRepository;
   late final VoidCallback _tracksListener;
+  late final VoidCallback _playCountListener;
   String? _selectedArtistName;
   String? _selectedAlbumName;
 
@@ -162,6 +165,7 @@ class CollectionViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _tracksRepository.isInit.removeListener(_tracksListener);
+    _tracksRepository.playCountRevision.removeListener(_playCountListener);
     _artistsRepository.removeListener(_onArtistsChanged);
     _albumsRepository.removeListener(_onAlbumsChanged);
     super.dispose();

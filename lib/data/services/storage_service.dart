@@ -55,6 +55,12 @@ class StorageService {
   Future<void> saveDarkThemeEnabled(bool enabled) =>
       _storage.setBool(StorageConstants.DARK_THEME_ENABLED, enabled);
 
+  Future<int> loadMostPlayedLimit() async =>
+      await _storage.getInt(StorageConstants.MOST_PLAYED_LIMIT) ?? 50;
+
+  Future<void> saveMostPlayedLimit(int limit) =>
+      _storage.setInt(StorageConstants.MOST_PLAYED_LIMIT, limit);
+
   Future<List<String>> loadMusicDirectories() async {
     final value = await _storage.getString(StorageConstants.MUSIC_DIRECTORIES);
     if (value == null) {

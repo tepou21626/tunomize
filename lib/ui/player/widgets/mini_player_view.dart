@@ -288,7 +288,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
 
   Future<void> _addToPlaylist(BuildContext context, Track track) async {
     final vm = context.read<PlaylistViewModel>();
-    if (vm.playlists.isEmpty) {
+    if (vm.userPlaylists.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Create a playlist first.')),
       );
@@ -299,7 +299,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
       builder: (dialogContext) => SimpleDialog(
         title: const Text('Add to playlist'),
         children: [
-          for (final playlist in vm.playlists)
+          for (final playlist in vm.userPlaylists)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(dialogContext, playlist.id),
               child: Text(playlist.name),

@@ -58,7 +58,9 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  track.artist,
+                  track.playCount == 0
+                      ? track.artist
+                      : '${track.artist} · ${track.playCount} ${track.playCount == 1 ? 'play' : 'plays'}',
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
               ),
@@ -128,13 +130,13 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
 
   Future<void> _addToPlaylist(BuildContext context, Track track) async {
     final vm = context.read<PlaylistViewModel>();
-    if (vm.playlists.isEmpty) {
+    if (vm.userPlaylists.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create a playlist first.')));
       return;
     }
     final id = await showDialog<int>(context: context, builder: (dialogContext) => SimpleDialog(
       title: const Text('Add to playlist'),
-      children: [for (final playlist in vm.playlists) SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, playlist.id), child: Text(playlist.name))],
+      children: [for (final playlist in vm.userPlaylists) SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, playlist.id), child: Text(playlist.name))],
     ));
     if (id == null || !context.mounted) return;
     final playlist = vm.playlists.firstWhere((item) => item.id == id);

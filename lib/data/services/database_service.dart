@@ -49,7 +49,7 @@ class DatabaseService {
     return await databaseFactory.openDatabase(
       databasePath,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -76,6 +76,11 @@ class DatabaseService {
           if (oldVersion < 5) {
             await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLISTS_TABLE);
             await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLIST_TRACKS_TABLE);
+          }
+          if (oldVersion < 6) {
+            await db.execute(
+              'ALTER TABLE trackMetadata ADD COLUMN playCount INTEGER NOT NULL DEFAULT 0',
+            );
           }
         },
       ),
@@ -128,6 +133,38 @@ class DatabaseService {
     });
   }
 
+  Future<int> incrementTrackPlayCount(String path) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final trackRows = await txn.query(
+        SqlUtils.SQL_TABLE_TRACKS,
+        columns: ['id'],
+        where: 'path = ?',
+        whereArgs: [path],
+        limit: 1,
+      );
+      if (trackRows.isEmpty) return 0;
+      final trackId = trackRows.first['id'] as int;
+      await txn.insert(
+        'trackMetadata',
+        {'trackId': trackId, 'playCount': 0},
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+      await txn.rawUpdate(
+        'UPDATE trackMetadata SET playCount = COALESCE(playCount, 0) + 1 WHERE trackId = ?',
+        [trackId],
+      );
+      final rows = await txn.query(
+        'trackMetadata',
+        columns: ['playCount'],
+        where: 'trackId = ?',
+        whereArgs: [trackId],
+        limit: 1,
+      );
+      return (rows.first['playCount'] as num).toInt();
+    });
+  }
+
   // -------------------- QUERIES --------------------
 
   Future<List<TrackDto>> getAllTracks() async {
@@ -151,7 +188,8 @@ class DatabaseService {
       SELECT tracks.id, tracks.path, tracks.modifiedAt,
              trackMetadata.title, trackMetadata.artistName,
              trackMetadata.albumName, trackMetadata.year,
-             trackMetadata.durationMicros, trackMetadata.genres
+             trackMetadata.durationMicros, trackMetadata.genres,
+             trackMetadata.playCount
       FROM tracks
       LEFT JOIN trackMetadata ON trackMetadata.trackId = tracks.id
       ORDER BY tracks.id
@@ -397,6 +435,13 @@ class DatabaseService {
           whereArgs: [path],
           limit: 1,
         );
+        final oldMetadata = await txn.query(
+          'trackMetadata',
+          columns: ['playCount'],
+          where: 'trackId = ?',
+          whereArgs: [rows.single['id']],
+          limit: 1,
+        );
         await txn.insert(
           'trackMetadata',
           {
@@ -409,6 +454,9 @@ class DatabaseService {
             'genres': track['genres'] == null
                 ? null
                 : jsonEncode(track['genres']),
+            'playCount': oldMetadata.isEmpty
+                ? 0
+                : oldMetadata.first['playCount'],
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );

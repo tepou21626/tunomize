@@ -12,6 +12,7 @@ class StorageConstants {
   static const String PLAYBACK_STATE = "playback_state";
   static const String DARK_THEME_ENABLED = "dark_theme_enabled";
   static const String MUSIC_DIRECTORIES = "music_directories";
+  static const String MOST_PLAYED_LIMIT = "most_played_limit";
 }
 
 // ------------------ PLAYBACK VARIABLES --------------------

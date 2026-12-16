@@ -75,53 +75,65 @@ class _PlaylistPage extends StatelessWidget {
   Widget build(BuildContext context) => Consumer<PlaylistViewModel>(builder: (context, vm, _) {
     final tracks = vm.tracksFor(playlist);
     if (tracks.isEmpty) return Center(child: Text('No tracks in ${playlist.name} yet. Add tracks from the collection.'));
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: tracks.length,
-      onReorder: (oldIndex, newIndex) => vm.reorder(playlist, oldIndex, newIndex),
-      itemBuilder: (context, index) {
-        final track = tracks[index];
-        return Card(key: ValueKey(track.path), child: ListTile(
-          leading: TrackArtworkWidget(track: track, colorIndex: index),
-          title: Row(
-            children: [
-              SizedBox(
-                width: 28,
-                child: Text(
-                  '${index + 1}.',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                  ),
+    Widget buildTrack(BuildContext context, int index) {
+      final track = tracks[index];
+      return Card(key: ValueKey(track.path), child: ListTile(
+        leading: TrackArtworkWidget(track: track, colorIndex: index),
+        title: Row(
+          children: [
+            SizedBox(
+              width: 28,
+              child: Text(
+                '${index + 1}.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              Expanded(child: TrackTitleWidget(track: track)),
-            ],
-          ),
-          subtitle: Text(track.artist),
-          onTap: () => vm.play(playlist, index),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
-                onPressed: () => vm.toggleLiked(track),
-                icon: Icon(
-                  vm.isLiked(track) ? Icons.favorite : Icons.favorite_border,
-                  color: vm.isLiked(track)
-                      ? Theme.of(context).colorScheme.error
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+            ),
+            Expanded(child: TrackTitleWidget(track: track)),
+          ],
+        ),
+        subtitle: Text(playlist.isMostPlayed
+            ? '${track.artist} · ${track.playCount} ${track.playCount == 1 ? 'play' : 'plays'}'
+            : track.artist),
+        onTap: () => vm.play(playlist, index),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
+              onPressed: () => vm.toggleLiked(track),
+              icon: Icon(
+                vm.isLiked(track) ? Icons.favorite : Icons.favorite_border,
+                color: vm.isLiked(track)
+                    ? Theme.of(context).colorScheme.error
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
+            ),
+            if (!playlist.isSystemPlaylist)
               IconButton(
                 icon: const Icon(Icons.remove_circle_outline),
                 tooltip: 'Remove from playlist',
                 onPressed: () => vm.removeTrack(playlist, track),
               ),
-            ],
-          ),
-        ));
-      },
+          ],
+        ),
+      ));
+    }
+
+    if (playlist.isMostPlayed) {
+      return ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: tracks.length,
+        itemBuilder: buildTrack,
+      );
+    }
+    return ReorderableListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: tracks.length,
+      onReorder: (oldIndex, newIndex) => vm.reorder(playlist, oldIndex, newIndex),
+      itemBuilder: buildTrack,
     );
   });
 }

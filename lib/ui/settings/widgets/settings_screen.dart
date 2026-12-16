@@ -40,6 +40,50 @@ class SettingsScreen extends StatelessWidget {
 class _GeneralSettings extends StatelessWidget {
   const _GeneralSettings();
 
+  Future<void> _editMostPlayedLimit(BuildContext context, int currentLimit) async {
+    final controller = TextEditingController(text: currentLimit.toString());
+    final limit = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Most Played playlist size'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Maximum tracks',
+            helperText: 'Choose a value from 1 to 500.',
+          ),
+          onSubmitted: (value) {
+            final parsed = int.tryParse(value);
+            if (parsed != null && parsed >= 1 && parsed <= 500) {
+              Navigator.pop(dialogContext, parsed);
+            }
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = int.tryParse(controller.text);
+              if (parsed != null && parsed >= 1 && parsed <= 500) {
+                Navigator.pop(dialogContext, parsed);
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (limit != null && context.mounted) {
+      await context.read<SettingsViewModel>().setMostPlayedLimit(limit);
+    }
+  }
+
   Future<void> _editDirectory(
     BuildContext context, {
     String? initialPath,
@@ -106,6 +150,21 @@ class _GeneralSettings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.trending_up_rounded),
+            title: const Text('Most Played playlist size'),
+            subtitle: Text('Show up to ${settings.mostPlayedLimit} tracks.'),
+            trailing: IconButton(
+              tooltip: 'Change Most Played size',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _editMostPlayedLimit(
+                context,
+                settings.mostPlayedLimit,
+              ),
+            ),
+          ),
+        ),
         Card(
           child: Column(
             children: [

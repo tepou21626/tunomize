@@ -13,6 +13,8 @@ class PlaylistViewModel extends ChangeNotifier {
   final PlaylistsRepository _repository;
   final PlaybackRepository _playback;
   List<Playlist> get playlists => _repository.playlists;
+  List<Playlist> get userPlaylists =>
+      playlists.where((playlist) => !playlist.isSystemPlaylist).toList();
   bool isLiked(Track track) => _repository.isLiked(track);
   Future<void> toggleLiked(Track track) => _repository.toggleLiked(track);
   Playlist? get activePlaylist {

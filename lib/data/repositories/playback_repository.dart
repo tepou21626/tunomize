@@ -5,16 +5,22 @@ import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/data/services/music_player_service.dart';
 import 'package:tunomize/data/services/storage_service.dart';
+import 'package:tunomize/data/repositories/tracks_repository.dart';
+import 'package:tunomize/data/repositories/playlists_repository.dart';
 
 class PlaybackRepository {
   PlaybackRepository({
     required FileService fileService,
     required MusicPlayerService musicPlayerService,
     required StorageService storageService,
+    required TracksRepository tracksRepository,
+    required PlaylistsRepository playlistsRepository,
   }) {
     _fileService = fileService;
     _musicPlayerService = musicPlayerService;
     _storageService = storageService;
+    _tracksRepository = tracksRepository;
+    _playlistsRepository = playlistsRepository;
 
     _queue = [];
     _currentIndex = ValueNotifier<int?>(null);
@@ -148,6 +154,8 @@ class PlaybackRepository {
   late final FileService _fileService;
   late final MusicPlayerService _musicPlayerService;
   late final StorageService _storageService;
+  late final TracksRepository _tracksRepository;
+  late final PlaylistsRepository _playlistsRepository;
 
   late final List<Track> _queue;
   late final ValueNotifier<int?> _currentIndex;
@@ -205,6 +213,13 @@ class PlaybackRepository {
 
     try {
       await _musicPlayerService.selectTrack(track);
+      try {
+        await _tracksRepository.recordTrackPlayed(track);
+        _currentTrack.value = track.clone();
+        await _playlistsRepository.refreshMostPlayed();
+      } catch (error, stackTrace) {
+        debugPrint('Could not update play count for ${track.path}: $error\n$stackTrace');
+      }
       await _musicPlayerService.play();
       _status.value = TrackStatus.PLAYING;
       _storageService.saveSelectedTrack(track);

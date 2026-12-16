@@ -34,10 +34,12 @@ class TracksRepository {
 
   late final List<Track> _tracks;
   late ValueNotifier<bool> _isInit;
+  final ValueNotifier<int> _playCountRevision = ValueNotifier(0);
   late final Future<void> _initialized;
 
   List<Track> get tracks => _tracks;
   ValueNotifier<bool> get isInit => _isInit;
+  ValueListenable<int> get playCountRevision => _playCountRevision;
   Future<void> get initialized => _initialized;
 
   /// Calls [FileService] to fetch all files in given directory.
@@ -94,6 +96,7 @@ class TracksRepository {
         if (existingIndex == -1) {
           _tracks.add(track);
         } else {
+          track.playCount = _tracks[existingIndex].playCount;
           _tracks[existingIndex] = track;
         }
       }
@@ -107,6 +110,14 @@ class TracksRepository {
     _tracks.clear();
     _isInit.value = false;
     await initializeTracks();
+  }
+
+  Future<void> recordTrackPlayed(Track track) async {
+    final count = await _databaseService.incrementTrackPlayCount(track.path);
+    track.playCount = count;
+    final index = _tracks.indexWhere((item) => item.path == track.path);
+    if (index >= 0) _tracks[index].playCount = count;
+    _playCountRevision.value++;
   }
 
   bool _isWithinDirectory(String path, String directory) {
@@ -132,6 +143,7 @@ class TracksRepository {
     genres: row['genres'] == null
         ? null
         : (jsonDecode(row['genres'] as String) as List).cast<String>(),
+      playCount: (row['playCount'] as num?)?.toInt() ?? 0,
   );
 
   Track _trackFromMetadata(Map<String, Object?> metadata) => Track(
@@ -146,6 +158,7 @@ class TracksRepository {
         ? null
         : DateTime((metadata['year'] as num).toInt()),
     genres: (metadata['genres'] as List?)?.cast<String>(),
+    playCount: (metadata['playCount'] as num?)?.toInt() ?? 0,
   );
 
   bool editTrackTitle(Track track, String newTitle) {

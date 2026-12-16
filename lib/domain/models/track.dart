@@ -6,6 +6,7 @@ class Track {
   String? album;
   DateTime? year;
   List<String>? genres;
+  int playCount;
 
   Track({
     required this.title,
@@ -14,7 +15,8 @@ class Track {
     required this.path,
     this.album,
     this.year,
-    this.genres
+    this.genres,
+    this.playCount = 0,
   });
 
    Track clone() {
@@ -26,6 +28,7 @@ class Track {
       album: album,
       year: year,
       genres: genres == null ? null : List<String>.from(genres!),
+      playCount: playCount,
     );
   }
 
@@ -37,6 +40,7 @@ class Track {
     album = track.album;
     year = track.year;
     genres = track.genres;
+    playCount = track.playCount;
   }
 }
 

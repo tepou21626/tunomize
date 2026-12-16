@@ -70,10 +70,13 @@ void main() {
               fileService: context.read<FileService>(),
               musicPlayerService: context.read<MusicPlayerService>(),
               storageService: context.read<StorageService>(),
+              tracksRepository: tracksRepository,
+              playlistsRepository: context.read<PlaylistsRepository>(),
             );
-            tracksRepository.initialized.then(
-              (_) => playbackRepository.restoreLastTrack(tracksRepository.tracks),
-            );
+            tracksRepository.initialized.then((_) async {
+              await context.read<PlaylistsRepository>().refreshMostPlayed();
+              await playbackRepository.restoreLastTrack(tracksRepository.tracks);
+            });
             return playbackRepository;
           },
         ),
@@ -103,6 +106,7 @@ void main() {
           create: (context) => SettingsViewModel(
             storageService: context.read<StorageService>(),
             tracksRepository: context.read<TracksRepository>(),
+            playlistsRepository: context.read<PlaylistsRepository>(),
           ),
         ),
       ],
