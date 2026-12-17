@@ -45,6 +45,7 @@ void main() {
           create: (context) => PlaylistsRepository(
             databaseService: context.read<DatabaseService>(),
             tracks: () => context.read<TracksRepository>().tracks,
+            addedTimes: context.read<TracksRepository>().addedTimes,
           ),
         ),
         ChangeNotifierProvider(

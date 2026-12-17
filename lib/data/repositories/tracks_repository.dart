@@ -45,6 +45,7 @@ class TracksRepository {
   ValueNotifier<bool> get isInit => _isInit;
   ValueListenable<int> get playCountRevision => _playCountRevision;
   Future<void> get initialized => _initialized;
+  final addedTimes = ValueNotifier<Map<String, DateTime>>(const {});
   final audioAccessDenied = ValueNotifier(false);
 
   /// Calls [FileService] to fetch all files in given directory.
@@ -63,18 +64,24 @@ class TracksRepository {
     }
     final indices = <String, int>{};
     final modified = <String, int?>{};
+    final removed = <String>{};
+    final inactiveCounts = <String, int>{};
     var cursor = 0;
-    while (directories.isNotEmpty) {
+    while (true) {
       final rows = await _databaseService.getCachedTracks(afterId: cursor);
       if (rows.isEmpty) break;
       cursor = rows.last['id'] as int;
-      final visible = rows
-          .where(
-            (row) => directories.any(
-              (dir) => _isWithinDirectory(row['path'] as String, dir),
-            ),
-          )
-          .toList();
+      final visible = <Map<String, Object?>>[];
+      for (final row in rows) {
+        final path = row['path'] as String;
+        if (row['inLibrary'] == 0) {
+          inactiveCounts[path] = row['playCount'] as int? ?? 0;
+        } else if (directories.any((dir) => _isWithinDirectory(path, dir))) {
+          visible.add(row);
+        } else {
+          removed.add(path);
+        }
+      }
       final repairs = <Map<String, Object?>>[];
       final indexed = await _missingNames(visible, 'artistName');
       for (final row in visible) {
@@ -128,10 +135,17 @@ class TracksRepository {
         item['title'] = names.title;
         item['artist'] = names.artist;
         item['modifiedAt'] = file.modifiedAt;
+        final existingIndex = indices[file.path];
+        if (existingIndex == null) {
+          item['addedAt'] = DateTime.now().millisecondsSinceEpoch;
+          item['playCount'] = inactiveCounts[file.path] ?? 0;
+        } else {
+          item['addedAt'] =
+              _tracks[existingIndex].addedAt.millisecondsSinceEpoch;
+        }
         records.add(item);
 
         final track = _trackFromMetadata(item);
-        final existingIndex = indices[track.path];
         if (existingIndex == null) {
           indices[track.path] = _tracks.length;
           _tracks.add(track);
@@ -146,11 +160,16 @@ class TracksRepository {
     }
 
     final seen = <String>{};
+    var complete = true;
     for (final directory in directories) {
-      await for (final file in _fileService.scanMp3Files(directory)) {
-        if (!seen.add(file.path)) continue;
+      await for (final file in _fileService.scanMp3Files(
+        directory,
+        onIncomplete: () => complete = false,
+      )) {
+        if (seen.contains(file.path)) continue;
         final stat = await file.stat();
         if (stat.type != FileSystemEntityType.file) continue;
+        seen.add(file.path);
         final timestamp = stat.modified.millisecondsSinceEpoch;
         if (modified[file.path] == timestamp) continue;
         batch.add((path: file.path, modifiedAt: timestamp));
@@ -158,6 +177,15 @@ class TracksRepository {
       }
     }
     if (batch.isNotEmpty) await flush();
+    if (complete) {
+      removed.addAll(indices.keys.where((path) => !seen.contains(path)));
+      if (removed.isNotEmpty) {
+        _tracks.removeWhere((track) => removed.contains(track.path));
+        _publishBatch();
+      }
+    }
+    await _databaseService.markRemoved(removed);
+    addedTimes.value = {for (final track in _tracks) track.path: track.addedAt};
   }
 
   Future<Map<String, List<dynamic>>> _missingNames(
@@ -178,6 +206,7 @@ class TracksRepository {
   Future<void> refreshMusicDirectories() async {
     await initialized;
     _tracks.clear();
+    addedTimes.value = const {};
     _isInit.value = false;
     await initializeTracks();
   }
@@ -200,6 +229,7 @@ class TracksRepository {
   }
 
   Track _trackFromCache(Map<String, Object?> row) => Track(
+    addedAt: _addedAt(row),
     title: row['title'] as String? ?? '',
     duration: Duration(
       microseconds: (row['durationMicros'] as num?)?.toInt() ?? 0,
@@ -214,7 +244,15 @@ class TracksRepository {
     playCount: (row['playCount'] as num?)?.toInt() ?? 0,
   );
 
+  DateTime? _addedAt(Map<String, Object?> row) {
+    final value = row['addedAt'] as int?;
+    return value == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
+  }
+
   Track _trackFromMetadata(Map<String, Object?> metadata) => Track(
+    addedAt: _addedAt(metadata),
     title: metadata['title'] as String? ?? '',
     duration: Duration(microseconds: metadata['durationMicros'] as int? ?? 0),
     artist: metadata['artist'] as String? ?? 'Unknown Artist',

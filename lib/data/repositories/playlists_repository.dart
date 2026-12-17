@@ -1,14 +1,23 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/domain/models/playlist.dart';
 import 'package:tunomize/domain/models/track.dart';
 
 class PlaylistsRepository extends ChangeNotifier {
-  PlaylistsRepository({required DatabaseService databaseService, required List<Track> Function() tracks})
-      : _database = databaseService, _tracks = tracks {
+  PlaylistsRepository({
+    required DatabaseService databaseService,
+    required List<Track> Function() tracks,
+    this.addedTimes,
+  }) : _database = databaseService,
+       _tracks = tracks {
+    addedTimes?.addListener(_refreshRecent);
     _initialized = initialize();
   }
 
+  final ValueListenable<Map<String, DateTime>>? addedTimes;
+  Timer? _expiry;
+  bool _disposed = false;
   final DatabaseService _database;
   final List<Track> Function() _tracks;
   late final Future<void> _initialized;
@@ -28,21 +37,82 @@ class PlaylistsRepository extends ChangeNotifier {
       if (systemName != null && name != systemName) {
         await _database.renamePlaylist(id, systemName);
       }
-      values.add(systemName == null
-          ? Playlist(id: id, name: name, trackPaths: paths)
-          : SystemPlaylist(id: id, name: systemName, trackPaths: paths));
+      values.add(
+        systemName == null
+            ? Playlist(id: id, name: name, trackPaths: paths)
+            : SystemPlaylist(id: id, name: systemName, trackPaths: paths),
+      );
     }
     await _ensureSystemPlaylist(values, Playlist.likedSongsName);
     await _ensureSystemPlaylist(values, Playlist.mostPlayedName);
+    // Virtual playlist: never overwrite a user playlist with the same name.
+    values.add(
+      const SystemPlaylist(
+        id: -1,
+        name: Playlist.mostRecentName,
+        trackPaths: [],
+      ),
+    );
+    if (_disposed) return;
     _systemPlaylistIds
       ..clear()
-      ..addAll(values.where((playlist) => playlist.isSystemPlaylist).map((playlist) => playlist.id));
+      ..addAll(
+        values
+            .where((playlist) => playlist.isSystemPlaylist)
+            .map((playlist) => playlist.id),
+      );
     _playlists = values;
+    _refreshRecent();
+  }
+
+  void _refreshRecent() {
+    _expiry?.cancel();
+    final index = _playlists.indexWhere((p) => p.isMostRecent);
+    if (index < 0 || _disposed) return;
+    final now = DateTime.now().toUtc();
+    final times = addedTimes?.value ?? const <String, DateTime>{};
+    final cutoff = now.subtract(const Duration(days: 7));
+    final candidates =
+        times.keys.where((path) {
+          final date = times[path]!;
+          return date.isAfter(cutoff) && !date.isAfter(now);
+        }).toList()..sort((a, b) {
+          final order = times[b]!.compareTo(times[a]!);
+          return order == 0 ? a.compareTo(b) : order;
+        });
+    final paths = List<String>.unmodifiable(candidates.take(50));
+    _playlists[index] = SystemPlaylist(
+      id: _playlists[index].id,
+      name: Playlist.mostRecentName,
+      trackPaths: paths,
+    );
+    if (paths.isNotEmpty) {
+      final expires = times[paths.last]!.add(const Duration(days: 7));
+      _expiry = Timer(
+        expires.difference(now) + const Duration(milliseconds: 1),
+        _refreshRecent,
+      );
+    }
     notifyListeners();
   }
 
+  @override
+  void dispose() {
+    _disposed = true;
+    _expiry?.cancel();
+    addedTimes?.removeListener(_refreshRecent);
+    super.dispose();
+  }
+
+  bool _reserved(String name) =>
+      _systemNameFor(name) != null ||
+      name.toLowerCase() == Playlist.mostRecentName.toLowerCase();
+
   String? _systemNameFor(String name) {
-    for (final systemName in [Playlist.likedSongsName, Playlist.mostPlayedName]) {
+    for (final systemName in [
+      Playlist.likedSongsName,
+      Playlist.mostPlayedName,
+    ]) {
       if (name.toLowerCase() == systemName.toLowerCase()) return systemName;
     }
     return null;
@@ -58,7 +128,8 @@ class PlaylistsRepository extends ChangeNotifier {
       return;
     }
     final existing = values[index];
-    if (existing.name != name) await _database.renamePlaylist(existing.id, name);
+    if (existing.name != name)
+      await _database.renamePlaylist(existing.id, name);
     values[index] = SystemPlaylist(
       id: existing.id,
       name: name,
@@ -68,31 +139,49 @@ class PlaylistsRepository extends ChangeNotifier {
 
   List<Track> tracksFor(Playlist playlist) {
     final byPath = {for (final track in _tracks()) track.path: track};
-    return playlist.trackPaths.map((path) => byPath[path]).whereType<Track>().toList();
+    return playlist.trackPaths
+        .map((path) => byPath[path])
+        .whereType<Track>()
+        .toList();
   }
 
   Future<void> create(String name) async {
     await _initialized;
-    if (_systemNameFor(name.trim()) != null) {
+    if (_reserved(name.trim())) {
       throw StateError('That name is reserved for a system playlist.');
     }
     final id = await _database.createPlaylist(name.trim());
-    _playlists = [..._playlists, Playlist(id: id, name: name.trim(), trackPaths: const [])];
+    _playlists = [
+      ..._playlists,
+      Playlist(id: id, name: name.trim(), trackPaths: const []),
+    ];
     notifyListeners();
   }
+
   Future<void> rename(Playlist playlist, String name) async {
-    if (_isSystemPlaylist(playlist)) throw StateError('System playlists cannot be renamed.');
+    if (_isSystemPlaylist(playlist))
+      throw StateError('System playlists cannot be renamed.');
     final value = name.trim();
+    if (_reserved(value))
+      throw StateError('That name is reserved for a system playlist.');
     await _database.renamePlaylist(playlist.id, value);
-    _playlists = _playlists.map((p) => p.id == playlist.id ? Playlist(id: p.id, name: value, trackPaths: p.trackPaths) : p).toList();
+    _playlists = _playlists
+        .map(
+          (p) => p.id == playlist.id
+              ? Playlist(id: p.id, name: value, trackPaths: p.trackPaths)
+              : p,
+        )
+        .toList();
     notifyListeners();
   }
+
   Future<void> delete(Playlist playlist) async {
     if (_isSystemPlaylist(playlist)) return;
     await _database.deletePlaylist(playlist.id);
     _playlists = _playlists.where((p) => p.id != playlist.id).toList();
     notifyListeners();
   }
+
   Future<void> addTrack(Playlist playlist, Track track) async {
     if (_isSystemPlaylist(playlist)) {
       throw StateError('Songs cannot be added manually to system playlists.');
@@ -102,14 +191,20 @@ class PlaylistsRepository extends ChangeNotifier {
 
   Future<void> removeTrack(Playlist playlist, Track track) async {
     if (_isSystemPlaylist(playlist)) {
-      throw StateError('Songs cannot be removed manually from system playlists.');
+      throw StateError(
+        'Songs cannot be removed manually from system playlists.',
+      );
     }
-    await _setPaths(playlist, playlist.trackPaths.where((p) => p != track.path).toList());
+    await _setPaths(
+      playlist,
+      playlist.trackPaths.where((p) => p != track.path).toList(),
+    );
   }
+
   Future<void> reorder(Playlist playlist, int oldIndex, int newIndex) async {
     if (playlist.isMostPlayed ||
         (_isSystemPlaylist(playlist) && !playlist.isLikedSongs)) {
-      throw StateError('Most Played is automatically ordered by play count.');
+      throw StateError('This system playlist is automatically ordered.');
     }
     final paths = List<String>.from(playlist.trackPaths);
     if (newIndex > oldIndex) newIndex--;
@@ -117,6 +212,7 @@ class PlaylistsRepository extends ChangeNotifier {
     paths.insert(newIndex, path);
     await _setPaths(playlist, paths);
   }
+
   Future<void> _setPaths(Playlist playlist, List<String> paths) async {
     final unique = paths.toSet().toList();
     await _database.setPlaylistTrackPaths(playlist.id, unique);
@@ -145,14 +241,19 @@ class PlaylistsRepository extends ChangeNotifier {
   Future<void> refreshMostPlayed() async {
     await _initialized;
     final playlist = _playlists.firstWhere((item) => item.isMostPlayed);
-    final rankedTracks = _tracks().where((track) => track.playCount > 0).toList()
-      ..sort((a, b) {
-        final byCount = b.playCount.compareTo(a.playCount);
-        if (byCount != 0) return byCount;
-        final byTitle = a.title.toLowerCase().compareTo(b.title.toLowerCase());
-        return byTitle != 0 ? byTitle : a.path.compareTo(b.path);
-      });
-    final paths = rankedTracks.take(_mostPlayedLimit).map((track) => track.path).toList();
+    final rankedTracks =
+        _tracks().where((track) => track.playCount > 0).toList()..sort((a, b) {
+          final byCount = b.playCount.compareTo(a.playCount);
+          if (byCount != 0) return byCount;
+          final byTitle = a.title.toLowerCase().compareTo(
+            b.title.toLowerCase(),
+          );
+          return byTitle != 0 ? byTitle : a.path.compareTo(b.path);
+        });
+    final paths = rankedTracks
+        .take(_mostPlayedLimit)
+        .map((track) => track.path)
+        .toList();
     if (listEquals(playlist.trackPaths, paths)) {
       notifyListeners();
       return;

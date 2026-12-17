@@ -1,9 +1,43 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunomize/ui/core/track_info_widget.dart';
 import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 
 void main() {
+  testWidgets('track details show the local date and time added', (
+    tester,
+  ) async {
+    final local = DateTime(2025, 6, 14, 15, 30);
+    final track = Track(
+      title: 'Song',
+      artist: 'Artist',
+      path: 'song.mp3',
+      duration: Duration.zero,
+      addedAt: local.toUtc(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TrackInfoWidget(
+              track: track.clone(),
+              originalTrack: track,
+              formKey: GlobalKey<FormState>(),
+              artistSuggestions: const [],
+              albumSuggestions: const [],
+            ),
+          ),
+        ),
+      ),
+    );
+    final context = tester.element(find.byType(TrackInfoWidget));
+    final date = MaterialLocalizations.of(context).formatShortDate(local);
+    final time = TimeOfDay.fromDateTime(local).format(context);
+    expect(find.text('Date added  $date · $time'), findsOneWidget);
+  });
+
   test('tags take priority and the Android index fills missing fields', () {
     expect(
       resolveTrackNames('a.mp3', ' Song ', 'Unkown Artist', [

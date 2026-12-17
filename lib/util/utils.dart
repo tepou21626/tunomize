@@ -15,7 +15,9 @@ class SqlUtils {
     (
       id INTEGER PRIMARY KEY,
       path TEXT UNIQUE,
-      modifiedAt INTEGER
+      modifiedAt INTEGER,
+      addedAt INTEGER,
+      inLibrary INTEGER NOT NULL DEFAULT 1
     );
   """;
 

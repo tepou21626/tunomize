@@ -10,10 +10,11 @@ class FileService {
   Future<List<FileSystemEntity>> listMp3Files(String directoryPath) =>
       scanMp3Files(directoryPath).toList();
 
-  Stream<File> scanMp3Files(String directoryPath) async* {
+  Stream<File> scanMp3Files(String directoryPath, {void Function()? onIncomplete}) async* {
     final directory = Directory(directoryPath);
 
     if (!await directory.exists()) {
+      onIncomplete?.call();
       return;
     }
 
@@ -21,6 +22,7 @@ class FileService {
         in directory.list(recursive: true, followLinks: false).handleError((
           Object error,
         ) {
+          onIncomplete?.call();
           debugPrint('Skipping inaccessible music directory: $error');
         }, test: (error) => error is FileSystemException)) {
       if (entity is File && entity.path.toLowerCase().endsWith('.mp3')) {

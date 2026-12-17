@@ -48,6 +48,9 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final added = widget.track.addedAt.toLocal();
+    final date = MaterialLocalizations.of(context).formatShortDate(added);
+    final time = TimeOfDay.fromDateTime(added).format(context);
     return Form(
       key: widget.formKey,
       child: Column(
@@ -109,25 +112,27 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
             }),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Icon(
-                Icons.schedule_rounded,
-                size: 17,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 9),
-              Text(
-                'Duration  ${_formatDuration(widget.track.duration)}',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 13,
-                ),
-              ),
-            ],
+          _detail(
+            Icons.schedule_rounded,
+            'Duration  ${_formatDuration(widget.track.duration)}',
           ),
+          const SizedBox(height: 9),
+          _detail(Icons.playlist_add_rounded, 'Date added  $date · $time'),
         ],
       ),
+    );
+  }
+
+  Widget _detail(IconData icon, String text) {
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(
+      children: [
+        Icon(icon, size: 17, color: color),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(text, style: TextStyle(color: color, fontSize: 13)),
+        ),
+      ],
     );
   }
 
@@ -167,7 +172,8 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
           focusNode: focusNode,
           textCapitalization: TextCapitalization.words,
           onFieldSubmitted: (_) => onFieldSubmitted(),
-          onChanged: (value) => setState(() => widget.track.artist = value.trim()),
+          onChanged: (value) =>
+              setState(() => widget.track.artist = value.trim()),
           validator: (value) => value == null || value.trim().isEmpty
               ? 'Add an artist name'
               : null,

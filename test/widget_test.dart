@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunomize/data/repositories/playlists_repository.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
@@ -39,7 +40,43 @@ class _Storage extends Fake implements StorageService {
 class _Tracks extends Fake implements TracksRepository {}
 
 void main() {
-  test('empty library keeps both system playlists and early creation', () async {
+  test('Most Recent follows rescans and excludes week-old additions', () async {
+    final db = _Database()..ready.complete();
+    final times = ValueNotifier<Map<String, DateTime>>({});
+    final repo = PlaylistsRepository(
+      databaseService: db,
+      tracks: () => [],
+      addedTimes: times,
+    );
+    addTearDown(repo.dispose);
+    await repo.refreshMostPlayed();
+    final now = DateTime.now();
+    times.value = {
+      'older': now.subtract(const Duration(days: 6)),
+      'expired': now.subtract(const Duration(days: 7)),
+      'future': now.add(const Duration(days: 1)),
+      'newer': now,
+    };
+    final playlist = repo.playlists.singleWhere((p) => p.isMostRecent);
+    expect(playlist.trackPaths, ['newer', 'older']);
+    expect(playlist.isSystemPlaylist, isTrue);
+    await expectLater(repo.reorder(playlist, 0, 1), throwsStateError);
+    await expectLater(repo.create('MOST RECENT'), throwsStateError);
+    times.value = {
+      for (var i = 59; i >= 0; i--) 'song-$i': now.subtract(Duration(minutes: i)),
+    };
+    expect(
+      repo.playlists.singleWhere((p) => p.isMostRecent).trackPaths,
+      List.generate(50, (i) => 'song-$i'),
+    );
+    times.value = {};
+    expect(
+      repo.playlists.singleWhere((p) => p.isMostRecent).trackPaths,
+      isEmpty,
+    );
+  });
+
+  test('empty library keeps system playlists and early creation', () async {
     final db = _Database();
     final repo = PlaylistsRepository(databaseService: db, tracks: () => []);
     final creation = repo.create('Road trip');
@@ -49,30 +86,36 @@ void main() {
     expect(repo.playlists.map((p) => p.name), [
       Playlist.likedSongsName,
       Playlist.mostPlayedName,
+      Playlist.mostRecentName,
       'Road trip',
     ]);
   });
 
-  test('dark theme notifies listeners before playlist loading completes', () async {
-    final db = _Database();
-    final repo = PlaylistsRepository(databaseService: db, tracks: () => []);
-    final settings = SettingsViewModel(
-      storageService: _Storage(),
-      tracksRepository: _Tracks(),
-      playlistsRepository: repo,
-    );
-    var dark = false;
-    settings.addListener(() => dark = settings.isDarkTheme);
-    await Future<void>.delayed(Duration.zero);
-    expect(dark, isTrue);
-    db.ready.complete();
-    await repo.refreshMostPlayed();
-  });
+  test(
+    'dark theme notifies listeners before playlist loading completes',
+    () async {
+      final db = _Database();
+      final repo = PlaylistsRepository(databaseService: db, tracks: () => []);
+      final settings = SettingsViewModel(
+        storageService: _Storage(),
+        tracksRepository: _Tracks(),
+        playlistsRepository: repo,
+      );
+      var dark = false;
+      settings.addListener(() => dark = settings.isDarkTheme);
+      await Future<void>.delayed(Duration.zero);
+      expect(dark, isTrue);
+      db.ready.complete();
+      await repo.refreshMostPlayed();
+    },
+  );
 
   test('scan includes nested MP3 files and ignores other files', () async {
     final root = await Directory.systemTemp.createTemp('tunomize');
     addTearDown(() => root.delete(recursive: true));
-    final song = await File('${root.path}/Music/song.MP3').create(recursive: true);
+    final song = await File(
+      '${root.path}/Music/song.MP3',
+    ).create(recursive: true);
     await File('${root.path}/notes.txt').create();
     final files = await FileService().listMp3Files(root.path);
     expect(files.single.absolute.uri, song.absolute.uri);

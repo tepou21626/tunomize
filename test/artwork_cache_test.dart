@@ -1,4 +1,8 @@
 import 'dart:typed_data';
+import 'dart:io';
+import 'package:tunomize/data/services/storage_service.dart';
+import 'package:tunomize/data/services/file_service.dart';
+import 'package:tunomize/data/repositories/tracks_repository.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -11,8 +15,61 @@ class _TestDatabase extends DatabaseService {
   Future<Database> get database => _db;
 }
 
+class _Files extends FileService {
+  @override
+  Future<List<Map<String, Object?>>> loadTrackMetadataBatch(
+    List<String> paths,
+  ) async => [
+    for (final path in paths) {'path': path, 'title': 'Song', 'artist': 'Band'},
+  ];
+}
+
+class _Folders extends Fake implements StorageService {
+  List<String> paths = [];
+  @override
+  Future<List<String>> loadMusicDirectories() async => paths;
+}
+
 void main() {
   sqfliteFfiInit();
+  test('old files get import dates only on addition and re-addition', () async {
+    final service = _TestDatabase();
+    final db = await service.database;
+    addTearDown(db.close);
+    await service.createTables(db, 7);
+    final dir = await Directory.systemTemp.createTemp('imports');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = await File(
+      '${dir.path}${Platform.pathSeparator}old.mp3',
+    ).create();
+    await file.setLastModified(DateTime(2000));
+    final folders = _Folders()..paths = [dir.path];
+    final repo = TracksRepository(
+      fileService: _Files(),
+      databaseService: service,
+      storageService: folders,
+    );
+    await repo.initialized;
+    final first = repo.tracks.single.addedAt;
+    expect(
+      first.isAfter(DateTime.now().subtract(const Duration(minutes: 1))),
+      isTrue,
+    );
+    await file.setLastModified(DateTime(2001));
+    await repo.refreshMusicDirectories();
+    expect(repo.tracks.single.addedAt, first);
+    expect(repo.addedTimes.value[file.path], first);
+    folders.paths = [];
+    await repo.refreshMusicDirectories();
+    expect(repo.addedTimes.value, isEmpty);
+    folders.paths = [dir.path];
+    await repo.refreshMusicDirectories();
+    expect(repo.tracks.single.addedAt.isAfter(first), isTrue);
+    expect(
+      (await service.getTrackDtoFromFilePath(file.path))!.addedAt,
+      repo.tracks.single.addedAt.millisecondsSinceEpoch,
+    );
+  });
   test('name repairs and metadata refresh preserve play counts', () async {
     final service = _TestDatabase();
     final db = await service.database;
@@ -70,7 +127,17 @@ void main() {
       'CREATE TABLE trackMetadata (trackId, title, artistName, albumName, year, durationMicros, genres, playCount)',
     );
     await db.execute('INSERT INTO tracks (id) VALUES (1), (3), (9)');
+    await service.migrateLibraryDates(db);
+    await db.update('tracks', {'addedAt': 123}, where: 'id = 3');
+    final before = DateTime.now().millisecondsSinceEpoch;
+    await service.fillMissingAddedDates(db);
     final first = await service.getCachedTracks(limit: 2);
+    expect(
+      first.first['addedAt'],
+      inInclusiveRange(before, DateTime.now().millisecondsSinceEpoch),
+    );
+    expect(first.last['addedAt'], 123);
+    expect(first.first['inLibrary'], 1);
     expect(first.map((row) => row['id']), [1, 3]);
     final last = await service.getCachedTracks(afterId: 3, limit: 2);
     expect(last.single['id'], 9);

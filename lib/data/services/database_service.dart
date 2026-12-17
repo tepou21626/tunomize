@@ -34,7 +34,7 @@ class DatabaseService {
     return factory.openDatabase(
       '$directory${Platform.pathSeparator}tunomize.db',
       options: OpenDatabaseOptions(
-        version: 6,
+        version: 8,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -67,9 +67,31 @@ class DatabaseService {
               'ALTER TABLE trackMetadata ADD COLUMN playCount INTEGER NOT NULL DEFAULT 0',
             );
           }
+          if (oldVersion < 7) await migrateLibraryDates(db);
+          if (oldVersion < 8) await fillMissingAddedDates(db);
         },
       ),
     );
+  }
+
+  Future<void> migrateLibraryDates(Database db) async {
+    // Earlier versions never recorded import dates.
+    await db.execute('ALTER TABLE tracks ADD COLUMN addedAt INTEGER');
+    await db.execute('ALTER TABLE tracks ADD COLUMN inLibrary INTEGER NOT NULL DEFAULT 1');
+  }
+
+  Future<void> fillMissingAddedDates(Database db) async {
+    await db.update('tracks', {'addedAt': DateTime.now().millisecondsSinceEpoch},
+        where: 'addedAt IS NULL');
+  }
+
+  Future<void> markRemoved(Iterable<String> paths) async {
+    if (paths.isEmpty) return;
+    final batch = (await database).batch();
+    for (final path in paths) {
+      batch.update('tracks', {'inLibrary': 0}, where: 'path = ?', whereArgs: [path]);
+    }
+    await batch.commit(noResult: true);
   }
 
   Future<void> dropTables(Database database) async {
@@ -162,6 +184,7 @@ class DatabaseService {
       return TrackDto(
         id: maps[index]['id'],
         path: maps[index]['path'],
+        addedAt: maps[index]['addedAt'] as int?,
         modifiedAt: maps[index]['modifiedAt'] as int?,
       );
     });
@@ -170,7 +193,7 @@ class DatabaseService {
   Future<List<Map<String, Object?>>> getCachedTracks({int afterId = 0, int limit = 256}) async {
     final db = await database;
     return db.rawQuery('''
-      SELECT tracks.id, tracks.path, tracks.modifiedAt,
+      SELECT tracks.id, tracks.path, tracks.modifiedAt, tracks.addedAt, tracks.inLibrary,
              trackMetadata.title, trackMetadata.artistName,
              trackMetadata.albumName, trackMetadata.year,
              trackMetadata.durationMicros, trackMetadata.genres,
@@ -386,7 +409,7 @@ class DatabaseService {
       final albumName = (track['album'] as String?)?.trim();
       batch.insert(
         SqlUtils.SQL_TABLE_TRACKS,
-        {'path': path, 'modifiedAt': track['modifiedAt']},
+        {'path': path, 'modifiedAt': track['modifiedAt'], 'addedAt': track['addedAt'] ?? DateTime.now().millisecondsSinceEpoch},
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
       if (artistName != null && artistName.isNotEmpty) {
@@ -405,7 +428,8 @@ class DatabaseService {
       }
       batch.update(
         SqlUtils.SQL_TABLE_TRACKS,
-        {'modifiedAt': track['modifiedAt']},
+        {'modifiedAt': track['modifiedAt'], 'inLibrary': 1,
+         if (track['addedAt'] != null) 'addedAt': track['addedAt']},
         where: 'path = ?',
         whereArgs: [path],
       );
@@ -461,7 +485,7 @@ class DatabaseService {
     for (final TrackDto track in tracks) {
       batch.insert(
         SqlUtils.SQL_TABLE_TRACKS,
-        track.toMap(),
+        {...track.toMap(), 'addedAt': track.addedAt ?? DateTime.now().millisecondsSinceEpoch},
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }

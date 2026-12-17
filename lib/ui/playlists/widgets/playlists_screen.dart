@@ -134,6 +134,9 @@ class _PlaylistPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Consumer<PlaylistViewModel>(builder: (context, vm, _) {
     final tracks = vm.tracksFor(playlist);
+    if (playlist.isMostRecent && tracks.isEmpty) {
+      return const Center(child: Text('No songs added in the last 7 days.'));
+    }
     if (playlist.isMostPlayed && tracks.isEmpty) {
       return Center(child: Text('No tracks in ${playlist.name} yet.'));
     }
@@ -148,16 +151,19 @@ class _PlaylistPage extends StatelessWidget {
         leading: TrackArtworkWidget(track: track, colorIndex: index),
         title: Row(
           children: [
-            SizedBox(
-              width: 28,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 28),
               child: Text(
                 '${index + 1}.',
+                maxLines: 1,
+                softWrap: false,
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
+            const SizedBox(width: 6),
             Expanded(child: TrackTitleWidget(track: track)),
           ],
         ),
@@ -184,7 +190,7 @@ class _PlaylistPage extends StatelessWidget {
                 tooltip: 'Remove from playlist',
                 onPressed: () => vm.removeTrack(playlist, track),
               ),
-            if (!playlist.isMostPlayed)
+            if (!playlist.automaticallyOrdered)
               ReorderableDragStartListener(
                 index: index,
                 child: const Padding(
@@ -197,7 +203,7 @@ class _PlaylistPage extends StatelessWidget {
       ));
     }
 
-    if (playlist.isMostPlayed) {
+    if (playlist.automaticallyOrdered) {
       return ListView.builder(
         padding: const EdgeInsets.all(12),
         itemCount: tracks.length,

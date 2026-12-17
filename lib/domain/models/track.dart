@@ -7,6 +7,7 @@ class Track {
   DateTime? year;
   List<String>? genres;
   int playCount;
+  final DateTime addedAt;
 
   Track({
     required this.title,
@@ -17,9 +18,10 @@ class Track {
     this.year,
     this.genres,
     this.playCount = 0,
-  });
+    DateTime? addedAt,
+  }) : addedAt = addedAt ?? DateTime.now().toUtc();
 
-   Track clone() {
+  Track clone() {
     return Track(
       title: title,
       duration: duration,
@@ -29,6 +31,7 @@ class Track {
       year: year,
       genres: genres == null ? null : List<String>.from(genres!),
       playCount: playCount,
+      addedAt: addedAt,
     );
   }
 
