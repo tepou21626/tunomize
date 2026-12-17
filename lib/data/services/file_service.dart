@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 
 class FileService {
   /// Returns all mp3 files under [directoryPath]
-  Future<List<FileSystemEntity>> listMp3Files(String directoryPath) => scanMp3Files(directoryPath).toList();
+  Future<List<FileSystemEntity>> listMp3Files(String directoryPath) =>
+      scanMp3Files(directoryPath).toList();
 
   Stream<File> scanMp3Files(String directoryPath) async* {
     final directory = Directory(directoryPath);
@@ -15,18 +17,16 @@ class FileService {
       return;
     }
 
-
-    await for (final entity in directory.list(
-      recursive: true,
-      followLinks: false,
-    ).handleError((Object error) {
-      debugPrint('Skipping inaccessible music directory: $error');
-    }, test: (error) => error is FileSystemException)) {
+    await for (final entity
+        in directory.list(recursive: true, followLinks: false).handleError((
+          Object error,
+        ) {
+          debugPrint('Skipping inaccessible music directory: $error');
+        }, test: (error) => error is FileSystemException)) {
       if (entity is File && entity.path.toLowerCase().endsWith('.mp3')) {
         yield entity;
       }
     }
-
   }
 
   /// Reads metadata and returns a `Track` data object.
@@ -35,9 +35,10 @@ class FileService {
     final metaData = readMetadata(musicFile, getImage: false);
 
     // Track initialisation - Required fields.
-    String trackTitle = metaData.title ?? "";
+    final names = resolveTrackNames(filePath, metaData.title, metaData.artist);
+    String trackTitle = names.title;
     Duration trackDuration = metaData.duration ?? Duration();
-    String trackArtist = metaData.artist ?? "Unkown Artist";
+    String trackArtist = names.artist;
 
     // Track initialisation - Optional fields.
     String? trackAlbum = metaData.album;
@@ -65,6 +66,19 @@ class FileService {
     return Isolate.run(
       () => filePaths.map(_readTrackMetadata).toList(growable: false),
     );
+  }
+
+  Future<Map<String, List<dynamic>>> indexedNames(List<String> paths) async {
+    if (!Platform.isAndroid || paths.isEmpty) return {};
+    try {
+      return await const MethodChannel(
+            'tunomize/media',
+          ).invokeMapMethod<String, List<dynamic>>('names', paths) ??
+          {};
+    } on PlatformException catch (error) {
+      debugPrint('Could not read Android media index: $error');
+      return {};
+    }
   }
 
   bool editTrackTitle(String filePath, String newTitle) {
@@ -128,7 +142,6 @@ class FileService {
     }
     return true;
   }
-
 }
 
 bool _writeTrackTags(String filePath, Map<String, String> updates) {
@@ -168,4 +181,52 @@ Map<String, Object?> _readTrackMetadata(String filePath) {
       'genres': null,
     };
   }
+}
+
+bool missingArtist(String? artist) => const {
+  '',
+  'unknown artist',
+  'unkown artist',
+  '<unknown>',
+}.contains(artist?.trim().toLowerCase() ?? '');
+
+({String title, String artist}) resolveTrackNames(
+  String path,
+  String? title,
+  String? artist, [
+  List<dynamic>? indexed,
+]) {
+  if (title != null && title.trim().isNotEmpty && !missingArtist(artist)) {
+    return (title: title.trim(), artist: artist!.trim());
+  }
+  final stem = path
+      .split(RegExp(r'[/\\]'))
+      .last
+      .replaceFirst(RegExp(r'\.mp3$', caseSensitive: false), '')
+      .trim();
+  final separator = stem.indexOf(' - ');
+  final prefix = separator > 0 ? stem.substring(0, separator).trim() : '';
+  final split =
+      prefix.isNotEmpty &&
+      int.tryParse(prefix) == null &&
+      separator + 3 < stem.length;
+  final indexedTitle = (indexed?[0] as String?)?.trim() ?? '';
+  final indexedArtist = indexed?[1] as String?;
+  final fallback = split ? stem.substring(separator + 3).trim() : stem;
+  return (
+    title: title?.trim().isNotEmpty == true
+        ? title!.trim()
+        : indexedTitle.isNotEmpty && indexedTitle != stem
+        ? indexedTitle
+        : fallback.isEmpty
+        ? 'Untitled'
+        : fallback,
+    artist: !missingArtist(artist)
+        ? artist!.trim()
+        : !missingArtist(indexedArtist)
+        ? indexedArtist!.trim()
+        : split
+        ? prefix
+        : 'Unknown Artist',
+  );
 }

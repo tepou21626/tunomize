@@ -25,6 +25,7 @@ class CollectionViewModel extends ChangeNotifier {
 
     // Fetch tracks from music directories.
     _tracksListener = () {
+      _sorted = null;
       notifyListeners();
     };
     _tracksRepository.isInit.addListener(_tracksListener);
@@ -41,7 +42,8 @@ class CollectionViewModel extends ChangeNotifier {
   String? _selectedArtistName;
   String? _selectedAlbumName;
 
-  List<Track> get tracks => _tracksRepository.tracks;
+  List<Track>? _sorted;
+  List<Track> get tracks => _sorted ??= sortedSongs(_tracksRepository.tracks);
   bool get isInitialized => _tracksRepository.isInit.value;
 
   List<Artist> get artists => _artistsRepository.artists;
@@ -133,10 +135,7 @@ class CollectionViewModel extends ChangeNotifier {
   void _onAlbumsChanged() => notifyListeners();
 
   Future<void> selectTrack(int index) async {
-    await _playbackRepository.setQueue(
-      _tracksRepository.tracks,
-      startIndex: index,
-    );
+    await _playbackRepository.setQueue(tracks, startIndex: index);
     notifyListeners();
   }
 
@@ -144,6 +143,7 @@ class CollectionViewModel extends ChangeNotifier {
     bool res = await _tracksRepository.editTrackMetadata(oldTrack, newTrack);
     if (res) {
       oldTrack.copyFrom(newTrack);
+      _sorted = null;
       _playbackRepository.refreshTrackMetadata(oldTrack);
       _artistsRepository.refresh();
       _albumsRepository.refresh();
@@ -162,4 +162,14 @@ class CollectionViewModel extends ChangeNotifier {
     _albumsRepository.removeListener(_onAlbumsChanged);
     super.dispose();
   }
+}
+
+List<Track> sortedSongs(List<Track> songs) {
+  final titles = {
+    for (final song in songs) song.path: song.title.trim().toLowerCase(),
+  };
+  return [...songs]..sort((a, b) {
+    final order = titles[a.path]!.compareTo(titles[b.path]!);
+    return order != 0 ? order : a.path.compareTo(b.path);
+  });
 }

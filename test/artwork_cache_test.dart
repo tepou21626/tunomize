@@ -13,6 +13,32 @@ class _TestDatabase extends DatabaseService {
 
 void main() {
   sqfliteFfiInit();
+  test('name repairs and metadata refresh preserve play counts', () async {
+    final service = _TestDatabase();
+    final db = await service.database;
+    addTearDown(db.close);
+    await service.createTables(db, 6);
+    final song = {
+      'path': 'a.mp3',
+      'artist': 'Unknown Artist',
+      'title': '',
+      'modifiedAt': 1,
+    };
+    await service.cacheTrackMetadataBatch([song]);
+    await db.update('trackMetadata', {'playCount': 7});
+    final id = (await service.getCachedTracks()).single['id'];
+    await service.repairTrackNames([
+      {'id': id, 'title': 'Recovered', 'artistName': 'Artist'},
+    ]);
+    expect((await service.getCachedTracks()).single['title'], 'Recovered');
+    await service.cacheTrackMetadataBatch([
+      {...song, 'title': 'Edited', 'modifiedAt': 2},
+    ]);
+    final row = (await service.getCachedTracks()).single;
+    expect(row['playCount'], 7);
+    expect(row['title'], 'Edited');
+    expect(row['modifiedAt'], 2);
+  });
   test(
     'large covers survive chunk boundaries and case-insensitive lookup',
     () async {

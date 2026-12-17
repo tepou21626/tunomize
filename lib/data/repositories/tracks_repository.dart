@@ -23,11 +23,13 @@ class TracksRepository {
     _tracks = [];
     _isInit = ValueNotifier<bool>(false);
 
-    _initialized = initializeTracks().catchError((Object error, StackTrace stackTrace) {
-      debugPrint('Could not initialize music library: $error');
-    }).whenComplete(() {
-      _isInit.value = true;
-    });
+    _initialized = initializeTracks()
+        .catchError((Object error, StackTrace stackTrace) {
+          debugPrint('Could not initialize music library: $error');
+        })
+        .whenComplete(() {
+          _isInit.value = true;
+        });
   }
 
   late final FileService _fileService;
@@ -66,14 +68,44 @@ class TracksRepository {
       final rows = await _databaseService.getCachedTracks(afterId: cursor);
       if (rows.isEmpty) break;
       cursor = rows.last['id'] as int;
-      for (final row in rows) {
+      final visible = rows
+          .where(
+            (row) => directories.any(
+              (dir) => _isWithinDirectory(row['path'] as String, dir),
+            ),
+          )
+          .toList();
+      final repairs = <Map<String, Object?>>[];
+      final indexed = await _missingNames(visible, 'artistName');
+      for (final row in visible) {
         final path = row['path'] as String;
-        if (row['title'] == null || !directories.any((dir) => _isWithinDirectory(path, dir))) continue;
+        final names = resolveTrackNames(
+          path,
+          row['title'] as String?,
+          row['artistName'] as String?,
+          indexed[path],
+        );
+        if (row['title'] != null &&
+            (names.title != row['title'] ||
+                names.artist != row['artistName'])) {
+          repairs.add({
+            'id': row['id'],
+            'title': names.title,
+            'artistName': names.artist,
+          });
+        }
         indices[path] = _tracks.length;
-        modified[path] = row['modifiedAt'] as int?;
-        _tracks.add(_trackFromCache(row));
+        if (row['title'] != null) modified[path] = row['modifiedAt'] as int?;
+        _tracks.add(
+          _trackFromCache({
+            ...row,
+            'title': names.title,
+            'artistName': names.artist,
+          }),
+        );
       }
-      _publishBatch();
+      if (visible.isNotEmpty) _publishBatch();
+      if (repairs.isNotEmpty) await _databaseService.repairTrackNames(repairs);
     }
     _isInit.value = true;
 
@@ -82,10 +114,19 @@ class TracksRepository {
       final metadata = await _fileService.loadTrackMetadataBatch(
         batch.map((file) => file.path).toList(),
       );
+      final indexed = await _missingNames(metadata, 'artist');
       final records = <Map<String, Object?>>[];
       for (var index = 0; index < metadata.length; index++) {
         final item = metadata[index];
         final file = batch[index];
+        final names = resolveTrackNames(
+          file.path,
+          item['title'] as String?,
+          item['artist'] as String?,
+          indexed[file.path],
+        );
+        item['title'] = names.title;
+        item['artist'] = names.artist;
         item['modifiedAt'] = file.modifiedAt;
         records.add(item);
 
@@ -118,6 +159,16 @@ class TracksRepository {
     }
     if (batch.isNotEmpty) await flush();
   }
+
+  Future<Map<String, List<dynamic>>> _missingNames(
+    List<Map<String, Object?>> rows,
+    String artistKey,
+  ) => _fileService.indexedNames([
+    for (final row in rows)
+      if ((row['title'] as String?)?.trim().isNotEmpty != true ||
+          missingArtist(row[artistKey] as String?))
+        row['path'] as String,
+  ]);
 
   void _publishBatch() {
     _isInit.value = false;
@@ -156,20 +207,16 @@ class TracksRepository {
     artist: row['artistName'] as String? ?? 'Unknown Artist',
     path: row['path'] as String,
     album: row['albumName'] as String?,
-    year: row['year'] == null
-        ? null
-        : DateTime((row['year'] as num).toInt()),
+    year: row['year'] == null ? null : DateTime((row['year'] as num).toInt()),
     genres: row['genres'] == null
         ? null
         : (jsonDecode(row['genres'] as String) as List).cast<String>(),
-      playCount: (row['playCount'] as num?)?.toInt() ?? 0,
+    playCount: (row['playCount'] as num?)?.toInt() ?? 0,
   );
 
   Track _trackFromMetadata(Map<String, Object?> metadata) => Track(
     title: metadata['title'] as String? ?? '',
-    duration: Duration(
-      microseconds: metadata['durationMicros'] as int? ?? 0,
-    ),
+    duration: Duration(microseconds: metadata['durationMicros'] as int? ?? 0),
     artist: metadata['artist'] as String? ?? 'Unknown Artist',
     path: metadata['path'] as String,
     album: metadata['album'] as String?,
@@ -198,7 +245,9 @@ class TracksRepository {
     Uint8List? image,
   }) async {
     final affectedTracks = _tracks
-        .where((track) => track.artist.trim().toLowerCase() == oldName.toLowerCase())
+        .where(
+          (track) => track.artist.trim().toLowerCase() == oldName.toLowerCase(),
+        )
         .toList();
     final oldNames = {
       for (final track in affectedTracks) track.path: track.artist,

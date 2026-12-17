@@ -364,75 +364,63 @@ class DatabaseService {
     }
   }
 
+  Future<void> repairTrackNames(List<Map<String, Object?>> rows) async {
+    final batch = (await database).batch();
+    for (final row in rows) {
+      batch.insert('artists', {'name': row['artistName']}, conflictAlgorithm: ConflictAlgorithm.ignore);
+      batch.update('trackMetadata', {'title': row['title'], 'artistName': row['artistName']},
+          where: 'trackId = ?', whereArgs: [row['id']]);
+    }
+    await batch.commit(noResult: true);
+  }
+
   Future<void> cacheTrackMetadataBatch(
     List<Map<String, Object?>> tracks,
   ) async {
     if (tracks.isEmpty) return;
     final db = await database;
-    await db.transaction((txn) async {
-      for (final track in tracks) {
-        final path = track['path'] as String;
-        final artistName = (track['artist'] as String?)?.trim();
-        final albumName = (track['album'] as String?)?.trim();
-        await txn.insert(
-          SqlUtils.SQL_TABLE_TRACKS,
-          {'path': path, 'modifiedAt': track['modifiedAt']},
+    final batch = db.batch();
+    for (final track in tracks) {
+      final path = track['path'] as String;
+      final artistName = (track['artist'] as String?)?.trim();
+      final albumName = (track['album'] as String?)?.trim();
+      batch.insert(
+        SqlUtils.SQL_TABLE_TRACKS,
+        {'path': path, 'modifiedAt': track['modifiedAt']},
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+      if (artistName != null && artistName.isNotEmpty) {
+        batch.insert(
+          SqlUtils.SQL_TABLE_ARTISTS,
+          {'name': artistName},
           conflictAlgorithm: ConflictAlgorithm.ignore,
         );
-        if (artistName != null && artistName.isNotEmpty) {
-          await txn.insert(
-            SqlUtils.SQL_TABLE_ARTISTS,
-            {'name': artistName},
-            conflictAlgorithm: ConflictAlgorithm.ignore,
-          );
-        }
-        if (albumName != null && albumName.isNotEmpty) {
-          await txn.insert(
-            SqlUtils.SQL_TABLE_ALBUMS,
-            {'name': albumName},
-            conflictAlgorithm: ConflictAlgorithm.ignore,
-          );
-        }
-        await txn.update(
-          SqlUtils.SQL_TABLE_TRACKS,
-          {'modifiedAt': track['modifiedAt']},
-          where: 'path = ?',
-          whereArgs: [path],
-        );
-        final rows = await txn.query(
-          SqlUtils.SQL_TABLE_TRACKS,
-          columns: ['id'],
-          where: 'path = ?',
-          whereArgs: [path],
-          limit: 1,
-        );
-        final oldMetadata = await txn.query(
-          'trackMetadata',
-          columns: ['playCount'],
-          where: 'trackId = ?',
-          whereArgs: [rows.single['id']],
-          limit: 1,
-        );
-        await txn.insert(
-          'trackMetadata',
-          {
-            'trackId': rows.single['id'],
-            'title': track['title'],
-            'artistName': track['artist'],
-            'albumName': track['album'],
-            'year': track['year'],
-            'durationMicros': track['durationMicros'],
-            'genres': track['genres'] == null
-                ? null
-                : jsonEncode(track['genres']),
-            'playCount': oldMetadata.isEmpty
-                ? 0
-                : oldMetadata.first['playCount'],
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
+      }
+      if (albumName != null && albumName.isNotEmpty) {
+        batch.insert(
+          SqlUtils.SQL_TABLE_ALBUMS,
+          {'name': albumName},
+          conflictAlgorithm: ConflictAlgorithm.ignore,
         );
       }
-    });
+      batch.update(
+        SqlUtils.SQL_TABLE_TRACKS,
+        {'modifiedAt': track['modifiedAt']},
+        where: 'path = ?',
+        whereArgs: [path],
+      );
+      batch.rawInsert('''
+        INSERT OR REPLACE INTO trackMetadata
+          (trackId, title, artistName, albumName, year, durationMicros, genres, playCount)
+        SELECT tracks.id, ?, ?, ?, ?, ?, ?, COALESCE(trackMetadata.playCount, 0)
+        FROM tracks LEFT JOIN trackMetadata ON trackMetadata.trackId = tracks.id
+        WHERE tracks.path = ?
+      ''', [
+        track['title'], artistName, albumName, track['year'], track['durationMicros'],
+        track['genres'] == null ? null : jsonEncode(track['genres']), path,
+      ]);
+    }
+    await batch.commit(noResult: true);
   }
 
   Future<TrackDto?> getTrackDtoFromFilePath(String filePath) async {
