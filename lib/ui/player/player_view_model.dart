@@ -30,6 +30,14 @@ class PlayerViewModel extends ChangeNotifier {
 
   void bindToSelectedTrackListener() {
     _playbackRepository.currentIndex.addListener(onTrackSelect);
+    selectedAlbumCover.addListener(onTrackSelect);
+  }
+
+  @override
+  void dispose() {
+    selectedAlbumCover.removeListener(onTrackSelect);
+    _playbackRepository.currentIndex.removeListener(onTrackSelect);
+    super.dispose();
   }
 
   void toggleTrackStatus() {

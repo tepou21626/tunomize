@@ -6,23 +6,27 @@ import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 
 class FileService {
   /// Returns all mp3 files under [directoryPath]
-  Future<List<FileSystemEntity>> listMp3Files(String directoryPath) async {
+  Future<List<FileSystemEntity>> listMp3Files(String directoryPath) => scanMp3Files(directoryPath).toList();
+
+  Stream<File> scanMp3Files(String directoryPath) async* {
     final directory = Directory(directoryPath);
 
     if (!await directory.exists()) {
-      return const [];
+      return;
     }
 
-    final files = <FileSystemEntity>[];
+
     await for (final entity in directory.list(
       recursive: true,
       followLinks: false,
-    )) {
+    ).handleError((Object error) {
+      debugPrint('Skipping inaccessible music directory: $error');
+    }, test: (error) => error is FileSystemException)) {
       if (entity is File && entity.path.toLowerCase().endsWith('.mp3')) {
-        files.add(entity);
+        yield entity;
       }
     }
-    return files;
+
   }
 
   /// Reads metadata and returns a `Track` data object.
@@ -125,11 +129,6 @@ class FileService {
     return true;
   }
 
-  Uint8List? getAlbumCover(Track track) {
-    File musicFile = File(track.path);
-    final metaData = readMetadata(musicFile, getImage: true);
-    return metaData.pictures.isNotEmpty ? metaData.pictures[0].bytes : null;
-  }
 }
 
 bool _writeTrackTags(String filePath, Map<String, String> updates) {

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:sqflite/sqflite.dart' as native;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tunomize/domain/models/album_dto.dart';
 import 'package:tunomize/domain/models/artist_dto.dart';
@@ -14,40 +15,24 @@ import 'package:tunomize/util/utils.dart';
 class DatabaseService {
   DatabaseService();
 
-  // --------------- GETTERS ----------------
+  Future<Database>? _opening;
 
-  Future<Database> get database async {
-    if (_db != null) {
-      return _db!;
+  Future<Database> get database => _opening ??= _openDatabase();
+
+  Future<Database> _openDatabase() async {
+    final DatabaseFactory factory;
+    final String directory;
+    if (Platform.isAndroid || Platform.isIOS) {
+      factory = native.databaseFactory;
+      directory = await factory.getDatabasesPath();
     } else {
-      _db = await initWinDB();
-      return _db!;
+      sqfliteFfiInit();
+      factory = databaseFactoryFfi;
+      directory = Directory.current.path;
     }
-  }
 
-  // -------------- ATTRIBUTES --------------
-
-  Database? _db;
-
-  // --------------- METHODS ----------------
-
-  /// Initializes database.
-  Future<Database> initWinDB() async {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-
-    final currentDir = Directory.current.path;
-    final databasePath = "$currentDir\\tunomize.db";
-
-    // // ✅ In debug mode: wipe DB every time
-    // final dbFile = File(databasePath);
-    // if (dbFile.existsSync()) {
-    //   dbFile.deleteSync();
-    //   print("DEBUG: Database wiped at $databasePath");
-    // }
-
-    return await databaseFactory.openDatabase(
-      databasePath,
+    return factory.openDatabase(
+      '$directory${Platform.pathSeparator}tunomize.db',
       options: OpenDatabaseOptions(
         version: 6,
         onCreate: createTables,
@@ -182,7 +167,7 @@ class DatabaseService {
     });
   }
 
-  Future<List<Map<String, Object?>>> getCachedTracks() async {
+  Future<List<Map<String, Object?>>> getCachedTracks({int afterId = 0, int limit = 256}) async {
     final db = await database;
     return db.rawQuery('''
       SELECT tracks.id, tracks.path, tracks.modifiedAt,
@@ -192,18 +177,39 @@ class DatabaseService {
              trackMetadata.playCount
       FROM tracks
       LEFT JOIN trackMetadata ON trackMetadata.trackId = tracks.id
-      ORDER BY tracks.id
-    ''');
+      WHERE tracks.id > ?
+      ORDER BY tracks.id LIMIT ?
+    ''', [afterId, limit]);
   }
 
-  Future<Map<String, Uint8List?>> getArtistImages() async {
-    final db = await database;
-    final rows = await db.query('artists', columns: ['name', 'image']);
-    return {
-      for (final row in rows)
-        row['name'] as String: row['image'] as Uint8List?,
-    };
+  // One cover can exceed Android's CursorWindow even with LIMIT 1.
+  Future<Uint8List?> _readImage(DatabaseExecutor db, String table, String name) async {
+    const size = 256 * 1024;
+    final bytes = BytesBuilder(copy: false);
+    while (true) {
+      final rows = await db.rawQuery(
+        'SELECT substr(image, ?, ?) AS part FROM $table WHERE name = ?',
+        [bytes.length + 1, size, name],
+      );
+      if (rows.isEmpty || rows.first['part'] == null) return null;
+      final part = rows.first['part'] as Uint8List;
+      bytes.add(part);
+      if (part.length < size) return bytes.takeBytes();
+    }
   }
+
+  Future<Map<String, Uint8List?>> _readImages(String table) async {
+    final db = await database;
+    final rows = await db.query(table, columns: ['name']);
+    final images = <String, Uint8List?>{};
+    for (final row in rows) {
+      final name = row['name'] as String;
+      images[name] = await _readImage(db, table, name);
+    }
+    return images;
+  }
+
+  Future<Map<String, Uint8List?>> getArtistImages() => _readImages('artists');
 
   Future<void> cacheArtistImage(String name, Uint8List image) async {
     final db = await database;
@@ -214,48 +220,13 @@ class DatabaseService {
     );
   }
 
-  Future<Map<String, Uint8List?>> getAlbumImages() async {
-    final db = await database;
-    final rows = await db.query('albums', columns: ['name', 'image']);
-    return {
-      for (final row in rows)
-        row['name'] as String: row['image'] as Uint8List?,
-    };
-  }
+  Future<Map<String, Uint8List?>> getAlbumImages() => _readImages('albums');
 
   Future<Uint8List?> getAlbumImage(String name) async {
     final db = await database;
-    final exactRows = await db.query(
-      SqlUtils.SQL_TABLE_ALBUMS,
-      columns: ['image'],
-      where: 'name = ?',
-      whereArgs: [name],
-      limit: 1,
-    );
-    if (exactRows.isNotEmpty) {
-      final image = exactRows.first['image'] as Uint8List?;
-      if (image != null) return image;
-    }
-
-    final names = await db.query(SqlUtils.SQL_TABLE_ALBUMS, columns: ['name']);
-    String? matchingName;
-    for (final row in names) {
-      final storedName = row['name'] as String;
-      if (storedName.toLowerCase() == name.toLowerCase()) {
-        matchingName = storedName;
-        break;
-      }
-    }
-    if (matchingName == null) return null;
-    final rows = await db.query(
-      SqlUtils.SQL_TABLE_ALBUMS,
-      columns: ['image'],
-      where: 'name = ?',
-      whereArgs: [matchingName],
-      limit: 1,
-    );
-    if (rows.isNotEmpty) return rows.first['image'] as Uint8List?;
-    return null;
+    final rows = await db.rawQuery('SELECT name FROM albums WHERE name = ? COLLATE NOCASE ORDER BY name = ? DESC LIMIT 1', [name, name]);
+    if (rows.isEmpty) return null;
+    return _readImage(db, 'albums', rows.first['name'] as String);
   }
 
   Future<void> cacheAlbumImage(String name, Uint8List image) async {
@@ -277,7 +248,7 @@ class DatabaseService {
       await db.transaction((txn) async {
         final albumRows = await txn.query(
           SqlUtils.SQL_TABLE_ALBUMS,
-          columns: ['name', 'image'],
+          columns: ['name'],
         );
         final oldRows = albumRows
             .where((row) => (row['name'] as String).toLowerCase() == oldName.toLowerCase())
@@ -291,7 +262,7 @@ class DatabaseService {
 
         Uint8List? previousImage;
         for (final row in oldRows) {
-          previousImage ??= row['image'] as Uint8List?;
+          previousImage ??= image ?? await _readImage(txn, 'albums', row['name'] as String);
           await txn.delete(
             SqlUtils.SQL_TABLE_ALBUMS,
             where: 'name = ?',
@@ -339,7 +310,7 @@ class DatabaseService {
       await db.transaction((txn) async {
         final artistRows = await txn.query(
           SqlUtils.SQL_TABLE_ARTISTS,
-          columns: ['name', 'image'],
+          columns: ['name'],
         );
         final oldRows = artistRows
             .where((row) => (row['name'] as String).toLowerCase() == oldName.toLowerCase())
@@ -355,7 +326,7 @@ class DatabaseService {
 
         Uint8List? previousImage;
         for (final row in oldRows) {
-          previousImage ??= row['image'] as Uint8List?;
+          previousImage ??= image ?? await _readImage(txn, 'artists', row['name'] as String);
           await txn.delete(
             SqlUtils.SQL_TABLE_ARTISTS,
             where: 'name = ?',

@@ -31,27 +31,6 @@ class AlbumTabView extends StatelessWidget {
 
         return Column(
           children: [
-            if (viewModel.isLoadingAlbumImages)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: LinearProgressIndicator(
-                        value: viewModel.totalAlbumImageRequests == 0
-                            ? null
-                            : viewModel.completedAlbumImageRequests /
-                                  viewModel.totalAlbumImageRequests,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      '${viewModel.completedAlbumImageRequests}/${viewModel.totalAlbumImageRequests}',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              ),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -109,7 +88,7 @@ class _AlbumCard extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(15),
-                  child: _AlbumArtwork(album: album.name, image: album.image),
+                  child: _AlbumArtwork(data: album),
                 ),
               ),
               const SizedBox(height: 10),
@@ -137,22 +116,23 @@ class _AlbumCard extends StatelessWidget {
 }
 
 class _AlbumArtwork extends StatelessWidget {
-  const _AlbumArtwork({required this.album, this.image});
+  const _AlbumArtwork({required this.data});
 
-  final String album;
-  final Uint8List? image;
+  final Album data;
+  String get album => data.name;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    if (image != null) {
-      return Image.memory(
-        image!,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _placeholder(colors),
-      );
-    }
-    return _placeholder(colors);
+    return FutureBuilder<Uint8List?>(
+      future: context.read<CollectionViewModel>().loadTrackArtwork(data.songs.first),
+      builder: (_, snapshot) {
+        final image = data.image ?? snapshot.data;
+        if (image == null) return _placeholder(colors);
+        return Image.memory(image, cacheWidth: 480, fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _placeholder(colors));
+      },
+    );
   }
 
   Widget _placeholder(ColorScheme colors) => DecoratedBox(
@@ -216,7 +196,7 @@ class AlbumDetailView extends StatelessWidget {
                     child: SizedBox(
                       width: 68,
                       height: 68,
-                      child: _AlbumArtwork(album: album.name, image: album.image),
+                      child: _AlbumArtwork(data: album),
                     ),
                   ),
                 ),

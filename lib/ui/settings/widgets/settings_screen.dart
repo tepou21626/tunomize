@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'dart:io';
 import 'package:provider/provider.dart';
 import 'package:tunomize/ui/settings/settings_view_model.dart';
@@ -97,9 +99,26 @@ class _GeneralSettings extends StatelessWidget {
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Directory path',
-            hintText: r'C:\Users\You\Music',
+            hintText: Platform.isAndroid ? '/storage/emulated/0/Music' : r'C:\Users\You\Music',
+            suffixIcon: IconButton(
+              tooltip: 'Browse folders',
+              icon: const Icon(Icons.folder_open),
+              onPressed: () async {
+                try {
+                  final folder = await FilePicker.platform.getDirectoryPath();
+                  if (folder != null && dialogContext.mounted) {
+                    controller.text = folder;
+                  }
+                } catch (_) {
+                  if (!dialogContext.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not open the folder. Enter its path manually.')),
+                  );
+                }
+              },
+            ),
           ),
           onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
         ),
@@ -178,6 +197,23 @@ class _GeneralSettings extends StatelessWidget {
                   onPressed: () => _editDirectory(context),
                 ),
               ),
+              if (Platform.isAndroid)
+                ValueListenableBuilder<bool>(
+                  valueListenable: settings.audioAccessDenied,
+                  builder: (context, denied, _) => Column(children: [
+                    if (denied)
+                      ListTile(
+                        title: const Text('Allow Music and audio in app permissions, then rescan.'),
+                        trailing: const Icon(Icons.settings),
+                        onTap: openAppSettings,
+                      ),
+                    TextButton.icon(
+                      onPressed: settings.rescan,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Rescan folders'),
+                    ),
+                  ]),
+                ),
               if (settings.musicDirectories.isEmpty)
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 16),

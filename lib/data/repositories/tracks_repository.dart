@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/data/services/storage_service.dart';
@@ -41,46 +43,42 @@ class TracksRepository {
   ValueNotifier<bool> get isInit => _isInit;
   ValueListenable<int> get playCountRevision => _playCountRevision;
   Future<void> get initialized => _initialized;
+  final audioAccessDenied = ValueNotifier(false);
 
   /// Calls [FileService] to fetch all files in given directory.
   Future<void> initializeTracks() async {
     final directories = await _storageService.loadMusicDirectories();
-    final cachedRows = await _databaseService.getCachedTracks();
-    final cachedByPath = <String, Map<String, Object?>>{};
-
-    for (final row in cachedRows) {
-      final path = row['path'] as String;
-      if (!directories.any((directory) => _isWithinDirectory(path, directory))) {
-        continue;
+    if (Platform.isAndroid && directories.isNotEmpty) {
+      final android = await DeviceInfoPlugin().androidInfo;
+      final permission = android.version.sdkInt >= 33
+          ? Permission.audio
+          : Permission.storage;
+      audioAccessDenied.value = !(await permission.request()).isGranted;
+      if (audioAccessDenied.value) {
+        _isInit.value = true;
+        return;
       }
-      cachedByPath[path] = row;
-      if (row['title'] != null) {
+    }
+    final indices = <String, int>{};
+    final modified = <String, int?>{};
+    var cursor = 0;
+    while (directories.isNotEmpty) {
+      final rows = await _databaseService.getCachedTracks(afterId: cursor);
+      if (rows.isEmpty) break;
+      cursor = rows.last['id'] as int;
+      for (final row in rows) {
+        final path = row['path'] as String;
+        if (row['title'] == null || !directories.any((dir) => _isWithinDirectory(path, dir))) continue;
+        indices[path] = _tracks.length;
+        modified[path] = row['modifiedAt'] as int?;
         _tracks.add(_trackFromCache(row));
       }
+      _publishBatch();
     }
     _isInit.value = true;
 
-    final files = <FileSystemEntity>[];
-    for (final directory in directories) {
-      files.addAll(await _fileService.listMp3Files(directory));
-    }
-
-    final changedFiles = <({String path, int modifiedAt})>[];
-    for (final file in files) {
-      final stat = await file.stat();
-      if (stat.type != FileSystemEntityType.file) continue;
-      final modifiedAt = stat.modified.millisecondsSinceEpoch;
-      final cached = cachedByPath[file.path];
-      if (cached == null ||
-          cached['modifiedAt'] != modifiedAt ||
-          cached['title'] == null) {
-        changedFiles.add((path: file.path, modifiedAt: modifiedAt));
-      }
-    }
-
-    const batchSize = 32;
-    for (var start = 0; start < changedFiles.length; start += batchSize) {
-      final batch = changedFiles.skip(start).take(batchSize).toList();
+    final batch = <({String path, int modifiedAt})>[];
+    Future<void> flush() async {
       final metadata = await _fileService.loadTrackMetadataBatch(
         batch.map((file) => file.path).toList(),
       );
@@ -92,8 +90,9 @@ class TracksRepository {
         records.add(item);
 
         final track = _trackFromMetadata(item);
-        final existingIndex = _tracks.indexWhere((t) => t.path == track.path);
-        if (existingIndex == -1) {
+        final existingIndex = indices[track.path];
+        if (existingIndex == null) {
+          indices[track.path] = _tracks.length;
           _tracks.add(track);
         } else {
           track.playCount = _tracks[existingIndex].playCount;
@@ -101,12 +100,32 @@ class TracksRepository {
         }
       }
       await _databaseService.cacheTrackMetadataBatch(records);
-      _isInit.value = false;
-      _isInit.value = true;
+      batch.clear();
+      _publishBatch();
     }
+
+    final seen = <String>{};
+    for (final directory in directories) {
+      await for (final file in _fileService.scanMp3Files(directory)) {
+        if (!seen.add(file.path)) continue;
+        final stat = await file.stat();
+        if (stat.type != FileSystemEntityType.file) continue;
+        final timestamp = stat.modified.millisecondsSinceEpoch;
+        if (modified[file.path] == timestamp) continue;
+        batch.add((path: file.path, modifiedAt: timestamp));
+        if (batch.length == 32) await flush();
+      }
+    }
+    if (batch.isNotEmpty) await flush();
+  }
+
+  void _publishBatch() {
+    _isInit.value = false;
+    _isInit.value = true;
   }
 
   Future<void> refreshMusicDirectories() async {
+    await initialized;
     _tracks.clear();
     _isInit.value = false;
     await initializeTracks();

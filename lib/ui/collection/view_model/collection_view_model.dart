@@ -49,17 +49,9 @@ class CollectionViewModel extends ChangeNotifier {
   Artist? get selectedArtist => _selectedArtistName == null
       ? null
       : _artistsRepository.artistByName(_selectedArtistName!);
-  bool get isFetchingArtistImages => _artistsRepository.isFetchingImages;
-  int get completedArtistImageRequests =>
-      _artistsRepository.completedImageRequests;
-  int get totalArtistImageRequests => _artistsRepository.totalImageRequests;
   Album? get selectedAlbum => _selectedAlbumName == null
       ? null
       : _albumsRepository.albumByName(_selectedAlbumName!);
-  bool get isLoadingAlbumImages => _albumsRepository.isLoadingImages;
-  int get completedAlbumImageRequests =>
-      _albumsRepository.completedImageRequests;
-  int get totalAlbumImageRequests => _albumsRepository.totalImageRequests;
   List<String> get artistNames =>
       _artistsRepository.artists.map((artist) => artist.name).toList();
   List<String> get albumNames =>

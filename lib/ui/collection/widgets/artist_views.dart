@@ -33,27 +33,6 @@ class ArtistTabView extends StatelessWidget {
 
         return Column(
           children: [
-            if (viewModel.isFetchingArtistImages)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: LinearProgressIndicator(
-                        value: viewModel.totalArtistImageRequests == 0
-                            ? null
-                            : viewModel.completedArtistImageRequests /
-                                  viewModel.totalArtistImageRequests,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      '${viewModel.completedArtistImageRequests}/${viewModel.totalArtistImageRequests}',
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-              ),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {

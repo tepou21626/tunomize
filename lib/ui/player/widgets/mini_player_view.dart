@@ -76,9 +76,11 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                                 fontWeight: previewing
                                     ? FontWeight.bold
                                     : FontWeight.normal,
-                              color: previewing
+                                color: previewing
                                     ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                                    : Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -128,157 +130,173 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
             Material(
               color: Colors.transparent,
               child: ListTile(
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: viewModel.selectedAlbumCover.value != null
-                      ? Image.memory(
-                          viewModel.selectedAlbumCover.value as Uint8List,
-                          fit: BoxFit.cover,
-                        )
-                      : Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.graphic_eq_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                ),
-              ),
-              title: ValueListenableBuilder(
-                valueListenable: viewModel.selectedTrack,
-                builder: (context, value, child) {
-                  return value == null
-                      ? Text("<NULL>")
-                      : TrackTitleWidget(track: value);
-                },
-              ),
-              subtitle: ValueListenableBuilder(
-                valueListenable: viewModel.selectedTrack,
-                builder: (context, value, child) {
-                  final artistName = value?.artist ?? '';
-                  final albumName = value?.album;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Consumer<PlaylistViewModel>(
-                        builder: (context, playlists, _) {
-                          final playlist = playlists.activePlaylist;
-                          if (playlist == null) return const SizedBox.shrink();
-                          return InkWell(
-                            onTap: widget.onPlaylistSelected == null
-                                ? null
-                                : () => widget.onPlaylistSelected!(playlist.id),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Text(
-                                'Playlist: ${playlist.name}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  decoration: TextDecoration.underline,
-                                ),
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 52,
+                    height: 52,
+                    child: viewModel.selectedAlbumCover.value != null
+                        ? Image.memory(
+                            viewModel.selectedAlbumCover.value as Uint8List,
+                            fit: BoxFit.cover,
+                          )
+                        : Container(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
                               ),
                             ),
+                            child: const Icon(
+                              Icons.graphic_eq_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                  ),
+                ),
+                title: ValueListenableBuilder(
+                  valueListenable: viewModel.selectedTrack,
+                  builder: (context, value, child) {
+                    return value == null
+                        ? Text("<NULL>")
+                        : TrackTitleWidget(track: value);
+                  },
+                ),
+                subtitle: ValueListenableBuilder(
+                  valueListenable: viewModel.selectedTrack,
+                  builder: (context, value, child) {
+                    final artistName = value?.artist ?? '';
+                    final albumName = value?.album;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Consumer<PlaylistViewModel>(
+                          builder: (context, playlists, _) {
+                            final playlist = playlists.activePlaylist;
+                            if (playlist == null)
+                              return const SizedBox.shrink();
+                            return InkWell(
+                              onTap: widget.onPlaylistSelected == null
+                                  ? null
+                                  : () =>
+                                        widget.onPlaylistSelected!(playlist.id),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  'Playlist: ${playlist.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.primary,
+                                    decoration: TextDecoration.underline,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                        ArtistEditActionWidget(
+                          artistName: artistName,
+                          child: Text('Artist: $artistName'),
+                        ),
+                        if (albumName != null && albumName.trim().isNotEmpty)
+                          AlbumEditActionWidget(
+                            albumName: albumName,
+                            child: Text('Album: $albumName'),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Consumer<PlaylistViewModel>(
+                  builder: (context, playlists, _) =>
+                      ValueListenableBuilder<Track?>(
+                        valueListenable: viewModel.selectedTrack,
+                        builder: (context, track, _) {
+                          final isLiked =
+                              track != null && playlists.isLiked(track);
+                          return IconButton(
+                            tooltip: isLiked ? 'Unlike song' : 'Like song',
+                            onPressed: track == null
+                                ? null
+                                : () => playlists.toggleLiked(track),
+                            icon: Icon(
+                              isLiked ? Icons.favorite : Icons.favorite_border,
+                            ),
+                            color: isLiked
+                                ? Theme.of(context).colorScheme.error
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                           );
                         },
                       ),
-                      ArtistEditActionWidget(
-                        artistName: artistName,
-                        child: Text('Artist: $artistName'),
-                      ),
-                      if (albumName != null && albumName.trim().isNotEmpty)
-                        AlbumEditActionWidget(
-                          albumName: albumName,
-                          child: Text('Album: $albumName'),
+                ),
+                IconButton(
+                  tooltip: 'Add to playlist',
+                  icon: const Icon(Icons.playlist_add),
+                  onPressed: viewModel.selectedTrack.value == null
+                      ? null
+                      : () => _addToPlaylist(
+                          context,
+                          viewModel.selectedTrack.value!,
                         ),
-                    ],
-                  );
-                },
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Consumer<PlaylistViewModel>(
-                    builder: (context, playlists, _) =>
-                        ValueListenableBuilder<Track?>(
-                      valueListenable: viewModel.selectedTrack,
-                      builder: (context, track, _) {
-                        final isLiked = track != null && playlists.isLiked(track);
-                        return IconButton(
-                          tooltip: isLiked ? 'Unlike song' : 'Like song',
-                          onPressed: track == null
-                              ? null
-                              : () => playlists.toggleLiked(track),
-                          icon: Icon(
-                            isLiked ? Icons.favorite : Icons.favorite_border,
-                          ),
-                          color: isLiked
-                              ? Theme.of(context).colorScheme.error
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
-                        );
+                ),
+                IconButton(
+                  icon: const Icon(Icons.skip_previous),
+                  onPressed: () {
+                    viewModel.previous();
+                  },
+                ),
+                ValueListenableBuilder(
+                  valueListenable: viewModel.selectedTrackStatus,
+                  builder: (_, selectedTrackStatus, _) {
+                    return IconButton(
+                      onPressed: () {
+                        viewModel.toggleTrackStatus();
                       },
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Add to playlist',
-                    icon: const Icon(Icons.playlist_add),
-                    onPressed: viewModel.selectedTrack.value == null
-                        ? null
-                        : () => _addToPlaylist(context, viewModel.selectedTrack.value!),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.skip_previous),
-                    onPressed: () {
-                      viewModel.previous();
-                    },
-                  ),
-                  ValueListenableBuilder(
-                    valueListenable: viewModel.selectedTrackStatus,
-                    builder: (_, selectedTrackStatus, _) {
-                      return IconButton(
-                        onPressed: () {
-                          viewModel.toggleTrackStatus();
-                        },
-                        icon:
-                            MiniPlayerView
-                                .PLAY_BUTTON_ICONS[selectedTrackStatus] ??
-                            MiniPlayerView.DEFAULT_PLAY_BUTTON_ICON,
-                      );
-                    },
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.skip_next),
-                    onPressed: () {
-                      viewModel.next();
-                    },
-                  ),
-                  ValueListenableBuilder(
-                    valueListenable: viewModel.currentVolume,
-                    builder: (_, volume, _) {
-                      return Slider(
+                      icon:
+                          MiniPlayerView
+                              .PLAY_BUTTON_ICONS[selectedTrackStatus] ??
+                          MiniPlayerView.DEFAULT_PLAY_BUTTON_ICON,
+                    );
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.skip_next),
+                  onPressed: () {
+                    viewModel.next();
+                  },
+                ),
+                ValueListenableBuilder(
+                  valueListenable: viewModel.currentVolume,
+                  builder: (_, volume, _) {
+                    return SizedBox(
+                      width: 140,
+                      child: Slider(
                         value: volume,
                         min: 0.0,
                         max: 1.0,
                         onChanged: (value) {
                           viewModel.adjustVolume(value);
                         },
-                      );
-                    },
-                  ),
-                ],
-              ),
-              ),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ],
         );
@@ -289,9 +307,9 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
   Future<void> _addToPlaylist(BuildContext context, Track track) async {
     final vm = context.read<PlaylistViewModel>();
     if (vm.userPlaylists.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Create a playlist first.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Create a playlist first.')));
       return;
     }
     final id = await showDialog<int>(
@@ -311,9 +329,9 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
     final playlist = vm.playlists.firstWhere((item) => item.id == id);
     await vm.addTrack(playlist, track);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Added to ${playlist.name}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
     }
   }
 }

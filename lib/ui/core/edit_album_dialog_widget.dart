@@ -19,6 +19,7 @@ class _EditAlbumDialogWidgetState extends State<EditAlbumDialogWidget> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   Uint8List? _selectedImage;
+  Uint8List? _cachedImage;
   bool _isPickingImage = false;
   bool _isSaving = false;
 
@@ -26,6 +27,11 @@ class _EditAlbumDialogWidgetState extends State<EditAlbumDialogWidget> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.album.name);
+    if (widget.album.image == null && widget.album.songs.isNotEmpty) {
+      context.read<CollectionViewModel>().loadTrackArtwork(widget.album.songs.first).then((image) {
+        if (mounted && image != null) setState(() => _cachedImage = image);
+      });
+    }
   }
 
   @override
@@ -92,7 +98,7 @@ class _EditAlbumDialogWidgetState extends State<EditAlbumDialogWidget> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final image = _selectedImage ?? widget.album.image;
+    final image = _selectedImage ?? widget.album.image ?? _cachedImage;
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, _) => Dialog(
         clipBehavior: Clip.antiAlias,

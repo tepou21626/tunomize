@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/domain/models/playlist.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -73,6 +72,7 @@ class PlaylistsRepository extends ChangeNotifier {
   }
 
   Future<void> create(String name) async {
+    await _initialized;
     if (_systemNameFor(name.trim()) != null) {
       throw StateError('That name is reserved for a system playlist.');
     }

@@ -72,6 +72,7 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
             }
             return Image.memory(
               image,
+              cacheWidth: 144,
               fit: BoxFit.cover,
               errorBuilder: (_, _, _) => _placeholder(colors),
             );

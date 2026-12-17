@@ -22,13 +22,19 @@ class SettingsViewModel extends ChangeNotifier {
   ThemeMode get themeMode => _isDarkTheme ? ThemeMode.dark : ThemeMode.light;
   List<String> get musicDirectories => List.unmodifiable(_musicDirectories);
   int get mostPlayedLimit => _mostPlayedLimit;
+  ValueNotifier<bool> get audioAccessDenied => _tracksRepository.audioAccessDenied;
+  Future<void> rescan() async {
+    await _tracksRepository.refreshMusicDirectories();
+    await _playlistsRepository.refreshMostPlayed();
+  }
 
   Future<void> _loadThemePreference() async {
     _isDarkTheme = await _storageService.loadDarkThemeEnabled();
+    notifyListeners();
     _musicDirectories = await _storageService.loadMusicDirectories();
     _mostPlayedLimit = (await _storageService.loadMostPlayedLimit()).clamp(1, 500).toInt();
-    await _playlistsRepository.setMostPlayedLimit(_mostPlayedLimit);
     notifyListeners();
+    await _playlistsRepository.setMostPlayedLimit(_mostPlayedLimit);
   }
 
   Future<void> setMostPlayedLimit(int limit) async {
@@ -42,8 +48,7 @@ class SettingsViewModel extends ChangeNotifier {
     _musicDirectories = directories;
     await _storageService.saveMusicDirectories(directories);
     notifyListeners();
-    await _tracksRepository.refreshMusicDirectories();
-    await _playlistsRepository.refreshMostPlayed();
+    await rescan();
   }
 
   Future<void> setDarkTheme(bool enabled) async {

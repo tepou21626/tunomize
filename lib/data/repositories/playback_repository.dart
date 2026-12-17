@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/assets/constants.dart';
@@ -83,7 +84,7 @@ class PlaybackRepository {
           _currentVolume.value = volume;
         }
         try {
-          _currentAlbumCover.value = _fileService.getAlbumCover(restoredQueue[index]);
+          unawaited(_loadCover(restoredQueue[index]));
           final duration = await _musicPlayerService.selectTrack(restoredQueue[index]);
           _activeTrackDuration.value = duration ?? Duration.zero;
           final milliseconds = (savedState['positionMilliseconds'] as num?)?.toInt() ?? 0;
@@ -121,14 +122,7 @@ class PlaybackRepository {
     _currentTrack.value = libraryIndex >= 0
         ? libraryTracks[libraryIndex]
         : savedTrack;
-    try {
-      _currentAlbumCover.value = _fileService.getAlbumCover(
-        _currentTrack.value!,
-      );
-    } catch (error) {
-      debugPrint('Could not read album art for ${savedTrack.path}: $error');
-      _currentAlbumCover.value = null;
-    }
+    unawaited(_loadCover(_currentTrack.value!));
     try {
       final duration = await _musicPlayerService.selectTrack(
         _currentTrack.value!,
@@ -148,6 +142,12 @@ class PlaybackRepository {
   ValueNotifier<TrackStatus> get status => _status;
   ValueNotifier<Duration> get activeTrackPosition => _activeTrackPosition;
   ValueNotifier<Duration> get activeTrackDuration => _activeTrackDuration;
+  Future<void> _loadCover(Track track) async {
+    _currentAlbumCover.value = null;
+    final bytes = await _fileService.loadEmbeddedAlbumCover(track.path);
+    if (_currentTrack.value?.path == track.path) _currentAlbumCover.value = bytes;
+  }
+
   ValueNotifier<Uint8List?> get currentAlbumCover => _currentAlbumCover;
   ValueNotifier<double> get currentVolume => _currentVolume;
 
@@ -204,12 +204,7 @@ class PlaybackRepository {
 
     // Album art is optional; a malformed or unsupported tag must not prevent
     // the audio file itself from loading.
-    try {
-      _currentAlbumCover.value = _fileService.getAlbumCover(track);
-    } catch (error) {
-      debugPrint('Could not read album art for ${track.path}: $error');
-      _currentAlbumCover.value = null;
-    }
+    unawaited(_loadCover(_currentTrack.value!));
 
     try {
       await _musicPlayerService.selectTrack(track);

@@ -58,12 +58,19 @@ class PlaylistsScreen extends StatelessWidget {
       content: TextField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'Name'), onSubmitted: (value) => Navigator.pop(dialogContext, value)),
       actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Create'))],
     ));
-    controller.dispose();
     if (name == null || name.trim().isEmpty || !context.mounted) return;
+    final model = context.read<PlaylistViewModel>();
     try {
-      await context.read<PlaylistViewModel>().create(name);
-    } catch (_) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A playlist with that name already exists.')));
+      await model.create(name);
+    } catch (error) {
+      if (!context.mounted) return;
+      final duplicate = model.playlists.any((p) => p.name == name.trim());
+      final message = duplicate
+          ? 'A playlist with that name already exists.'
+          : error is StateError
+              ? error.message
+              : 'Could not save the playlist. Please try again.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 }
