@@ -1,0 +1,144 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'package:tunomize/data/repositories/playlists_repository.dart';
+import 'package:tunomize/data/repositories/tracks_repository.dart';
+import 'package:tunomize/data/services/file_service.dart';
+import 'package:tunomize/data/services/music_player_service.dart';
+import 'package:tunomize/data/services/storage_service.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/player/player_view_model.dart';
+
+class _Player extends Fake implements MusicPlayerService {
+  final events = StreamController<PlayerState>.broadcast(sync: true);
+  final stopped = Completer<void>();
+  Duration? position;
+  int starts = 0;
+  @override
+  Stream<PlayerState> get playerStateStream => events.stream;
+  @override
+  Stream<Duration> get positionStream => const Stream.empty();
+  @override
+  Stream<Duration?> get durationStream => const Stream.empty();
+  @override
+  Future<Duration?> selectTrack(Track track) async => track.duration;
+  @override
+  Future<void> adjustPosition(Duration? target) async {
+    position = target;
+    events.add(PlayerState(false, ProcessingState.ready));
+  }
+
+  @override
+  Future<void> play() {
+    starts++;
+    events.add(PlayerState(true, ProcessingState.ready));
+    return stopped.future;
+  }
+
+  @override
+  Future<void> pause() async {
+    events.add(
+      PlayerState(
+        false,
+        position == const Duration(minutes: 1)
+            ? ProcessingState.completed
+            : ProcessingState.ready,
+      ),
+    );
+  }
+}
+
+class _Storage extends Fake implements StorageService {
+  @override
+  Future<Map<String, dynamic>?> loadPlaybackState() async => {
+    'queuePaths': ['a'],
+    'positionMilliseconds': 60000,
+  };
+  @override
+  void saveSelectedTrack(Track track) {}
+  @override
+  Future<void> savePlaybackState({
+    required List<String> queuePaths,
+    required int currentIndex,
+    required int positionMilliseconds,
+    required double volume,
+  }) async {}
+}
+
+class _Files extends Fake implements FileService {
+  @override
+  Future<Uint8List?> loadEmbeddedAlbumCover(String path) async => null;
+}
+
+class _Tracks extends Fake implements TracksRepository {
+  @override
+  Future<void> recordTrackPlayed(Track track) async {}
+}
+
+class _Playlists extends Fake implements PlaylistsRepository {
+  @override
+  Future<void> refreshMostPlayed() async {}
+}
+
+void main() {
+  final track = Track(
+    title: 'A',
+    artist: 'B',
+    path: 'a',
+    duration: const Duration(minutes: 1),
+  );
+  late _Player player;
+  late PlaybackRepository repo;
+  late PlayerViewModel vm;
+  setUp(() {
+    player = _Player();
+    repo = PlaybackRepository(
+      fileService: _Files(),
+      musicPlayerService: player,
+      storageService: _Storage(),
+      tracksRepository: _Tracks(),
+      playlistsRepository: _Playlists(),
+    );
+    vm = PlayerViewModel(playbackRepository: repo);
+    addTearDown(() async {
+      vm.dispose();
+      player.stopped.complete();
+      await player.events.close();
+    });
+  });
+
+  test(
+    'selection reports playing before play returns and follows interruptions',
+    () async {
+      await repo.setQueue([track]);
+      expect(player.stopped.isCompleted, isFalse);
+      expect(vm.selectedTrackStatus.value, TrackStatus.PLAYING);
+      player.events.add(PlayerState(false, ProcessingState.ready));
+      expect(vm.selectedTrackStatus.value, TrackStatus.PAUSED);
+      vm.toggleTrackStatus();
+      expect(player.starts, 2);
+      vm.toggleTrackStatus();
+      expect(vm.selectedTrackStatus.value, TrackStatus.PAUSED);
+    },
+  );
+
+  test(
+    'first tap starts a restored song saved at its end and replays after completion',
+    () async {
+      await repo.restoreLastTrack([track]);
+      expect(player.position, Duration.zero);
+      vm.toggleTrackStatus();
+      expect(player.starts, 1);
+      player.position = track.duration;
+      player.events.add(PlayerState(true, ProcessingState.completed));
+      await Future<void>.delayed(Duration.zero);
+      expect(vm.selectedTrackStatus.value, TrackStatus.PAUSED);
+      vm.toggleTrackStatus();
+      await Future<void>.delayed(Duration.zero);
+      expect(player.position, Duration.zero);
+      expect(player.starts, 2);
+    },
+  );
+}

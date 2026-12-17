@@ -36,7 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   provider: ^6.1.5
   audio_metadata_reader: ^1.4.2
-  just_audio: ^0.10.4
+  just_audio: ^0.10.5
   just_audio_media_kit: ^2.1.0
   media_kit_libs_windows_audio: any
   shared_preferences: ^2.5.3

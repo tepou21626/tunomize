@@ -4,11 +4,15 @@ import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/domain/models/track.dart';
 
 class MusicPlayerService {
-  final _player = AudioPlayer();
+  // Avoid ExoPlayer's encoded offload path on devices that fail on resume.
+  final _player = AudioPlayer(
+    androidAudioOffloadPreferences: const AndroidAudioOffloadPreferences(
+      audioOffloadMode: AndroidAudioOffloadMode.disabled,
+    ),
+  );
   Stream<Duration> get positionStream => _player.positionStream;
   Stream<Duration?> get durationStream => _player.durationStream;
-  Stream<ProcessingState> get processingStateStream =>
-      _player.processingStateStream;
+  Stream<PlayerState> get playerStateStream => _player.playerStateStream;
 
   /// Plays active track if it is set.
   Future<void> play() {
