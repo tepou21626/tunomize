@@ -139,7 +139,7 @@ class FileService {
         metadata.setGenres(track.genres ?? const []);
       });
     } on Exception {
-      print("Error updating track file!");
+      debugPrint("Error updating track file!");
       return false;
     }
     return true;

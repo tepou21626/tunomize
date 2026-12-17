@@ -128,8 +128,9 @@ class PlaylistsRepository extends ChangeNotifier {
       return;
     }
     final existing = values[index];
-    if (existing.name != name)
+    if (existing.name != name) {
       await _database.renamePlaylist(existing.id, name);
+    }
     values[index] = SystemPlaylist(
       id: existing.id,
       name: name,
@@ -159,11 +160,13 @@ class PlaylistsRepository extends ChangeNotifier {
   }
 
   Future<void> rename(Playlist playlist, String name) async {
-    if (_isSystemPlaylist(playlist))
+    if (_isSystemPlaylist(playlist)) {
       throw StateError('System playlists cannot be renamed.');
+    }
     final value = name.trim();
-    if (_reserved(value))
+    if (_reserved(value)) {
       throw StateError('That name is reserved for a system playlist.');
+    }
     await _database.renamePlaylist(playlist.id, value);
     _playlists = _playlists
         .map(
@@ -207,7 +210,6 @@ class PlaylistsRepository extends ChangeNotifier {
       throw StateError('This system playlist is automatically ordered.');
     }
     final paths = List<String>.from(playlist.trackPaths);
-    if (newIndex > oldIndex) newIndex--;
     final path = paths.removeAt(oldIndex);
     paths.insert(newIndex, path);
     await _setPaths(playlist, paths);

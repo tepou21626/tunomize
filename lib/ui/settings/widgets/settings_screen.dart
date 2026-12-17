@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'dart:io';
@@ -143,6 +143,7 @@ class _GeneralSettings extends StatelessWidget {
       }
       return;
     }
+    if (!context.mounted) return;
     final settings = context.read<SettingsViewModel>();
     final directories = settings.musicDirectories.toList();
     final normalized = path.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '').toLowerCase();

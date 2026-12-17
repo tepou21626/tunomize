@@ -179,8 +179,9 @@ class PlaybackRepository {
   Future<void> _loadCover(Track track) async {
     _currentAlbumCover.value = null;
     final bytes = await _fileService.loadEmbeddedAlbumCover(track.path);
-    if (_currentTrack.value?.path == track.path)
+    if (_currentTrack.value?.path == track.path) {
       _currentAlbumCover.value = bytes;
+    }
   }
 
   ValueNotifier<Uint8List?> get currentAlbumCover => _currentAlbumCover;
@@ -299,8 +300,9 @@ class PlaybackRepository {
     try {
       if (_completed ||
           (_activeTrackDuration.value > Duration.zero &&
-              _activeTrackPosition.value >= _activeTrackDuration.value))
+              _activeTrackPosition.value >= _activeTrackDuration.value)) {
         await _musicPlayerService.adjustPosition(Duration.zero);
+      }
       if (selection != _selection || !_playWhenReady) return;
       // just_audio's play future can stay pending until playback stops.
       await _musicPlayerService.play();

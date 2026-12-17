@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/playlist.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -214,7 +214,7 @@ class _PlaylistPage extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       buildDefaultDragHandles: false,
       itemCount: tracks.length + (playlist.isSystemPlaylist ? 0 : 1),
-      onReorder: (oldIndex, newIndex) {
+      onReorderItem: (oldIndex, newIndex) {
         if (oldIndex < tracks.length) {
           vm.reorder(playlist, oldIndex, newIndex);
         }

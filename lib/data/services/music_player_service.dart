@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/domain/models/track.dart';
 
@@ -33,7 +34,7 @@ class MusicPlayerService {
   Future<Duration?> selectTrack(Track track) {
     final file = File(track.path);
     if (!file.existsSync()) {
-      print("File not found: ${track.path}");
+      debugPrint("File not found: ${track.path}");
       throw Error();
     }
 

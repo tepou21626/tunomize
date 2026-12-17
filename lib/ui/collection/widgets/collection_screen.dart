@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/collection/widgets/artist_views.dart';
 import 'package:tunomize/ui/collection/widgets/album_views.dart';
 import 'package:tunomize/ui/collection/widgets/track_list_view.dart';

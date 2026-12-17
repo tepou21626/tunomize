@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
 

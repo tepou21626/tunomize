@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
@@ -175,8 +175,9 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                         Consumer<PlaylistViewModel>(
                           builder: (context, playlists, _) {
                             final playlist = playlists.activePlaylist;
-                            if (playlist == null)
+                            if (playlist == null) {
                               return const SizedBox.shrink();
+                            }
                             return InkWell(
                               onTap: widget.onPlaylistSelected == null
                                   ? null

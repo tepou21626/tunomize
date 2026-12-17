@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/albums_repository.dart';
@@ -64,15 +64,16 @@ void main() {
         Provider(
           create: (context) {
             final tracksRepository = context.read<TracksRepository>();
+            final playlistsRepository = context.read<PlaylistsRepository>();
             final playbackRepository = PlaybackRepository(
               fileService: context.read<FileService>(),
               musicPlayerService: context.read<MusicPlayerService>(),
               storageService: context.read<StorageService>(),
               tracksRepository: tracksRepository,
-              playlistsRepository: context.read<PlaylistsRepository>(),
+              playlistsRepository: playlistsRepository,
             );
             tracksRepository.initialized.then((_) async {
-              await context.read<PlaylistsRepository>().refreshMostPlayed();
+              await playlistsRepository.refreshMostPlayed();
               await playbackRepository.restoreLastTrack(tracksRepository.tracks);
             });
             return playbackRepository;

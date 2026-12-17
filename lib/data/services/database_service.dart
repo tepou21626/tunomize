@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:sqflite/sqflite.dart' as native;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tunomize/domain/models/album_dto.dart';
@@ -318,7 +319,7 @@ class DatabaseService {
       });
       return true;
     } catch (error) {
-      print('Could not update album info: $error');
+      debugPrint('Could not update album info: $error');
       return false;
     }
   }
@@ -382,7 +383,7 @@ class DatabaseService {
       });
       return true;
     } catch (error) {
-      print('Could not update artist info: $error');
+      debugPrint('Could not update artist info: $error');
       return false;
     }
   }
@@ -558,11 +559,11 @@ class DatabaseService {
           conflictAlgorithm: ConflictAlgorithm.ignore,
         );
       }
-      print("Modifying track at: ${oldTrack.path}");
-      print("New title: ${newTrack.title}");
-      print("New artist: ${newTrack.artist}");
-      print("New album: ${newTrack.album}");
-      print("New year: ${newTrack.year?.year}");
+      debugPrint("Modifying track at: ${oldTrack.path}");
+      debugPrint("New title: ${newTrack.title}");
+      debugPrint("New artist: ${newTrack.artist}");
+      debugPrint("New album: ${newTrack.album}");
+      debugPrint("New year: ${newTrack.year?.year}");
       await db.execute(
         """
         INSERT INTO trackMetadata (
@@ -590,7 +591,7 @@ class DatabaseService {
       );
       return true;
     } on Exception {
-      print("Error updating table!");
+      debugPrint("Error updating table!");
       return false;
     }
   }
