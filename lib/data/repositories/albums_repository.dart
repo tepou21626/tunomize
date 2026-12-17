@@ -24,19 +24,34 @@ class AlbumsRepository extends ChangeNotifier {
   final FileService _fileService;
   final Map<String, Uint8List> _images = {};
   final _requests = <String, Future<Uint8List?>>{};
+  // Keep completed covers separate from the small queue of pending file reads.
+  final _covers = <String, Uint8List?>{};
+  int _coverBytes = 0;
+
+  void _forgetCover(String key) {
+    _coverBytes -= _covers.remove(key)?.lengthInBytes ?? 0;
+    _requests.remove(key);
+  }
+
+  void _rememberCover(String key, Uint8List? bytes) {
+    const budget = 32 * 1024 * 1024;
+    final size = bytes?.lengthInBytes ?? 0;
+    if (size > budget) return;
+    while (_covers.length >= 512 || _coverBytes + size > budget) {
+      _forgetCover(_covers.keys.first);
+    }
+    _covers[key] = bytes;
+    _coverBytes += size;
+  }
+
   Future<void> _pending = Future.value();
   List<Album> _albums = const [];
+  Map<String, Album> _albumsByName = const {};
   bool _disposed = false;
 
   List<Album> get albums => _albums;
 
-  Album? albumByName(String name) {
-    final key = name.trim().toLowerCase();
-    for (final album in _albums) {
-      if (album.name.toLowerCase() == key) return album;
-    }
-    return null;
-  }
+  Album? albumByName(String name) => _albumsByName[name.trim().toLowerCase()];
 
   void refresh() => _onTracksChanged();
 
@@ -44,6 +59,11 @@ class AlbumsRepository extends ChangeNotifier {
     final name = track.album?.trim() ?? '';
     final album = name.isEmpty ? null : albumByName(name);
     final key = album == null ? track.path : name.toLowerCase();
+    if (_covers.containsKey(key)) {
+      final bytes = _covers.remove(key);
+      _covers[key] = bytes;
+      return SynchronousFuture<Uint8List?>(bytes);
+    }
     final existing = _requests.remove(key);
     if (existing != null) return _requests[key] = existing;
 
@@ -71,9 +91,18 @@ class AlbumsRepository extends ChangeNotifier {
           }
           return null;
         })
+        .then<Uint8List?>((bytes) {
+          if (!_disposed && _requests[key] == request) {
+            _rememberCover(key, bytes);
+          }
+          return bytes;
+        })
         .catchError((Object error) {
           debugPrint('Could not read artwork: $error');
           return null;
+        })
+        .whenComplete(() {
+          if (_requests[key] == request) _requests.remove(key);
         });
     _pending = request.then<void>((_) {});
     if (_requests.length >= 32) _requests.remove(_requests.keys.first);
@@ -109,10 +138,10 @@ class AlbumsRepository extends ChangeNotifier {
     if (!saved) return false;
 
     _images.remove(oldKey);
-    _requests.remove(oldKey);
+    _forgetCover(oldKey);
     final updatedImage = image ?? previousImage;
     if (updatedImage != null) _images[newKey] = updatedImage;
-    _requests.remove(newKey);
+    _forgetCover(newKey);
     _rebuildAlbums();
     notifyListeners();
     return true;
@@ -120,6 +149,9 @@ class AlbumsRepository extends ChangeNotifier {
 
   void _onTracksChanged() {
     if (!_tracksRepository.isInit.value || _disposed) return;
+    _requests.clear();
+    _covers.clear();
+    _coverBytes = 0;
     _rebuildAlbums();
     notifyListeners();
   }
@@ -139,14 +171,15 @@ class AlbumsRepository extends ChangeNotifier {
       ..sort(
         (a, b) => names[a]!.toLowerCase().compareTo(names[b]!.toLowerCase()),
       );
-    _albums = [
+    _albumsByName = {
       for (final key in keys)
-        Album(
+        key: Album(
           name: names[key]!,
           songs: List.unmodifiable(groups[key]!),
           image: _images[key],
         ),
-    ];
+    };
+    _albums = _albumsByName.values.toList(growable: false);
   }
 
   @override

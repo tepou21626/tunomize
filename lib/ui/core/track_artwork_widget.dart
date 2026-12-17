@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -28,13 +29,14 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
   ];
 
   Future<Uint8List?>? _imageFuture;
-  late String _loadedPath;
+  Timer? _delay;
+  String? _loadedPath;
   String? _loadedAlbum;
 
   @override
-  void initState() {
-    super.initState();
-    _loadArtwork();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadedPath == null) _loadArtwork();
   }
 
   @override
@@ -49,11 +51,28 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
   }
 
   void _loadArtwork() {
+    _delay?.cancel();
     _loadedPath = widget.track.path;
     _loadedAlbum = widget.track.album;
-    _imageFuture = context.read<CollectionViewModel>().loadTrackArtwork(
-      widget.track,
-    );
+    final model = context.read<CollectionViewModel>();
+    // Skip file reads for rows that leave the list during a fast scroll.
+    if (Scrollable.maybeOf(context)?.position.isScrollingNotifier.value ==
+        true) {
+      _imageFuture = null;
+      _delay = Timer(const Duration(milliseconds: 100), () {
+        setState(() {
+          _imageFuture = model.loadTrackArtwork(widget.track);
+        });
+      });
+    } else {
+      _imageFuture = model.loadTrackArtwork(widget.track);
+    }
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    super.dispose();
   }
 
   @override
@@ -63,21 +82,25 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
       dimension: 48,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
-        child: FutureBuilder<Uint8List?>(
-          future: _imageFuture,
-          builder: (context, snapshot) {
-            final image = snapshot.data;
-            if (image == null || image.isEmpty) {
-              return _placeholder(colors);
-            }
-            return Image.memory(
-              image,
-              cacheWidth: 144,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _placeholder(colors),
-            );
-          },
-        ),
+        child: _imageFuture == null
+            ? _placeholder(colors)
+            : FutureBuilder<Uint8List?>(
+                future: _imageFuture,
+                builder: (context, snapshot) {
+                  final image = snapshot.data;
+                  if (image == null || image.isEmpty) {
+                    return _placeholder(colors);
+                  }
+                  return Image.memory(
+                    image,
+                    cacheWidth: (48 * MediaQuery.devicePixelRatioOf(context))
+                        .ceil()
+                        .clamp(1, 144),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _placeholder(colors),
+                  );
+                },
+              ),
       ),
     );
   }

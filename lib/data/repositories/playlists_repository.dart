@@ -22,6 +22,7 @@ class PlaylistsRepository extends ChangeNotifier {
   final List<Track> Function() _tracks;
   late final Future<void> _initialized;
   List<Playlist> _playlists = [];
+  Set<String> _likedPaths = {};
   final Set<int> _systemPlaylistIds = {};
   int _mostPlayedLimit = 50;
   List<Playlist> get playlists => List.unmodifiable(_playlists);
@@ -62,6 +63,7 @@ class PlaylistsRepository extends ChangeNotifier {
             .map((playlist) => playlist.id),
       );
     _playlists = values;
+    _likedPaths = values.firstWhere((p) => p.isLikedSongs).trackPaths.toSet();
     _refreshRecent();
   }
 
@@ -216,10 +218,12 @@ class PlaylistsRepository extends ChangeNotifier {
   }
 
   Future<void> _setPaths(Playlist playlist, List<String> paths) async {
-    final unique = paths.toSet().toList();
+    final distinct = paths.toSet();
+    final unique = distinct.toList();
     await _database.setPlaylistTrackPaths(playlist.id, unique);
     _playlists = _playlists.map((p) {
       if (p.id != playlist.id) return p;
+      if (p.isLikedSongs) _likedPaths = distinct;
       if (_isSystemPlaylist(p)) {
         return SystemPlaylist(id: p.id, name: p.name, trackPaths: unique);
       }
@@ -231,9 +235,7 @@ class PlaylistsRepository extends ChangeNotifier {
   bool _isSystemPlaylist(Playlist playlist) =>
       playlist.isSystemPlaylist || _systemPlaylistIds.contains(playlist.id);
 
-  bool isLiked(Track track) => _playlists
-      .where((playlist) => playlist.isLikedSongs)
-      .any((playlist) => playlist.trackPaths.contains(track.path));
+  bool isLiked(Track track) => _likedPaths.contains(track.path);
 
   Future<void> setMostPlayedLimit(int limit) async {
     _mostPlayedLimit = limit.clamp(1, 500).toInt();
@@ -266,7 +268,7 @@ class PlaylistsRepository extends ChangeNotifier {
   Future<void> toggleLiked(Track track) async {
     await _initialized;
     final liked = _playlists.firstWhere((playlist) => playlist.isLikedSongs);
-    if (liked.trackPaths.contains(track.path)) {
+    if (isLiked(track)) {
       await _setPaths(
         liked,
         liked.trackPaths.where((path) => path != track.path).toList(),

@@ -37,89 +37,92 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
         return MouseRegion(
           onEnter: (_) => setState(() => _isHovering = true),
           onExit: (_) => setState(() => _isHovering = false),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            margin: const EdgeInsets.symmetric(vertical: 5),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
             child: Material(
               color: _isHovering ? colors.primaryContainer : colors.surface,
               borderRadius: BorderRadius.circular(18),
               elevation: 1,
               shadowColor: const Color(0x0C30215F),
-              child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 5,
-              ),
-              leading: TrackArtworkWidget(
-                track: track,
-                colorIndex: widget.trackIndex,
-              ),
-              title: TrackTitleWidget(track: track),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  track.playCount == 0
-                      ? track.artist
-                      : '${track.artist} · ${track.playCount} ${track.playCount == 1 ? 'play' : 'plays'}',
-                  style: TextStyle(color: colors.onSurfaceVariant),
-                ),
-              ),
-              onTap: () => viewModel.selectTrack(widget.trackIndex),
-              trailing: Consumer<PlaylistViewModel>(
-                builder: (context, playlists, _) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: playlists.isLiked(track)
-                          ? 'Unlike song'
-                          : 'Like song',
-                      onPressed: () => playlists.toggleLiked(track),
-                      icon: Icon(
-                        playlists.isLiked(track)
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: playlists.isLiked(track)
-                            ? Theme.of(context).colorScheme.error
-                            : colors.onSurfaceVariant,
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                tooltip: 'Track options',
-                icon: Icon(
-                  Icons.more_horiz_rounded,
-                  color: _isHovering
-                      ? Theme.of(context).colorScheme.primary
-                      : colors.onSurfaceVariant,
-                ),
-                onSelected: (value) {
-                  if (value == 'edit') _editTrack(context, track);
-                  if (value == 'edit_artist') {
-                    final artist = viewModel.artistByName(track.artist);
-                    if (artist != null) showArtistEditDialog(context, artist);
-                  }
-                  if (value == 'edit_album' && track.album != null) {
-                    final album = viewModel.albumByName(track.album!);
-                    if (album != null) showAlbumEditDialog(context, album);
-                  }
-                  if (value == 'add_playlist') _addToPlaylist(context, track);
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit details')),
-                  const PopupMenuItem(value: 'add_playlist', child: Text('Add to playlist')),
-                  const PopupMenuItem(
-                    value: 'edit_artist',
-                    child: Text('Edit artist'),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => viewModel.selectTrack(widget.trackIndex),
+                child: SongRowContent(
+                  track: track,
+                  leading: TrackArtworkWidget(
+                    track: track,
+                    colorIndex: widget.trackIndex,
                   ),
-                  if (track.album?.trim().isNotEmpty == true)
-                    const PopupMenuItem(
-                      value: 'edit_album',
-                      child: Text('Edit album'),
+                  title: TrackTitleWidget(track: track),
+                  trailing: Selector<PlaylistViewModel, bool>(
+                    selector: (_, playlists) => playlists.isLiked(track),
+                    builder: (context, liked, _) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: liked ? 'Unlike song' : 'Like song',
+                          onPressed: () => context
+                              .read<PlaylistViewModel>()
+                              .toggleLiked(track),
+                          icon: Icon(
+                            liked ? Icons.favorite : Icons.favorite_border,
+                            color: liked
+                                ? Theme.of(context).colorScheme.error
+                                : colors.onSurfaceVariant,
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Track options',
+                          icon: Icon(
+                            Icons.more_horiz_rounded,
+                            color: _isHovering
+                                ? Theme.of(context).colorScheme.primary
+                                : colors.onSurfaceVariant,
+                          ),
+                          onSelected: (value) {
+                            if (value == 'edit') _editTrack(context, track);
+                            if (value == 'edit_artist') {
+                              final artist = viewModel.artistByName(
+                                track.artist,
+                              );
+                              if (artist != null) {
+                                showArtistEditDialog(context, artist);
+                              }
+                            }
+                            if (value == 'edit_album' && track.album != null) {
+                              final album = viewModel.albumByName(track.album!);
+                              if (album != null) {
+                                showAlbumEditDialog(context, album);
+                              }
+                            }
+                            if (value == 'add_playlist') {
+                              _addToPlaylist(context, track);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit details'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'add_playlist',
+                              child: Text('Add to playlist'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'edit_artist',
+                              child: Text('Edit artist'),
+                            ),
+                            if (track.album?.trim().isNotEmpty == true)
+                              const PopupMenuItem(
+                                value: 'edit_album',
+                                child: Text('Edit album'),
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
-                ],
-                    ),
-                  ],
+                  ),
                 ),
-              ),
               ),
             ),
           ),
@@ -131,16 +134,96 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
   Future<void> _addToPlaylist(BuildContext context, Track track) async {
     final vm = context.read<PlaylistViewModel>();
     if (vm.userPlaylists.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Create a playlist first.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Create a playlist first.')));
       return;
     }
-    final id = await showDialog<int>(context: context, builder: (dialogContext) => SimpleDialog(
-      title: const Text('Add to playlist'),
-      children: [for (final playlist in vm.userPlaylists) SimpleDialogOption(onPressed: () => Navigator.pop(dialogContext, playlist.id), child: Text(playlist.name))],
-    ));
+    final id = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Add to playlist'),
+        children: [
+          for (final playlist in vm.userPlaylists)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, playlist.id),
+              child: Text(playlist.name),
+            ),
+        ],
+      ),
+    );
     if (id == null || !context.mounted) return;
     final playlist = vm.playlists.firstWhere((item) => item.id == id);
     await vm.addTrack(playlist, track);
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
+    }
+  }
+}
+
+/// Keep the same geometry while replacing lightweight previews with controls.
+class SongRowContent extends StatelessWidget {
+  const SongRowContent({
+    super.key,
+    required this.track,
+    this.leading,
+    this.title,
+    this.trailing,
+  });
+
+  final Track track;
+  final Widget? leading;
+  final Widget? title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final count = track.playCount;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 82),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Row(
+        children: [
+          leading ??
+              Icon(
+                Icons.music_note_rounded,
+                size: 48,
+                color: theme.colorScheme.primary,
+              ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title ??
+                    Text(
+                      track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                const SizedBox(height: 4),
+                Text(
+                  count == 0
+                      ? track.artist
+                      : '${track.artist} · $count ${count == 1 ? 'play' : 'plays'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(width: 96, child: trailing),
+        ],
+      ),
+    );
   }
 }

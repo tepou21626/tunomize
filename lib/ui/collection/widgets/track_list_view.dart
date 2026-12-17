@@ -1,11 +1,41 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/core/track_list_item_widget.dart';
 
-class TrackListView extends StatelessWidget {
+class TrackListView extends StatefulWidget {
   const TrackListView({super.key});
+
+  @override
+  State<TrackListView> createState() => _TrackListViewState();
+}
+
+class _TrackListViewState extends State<TrackListView> {
+  Timer? _settle;
+
+  bool _onScroll(ScrollUpdateNotification update) {
+    if (update.depth != 0) return false;
+    if (_settle == null &&
+        (update.scrollDelta ?? 0).abs() <
+            update.metrics.viewportDimension / 2) {
+      return false;
+    }
+    // Newly built rows only need text while the thumb skips entire screens.
+    _settle?.cancel();
+    _settle = Timer(const Duration(milliseconds: 90), () {
+      setState(() => _settle = null);
+    });
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _settle?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,11 +86,26 @@ class TrackListView extends StatelessWidget {
             ),
           );
         }
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: viewModel.tracks.length,
-          itemBuilder: (context, index) => TrackListItemWidget(trackIndex: index),
+        final scale = MediaQuery.textScalerOf(context);
+        final extraHeight = (scale.scale(16) + scale.scale(14) - 30).clamp(
+          0.0,
+          double.infinity,
+        );
+        return NotificationListener<ScrollUpdateNotification>(
+          onNotification: _onScroll,
+          child: ListView.builder(
+            // Let the sliver calculate the destination without laying out skipped rows.
+            itemExtent: 92 + extraHeight * 1.6,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: viewModel.tracks.length,
+            itemBuilder: (context, index) {
+              if (_settle == null) {
+                return TrackListItemWidget(trackIndex: index);
+              }
+              return SongRowContent(track: viewModel.tracks[index]);
+            },
+          ),
         );
       },
     );

@@ -1,0 +1,166 @@
+import 'package:tunomize/ui/core/track_list_item_widget.dart';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
+import 'package:tunomize/ui/core/track_artwork_widget.dart';
+import 'package:tunomize/ui/collection/widgets/track_list_view.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
+import 'package:tunomize/data/repositories/albums_repository.dart';
+import 'package:tunomize/data/repositories/tracks_repository.dart';
+import 'package:tunomize/data/services/database_service.dart';
+import 'package:tunomize/data/services/file_service.dart';
+
+class _Tracks extends Fake implements TracksRepository {
+  @override
+  final isInit = ValueNotifier(false);
+}
+
+class _Files extends Fake implements FileService {
+  int reads = 0;
+  @override
+  Future<Uint8List?> loadEmbeddedAlbumCover(String filePath) async {
+    reads++;
+    return Uint8List(10);
+  }
+}
+
+class _Playlists extends Fake with ChangeNotifier implements PlaylistViewModel {
+  int checks = 0;
+  @override
+  bool isLiked(Track track) {
+    checks++;
+    return false;
+  }
+}
+
+class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
+  final requests = <String>[];
+  @override
+  late final tracks = List.generate(
+    10000,
+    (i) => Track(
+      title: 'Song $i',
+      artist: 'Artist',
+      path: '$i',
+      duration: Duration.zero,
+    ),
+  );
+
+  @override
+  Future<Uint8List?> loadTrackArtwork(Track track) async {
+    requests.add(track.path);
+    return null;
+  }
+}
+
+void main() {
+  test('returning past 32 covers reuses the original image bytes', () async {
+    final files = _Files();
+    final albums = AlbumsRepository(
+      tracksRepository: _Tracks(),
+      databaseService: DatabaseService(),
+      fileService: files,
+    );
+    addTearDown(albums.dispose);
+    final tracks = _Library().tracks;
+    final first = await albums.artworkForTrack(tracks.first);
+    for (final track in tracks.skip(1).take(100)) {
+      await albums.artworkForTrack(track);
+    }
+    expect(await albums.artworkForTrack(tracks.first), same(first));
+    expect(files.reads, 101);
+  });
+
+  testWidgets('large scrollbar jumps only build nearby song rows', (
+    tester,
+  ) async {
+    final library = _Library();
+    final playlists = _Playlists();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CollectionViewModel>.value(value: library),
+          ChangeNotifierProvider<PlaylistViewModel>.value(value: playlists),
+        ],
+        child: const MaterialApp(home: Scaffold(body: TrackListView())),
+      ),
+    );
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    playlists.checks = 0;
+    library.requests.clear();
+    for (final fraction in [0.8, 0.2, 0.95, 0.03]) {
+      position.jumpTo(position.maxScrollExtent * fraction);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(library.requests, isEmpty);
+    final title = find.text('Song 302');
+    final preview = tester.getRect(title);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(playlists.checks, inInclusiveRange(1, 29));
+    expect(library.requests, contains('302'));
+    expect(library.requests.length, lessThan(30));
+    final row = find.ancestor(
+      of: title,
+      matching: find.byType(TrackListItemWidget),
+    );
+    final bounds = tester.getRect(row);
+    final artist = find.descendant(of: row, matching: find.text('Artist'));
+    expect(tester.getRect(title).topLeft, preview.topLeft);
+    expect(tester.getRect(artist).bottom, lessThan(bounds.bottom - 5));
+    for (final type in [TrackArtworkWidget, IconButton]) {
+      final child = find.descendant(of: row, matching: find.byType(type)).first;
+      expect(tester.getCenter(child).dy, closeTo(bounds.center.dy, 0.1));
+    }
+  });
+
+  testWidgets('fast scrolling skips transient covers and loads settled rows', (
+    tester,
+  ) async {
+    final library = _Library();
+    await tester.pumpWidget(
+      ChangeNotifierProvider<CollectionViewModel>.value(
+        value: library,
+        child: MaterialApp(
+          home: ListView.builder(
+            itemCount: 10000,
+            itemExtent: 80,
+            itemBuilder: (_, i) => TrackArtworkWidget(
+              track: Track(
+                title: 'Song $i',
+                artist: 'Artist',
+                path: '$i',
+                duration: Duration.zero,
+              ),
+              colorIndex: i,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(library.requests, contains('0'));
+    final drag = await tester.startGesture(const Offset(300, 500));
+    await drag.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await drag.moveBy(const Offset(0, -1600));
+    await tester.pump();
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is TrackArtworkWidget && w.colorIndex == 22,
+      ),
+      findsOneWidget,
+    );
+    expect(library.requests, isNot(contains('22')));
+    await drag.moveBy(const Offset(0, -1600));
+    await tester.pump();
+    await drag.cancel();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(library.requests, isNot(contains('22')));
+    expect(library.requests, contains('42'));
+  });
+}
