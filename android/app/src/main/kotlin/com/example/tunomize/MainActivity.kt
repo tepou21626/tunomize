@@ -1,13 +1,16 @@
 package com.example.tunomize
 
 import android.provider.MediaStore
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (!flutterEngine.plugins.has(PlaybackWidgetPlugin::class.java)) {
+            flutterEngine.plugins.add(PlaybackWidgetPlugin())
+        }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "tunomize/media", io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->

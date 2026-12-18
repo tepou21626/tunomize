@@ -37,15 +37,12 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
   Future<void> _pickImage() async {
     setState(() => _isPickingImage = true);
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        allowMultiple: false,
-        withData: true,
-      );
-      if (result == null || result.files.isEmpty || !mounted) return;
+      final file = await FilePicker.pickFile(type: FileType.image);
+      if (file == null || !mounted) return;
 
-      final image = result.files.single.bytes;
-      if (image == null || image.isEmpty) {
+      final image = await file.readAsBytes();
+      if (!mounted) return;
+      if (image.isEmpty) {
         _showError('Could not read the selected image.');
       } else if (image.length > 8 * 1024 * 1024) {
         _showError('Choose an image smaller than 8 MB.');

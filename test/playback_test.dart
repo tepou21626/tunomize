@@ -1,6 +1,9 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:io';
+import 'package:audio_service/audio_service.dart';
+import 'package:tunomize/data/services/playback_handler.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/data/repositories/playlists_repository.dart';
@@ -83,6 +86,7 @@ class _Playlists extends Fake implements PlaylistsRepository {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final track = Track(
     title: 'A',
     artist: 'B',
@@ -107,6 +111,122 @@ void main() {
       player.stopped.complete();
       await player.events.close();
     });
+  });
+
+  test('Android artwork follows the cover and Exit closes playback', () async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final handler = PlaybackHandler()..attach(repo, player);
+    await repo.setQueue([track]);
+    final artwork = handler.mediaItem.firstWhere(
+      (item) => item?.artUri != null,
+    );
+    repo.currentAlbumCover.value = Uint8List.fromList([1, 2, 3]);
+    final file = File.fromUri((await artwork)!.artUri!);
+    expect(await file.readAsBytes(), [1, 2, 3]);
+    repo.currentAlbumCover.value = null;
+    expect(handler.mediaItem.value?.artUri, isNull);
+    final exit = handler.playbackState.value.controls.last;
+    expect(exit.label, 'Exit');
+    await handler.customAction(exit.customAction!.name);
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+    expect(calls, contains('SystemNavigator.pop'));
+  });
+
+  test('home widget shares track updates and playback controls', () async {
+    const channel = MethodChannel('tunomize/widget');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final updates = <Map>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      updates.add(call.arguments as Map);
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      channel.setMethodCallHandler(null);
+    });
+    Future<void> press(String action) async {
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(MethodCall(action)),
+        null,
+      );
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    PlaybackHandler()
+      ..attach(repo, player)
+      ..connectHomeWidget();
+    await repo.setQueue([
+      track,
+      track.clone()
+        ..path = 'b'
+        ..title = 'Second',
+    ]);
+    await Future<void>.delayed(Duration.zero);
+    expect(updates.last['title'], 'A');
+    expect(updates.last['playing'], isTrue);
+    await press('toggle');
+    expect(updates.last['playing'], isFalse);
+    await press('toggle');
+    expect(updates.last['playing'], isTrue);
+    await press('next');
+    expect(updates.last['title'], 'Second');
+    await press('previous');
+    expect(updates.last['title'], 'A');
+
+    final platformCalls = <String>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      platformCalls.add(call.method);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await press('exit');
+    expect(updates.last['playing'], isFalse);
+    expect(platformCalls, contains('SystemNavigator.pop'));
+  });
+
+  test('Android controls share the app queue and playback state', () async {
+    final handler = PlaybackHandler()..attach(repo, player);
+    await repo.setQueue([track, track.clone()..path = 'b']);
+    expect(handler.mediaItem.value?.title, 'A');
+    expect(handler.playbackState.value.playing, isTrue);
+    await handler.onTaskRemoved();
+    expect(vm.selectedTrackStatus.value, TrackStatus.PLAYING);
+    await handler.pause();
+    expect(vm.selectedTrackStatus.value, TrackStatus.PAUSED);
+    await handler.seek(const Duration(seconds: 5));
+    expect(
+      handler.playbackState.value.updatePosition,
+      const Duration(seconds: 5),
+    );
+    await handler.play();
+    await handler.skipToNext();
+    await Future<void>.delayed(Duration.zero);
+    expect(handler.mediaItem.value?.id, 'b');
+    await handler.skipToPrevious();
+    await Future<void>.delayed(Duration.zero);
+    expect(handler.mediaItem.value?.id, 'a');
+    await handler.stop();
+    expect(vm.selectedTrackStatus.value, TrackStatus.PAUSED);
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
   });
 
   test(

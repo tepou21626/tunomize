@@ -1,0 +1,64 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_surface"
+    android:clipToOutline="true">
+    <ImageView
+        android:id="@+id/widget_art"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="centerCrop" android:alpha="0.42"
+        android:importantForAccessibility="no" />
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingVertical="6dp">
+        <LinearLayout
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:gravity="center_vertical"
+            android:paddingStart="16dp" android:paddingEnd="4dp">
+            <LinearLayout
+                android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView
+                    android:id="@+id/widget_title"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/widget_name" android:textStyle="bold"
+                    android:textSize="16sp" android:textColor="#FFFFFF"
+                    android:maxLines="1" android:ellipsize="end" />
+                <TextView
+                    android:id="@+id/widget_artist"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textSize="13sp" android:textColor="#F3EDFF"
+                    android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+            <ImageButton
+            android:id="@+id/widget_exit"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_exit"
+            android:contentDescription="@string/widget_exit" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/widget_controls"
+            android:layout_width="match_parent" android:layout_height="48dp"
+            android:gravity="center">
+            <ImageButton
+            android:id="@+id/widget_previous"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/widget_previous"
+            android:contentDescription="@string/widget_previous" />
+            <ImageButton
+            android:id="@+id/widget_play"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:background="@drawable/widget_play_circle"
+            android:src="@drawable/widget_play"
+            android:contentDescription="@string/widget_play" />
+            <ImageButton
+            android:id="@+id/widget_next"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/widget_next"
+            android:contentDescription="@string/widget_next" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
