@@ -9,13 +9,14 @@ class TrackInfoWidget extends StatefulWidget {
     required this.formKey,
     required this.artistSuggestions,
     required this.albumSuggestions,
+    this.genreSuggestions = const [],
   });
 
   final Track track;
   final Track originalTrack;
   final GlobalKey<FormState> formKey;
   final List<String> artistSuggestions;
-  final List<String> albumSuggestions;
+  final List<String> albumSuggestions, genreSuggestions;
 
   @override
   State<TrackInfoWidget> createState() => _TrackInfoWidgetState();
@@ -25,6 +26,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
   late final TextEditingController _genresController;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
@@ -43,6 +45,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
     _titleController.dispose();
     _yearController.dispose();
     _genresController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -112,6 +115,43 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
             }),
           ),
           const SizedBox(height: 14),
+          if (widget.genreSuggestions.isNotEmpty)
+            SizedBox(
+              height: 120,
+              child: Scrollbar(
+                controller: _scroll,
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  primary: false,
+                  child: Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final genre in widget.genreSuggestions)
+                        FilterChip(
+                          label: Text(genre),
+                          selected:
+                              widget.track.genres?.any(
+                                (g) => g.toLowerCase() == genre.toLowerCase(),
+                              ) ??
+                              false,
+                          onSelected: (selected) => setState(() {
+                            final values = [...?widget.track.genres]
+                              ..removeWhere(
+                                (g) => g.toLowerCase() == genre.toLowerCase(),
+                              );
+                            if (selected) values.add(genre);
+                            widget.track.genres = values.isEmpty
+                                ? null
+                                : values;
+                            _genresController.text = values.join(', ');
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
           _detail(
             Icons.schedule_rounded,
             'Duration  ${_formatDuration(widget.track.duration)}',

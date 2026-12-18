@@ -13,6 +13,32 @@ import 'package:tunomize/ui/settings/widgets/settings_screen.dart';
 import 'package:tunomize/ui/settings/settings_view_model.dart';
 import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 
+Widget _pressMotion(
+  BuildContext context,
+  Set<WidgetState> states,
+  Widget? child,
+) {
+  final down = states.contains(WidgetState.pressed);
+  final duration = motionDuration(context, down ? 65 : 180);
+  return AnimatedScale(
+    scale: down ? 0.84 : 1,
+    duration: duration,
+    curve: Curves.easeOutBack,
+    child: AnimatedOpacity(
+      opacity: down ? 0.58 : 1,
+      duration: duration,
+      child: child,
+    ),
+  );
+}
+
+const _iconMotion = IconButtonThemeData(
+  style: ButtonStyle(foregroundBuilder: _pressMotion),
+);
+const _filledMotion = FilledButtonThemeData(
+  style: ButtonStyle(foregroundBuilder: _pressMotion),
+);
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -23,6 +49,8 @@ class HomeScreen extends StatelessWidget {
       builder: (context, settings, _) => MaterialApp(
         title: constants.APP_NAME,
         theme: ThemeData(
+          iconButtonTheme: _iconMotion,
+          filledButtonTheme: _filledMotion,
           // This is the theme of your application.
           //
           // TRY THIS: Try running your application with "flutter run". You'll see
@@ -80,6 +108,8 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         darkTheme: ThemeData(
+          iconButtonTheme: _iconMotion,
+          filledButtonTheme: _filledMotion,
           useMaterial3: true,
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(

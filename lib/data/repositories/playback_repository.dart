@@ -197,7 +197,9 @@ class PlaybackRepository {
   ValueNotifier<Duration> get activeTrackDuration => _activeTrackDuration;
   Future<void> _loadCover(Track track) async {
     _currentAlbumCover.value = null;
-    final bytes = await _fileService.loadEmbeddedAlbumCover(track.path);
+    final bytes = track.artworkRevision > 0
+        ? await _tracksRepository.artwork(track.path)
+        : await _fileService.loadEmbeddedAlbumCover(track.path);
     if (_currentTrack.value?.path == track.path) {
       _currentAlbumCover.value = bytes;
     }
@@ -371,9 +373,23 @@ class PlaybackRepository {
     }
   }
 
+  Future<bool> deleteFile(Track track) async {
+    if (!await _tracksRepository.deleteFile(track.path)) return false;
+    for (int i = _queue.length - 1; i >= 0; i--) {
+      if (_queue[i].path == track.path) removeTrack(i);
+    }
+    await _playlistsRepository.initialize();
+    await _playlistsRepository.refreshMostPlayed();
+    return true;
+  }
+
   void refreshTrackMetadata(Track track) {
+    for (final item in _queue.where((t) => t.path == track.path)) {
+      item.copyFrom(track);
+    }
     if (_currentTrack.value?.path == track.path) {
       _currentTrack.value = track.clone();
+      unawaited(_loadCover(track));
     }
   }
 

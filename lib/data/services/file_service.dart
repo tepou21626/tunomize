@@ -6,11 +6,27 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 
 class FileService {
+  Future<bool> deleteAudio(String path) async {
+    try {
+      await File(path).delete();
+      return true;
+    } on FileSystemException {
+      if (!Platform.isAndroid) rethrow;
+      return await const MethodChannel(
+            'tunomize/delete',
+          ).invokeMethod<bool>('delete', path) ??
+          false;
+    }
+  }
+
   /// Returns all mp3 files under [directoryPath]
   Future<List<FileSystemEntity>> listMp3Files(String directoryPath) =>
       scanMp3Files(directoryPath).toList();
 
-  Stream<File> scanMp3Files(String directoryPath, {void Function()? onIncomplete}) async* {
+  Stream<File> scanMp3Files(
+    String directoryPath, {
+    void Function()? onIncomplete,
+  }) async* {
     final directory = Directory(directoryPath);
 
     if (!await directory.exists()) {

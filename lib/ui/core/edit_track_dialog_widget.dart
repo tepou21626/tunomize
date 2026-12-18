@@ -1,3 +1,8 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'artwork_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -17,6 +22,102 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
   final _formKey = GlobalKey<FormState>();
   late final Track _draft;
   bool _isSaving = false;
+  Uint8List? _image;
+  late final Future<Uint8List?> _original = context
+      .read<CollectionViewModel>()
+      .loadTrackArtwork(widget.track);
+  late final _genres = {
+    for (final t in context.read<CollectionViewModel>().tracks)
+      for (final g in t.genres ?? <String>[])
+        if (g.trim().isNotEmpty) g.trim().toLowerCase(): g.trim(),
+  }.values.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+  Future<void> _pick() async {
+    final fromFile = await showDialog<bool>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: const Text('Edit artwork'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('From file'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('From existing artwork'),
+          ),
+        ],
+      ),
+    );
+    if (fromFile == null || !mounted) return;
+    try {
+      final bytes = fromFile
+          ? await (await FilePicker.pickFile(
+              type: FileType.image,
+            ))?.readAsBytes()
+          : await showDialog<Uint8List>(
+              context: context,
+              builder: (_) => const ArtworkPicker(),
+            );
+      if (bytes == null || !mounted) return;
+      if (bytes.length > 8 * 1024 * 1024) throw const FormatException();
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 96);
+      try {
+        (await codec.getNextFrame()).image.dispose();
+      } finally {
+        codec.dispose();
+      }
+      if (mounted) setState(() => _image = bytes);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a readable image up to 8 MB.')),
+      );
+    }
+  }
+
+  Future<void> _delete(CollectionViewModel model) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Delete audio file?'),
+        scrollable: true,
+        content: Text(
+          'Permanently delete this file from your device and remove it from all playlists? This cannot be undone.\n\n${widget.track.path}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(c).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Delete file'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _isSaving = true);
+    try {
+      final removed = await model.deleteFile(widget.track);
+      if (removed && mounted) Navigator.pop(context);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not complete deletion. Check file permissions and rescan your library.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
 
   @override
   void initState() {
@@ -29,7 +130,17 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
     setState(() => _isSaving = true);
     var saved = false;
     try {
-      saved = await viewModel.editTrack(widget.track, _draft);
+      final original = widget.track;
+      final changed =
+          original.title != _draft.title ||
+          original.artist != _draft.artist ||
+          original.year?.year != _draft.year?.year ||
+          original.album != _draft.album ||
+          !listEquals(original.genres, _draft.genres);
+      saved = !changed || await viewModel.editTrack(original, _draft);
+      if (saved && _image != null) {
+        await viewModel.saveArtwork(original, _image!);
+      }
     } catch (_) {
       saved = false;
     }
@@ -39,7 +150,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
       Navigator.of(context).pop(true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save the track metadata.')),
+        const SnackBar(content: Text('Could not save all track changes.')),
       );
     }
   }
@@ -109,8 +220,13 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                     ),
                     IconButton(
                       tooltip: 'Close',
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      onPressed: _isSaving
+                          ? null
+                          : () => Navigator.pop(context),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
                 ),
@@ -118,27 +234,85 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
               Flexible(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
-                  child: TrackInfoWidget(
-                    track: _draft,
-                    originalTrack: widget.track,
-                    formKey: _formKey,
-                    artistSuggestions: viewModel.artistNames,
-                    albumSuggestions: viewModel.albumNames,
+                  child: Column(
+                    children: [
+                      TextButton(
+                        onPressed: _isSaving ? null : _pick,
+                        child: Column(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: SizedBox.square(
+                                dimension: 124,
+                                child: FutureBuilder<Uint8List?>(
+                                  future: _original,
+                                  builder: (_, snap) {
+                                    final bytes = _image ?? snap.data;
+                                    const placeholder = Icon(
+                                      Icons.album_rounded,
+                                      size: 84,
+                                    );
+                                    return bytes == null
+                                        ? placeholder
+                                        : Image.memory(
+                                            bytes,
+                                            cacheWidth: 360,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) =>
+                                                placeholder,
+                                          );
+                                  },
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.edit_outlined, size: 16),
+                                SizedBox(width: 6),
+                                Text('Edit artwork'),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TrackInfoWidget(
+                        genreSuggestions: _genres,
+                        track: _draft,
+                        originalTrack: widget.track,
+                        formKey: _formKey,
+                        artistSuggestions: viewModel.artistNames,
+                        albumSuggestions: viewModel.albumNames,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Tags are saved to the audio file. Artwork is saved in Tunomize.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      TextButton.icon(
+                        onPressed: _isSaving ? null : () => _delete(viewModel),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Delete file'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.error,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
-                child: Row(
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.end,
+                  overflowAlignment: OverflowBarAlignment.end,
                   children: [
-                    Expanded(
-                      child: Text(
-                        'Changes are saved to the audio file.',
-                        style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
                     TextButton(
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
+                      onPressed: _isSaving
+                          ? null
+                          : () => Navigator.pop(context),
                       child: const Text('Cancel'),
                     ),
                     const SizedBox(width: 8),

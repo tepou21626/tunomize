@@ -35,7 +35,7 @@ class DatabaseService {
     return factory.openDatabase(
       '$directory${Platform.pathSeparator}tunomize.db',
       options: OpenDatabaseOptions(
-        version: 8,
+        version: 9,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -69,6 +69,7 @@ class DatabaseService {
             );
           }
           if (oldVersion < 7) await migrateLibraryDates(db);
+          if (oldVersion < 9) await db.execute(_artTable);
           if (oldVersion < 8) await fillMissingAddedDates(db);
         },
       ),
@@ -78,25 +79,62 @@ class DatabaseService {
   Future<void> migrateLibraryDates(Database db) async {
     // Earlier versions never recorded import dates.
     await db.execute('ALTER TABLE tracks ADD COLUMN addedAt INTEGER');
-    await db.execute('ALTER TABLE tracks ADD COLUMN inLibrary INTEGER NOT NULL DEFAULT 1');
+    await db.execute(
+      'ALTER TABLE tracks ADD COLUMN inLibrary INTEGER NOT NULL DEFAULT 1',
+    );
   }
 
   Future<void> fillMissingAddedDates(Database db) async {
-    await db.update('tracks', {'addedAt': DateTime.now().millisecondsSinceEpoch},
-        where: 'addedAt IS NULL');
+    await db.update('tracks', {
+      'addedAt': DateTime.now().millisecondsSinceEpoch,
+    }, where: 'addedAt IS NULL');
+  }
+
+  static const _artTable =
+      'CREATE TABLE IF NOT EXISTS trackArtwork(path TEXT PRIMARY KEY, image BLOB NOT NULL)';
+  Future<Set<String>> artworkPaths() async => (await (await database).query(
+    'trackArtwork',
+    columns: ['path'],
+  )).map((r) => r['path'] as String).toSet();
+  Future<Uint8List?> artwork(String path) async =>
+      _readImage(await database, 'trackArtwork', path);
+  Future<void> saveArtwork(String path, Uint8List image) async {
+    await (await database).insert('trackArtwork', {
+      'path': path,
+      'image': image,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> forgetFile(String path) async {
+    final batch = (await database).batch();
+    batch.update(
+      'tracks',
+      {'inLibrary': 0},
+      where: 'path = ?',
+      whereArgs: [path],
+    );
+    batch.delete('playlist_tracks', where: 'trackPath = ?', whereArgs: [path]);
+    batch.delete('trackArtwork', where: 'path = ?', whereArgs: [path]);
+    await batch.commit(noResult: true);
   }
 
   Future<void> markRemoved(Iterable<String> paths) async {
     if (paths.isEmpty) return;
     final batch = (await database).batch();
     for (final path in paths) {
-      batch.update('tracks', {'inLibrary': 0}, where: 'path = ?', whereArgs: [path]);
+      batch.update(
+        'tracks',
+        {'inLibrary': 0},
+        where: 'path = ?',
+        whereArgs: [path],
+      );
     }
     await batch.commit(noResult: true);
   }
 
   Future<void> dropTables(Database database) async {
     final db = database;
+    await db.execute('DROP TABLE IF EXISTS trackArtwork');
     await db.execute(SqlUtils.SQL_COMMAND_DROP_TRACKS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_DROP_ARTISTS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_DROP_ALBUMS_TABLE);
@@ -108,6 +146,7 @@ class DatabaseService {
 
   Future<void> createTables(Database database, int version) async {
     final db = database;
+    await db.execute(_artTable);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_TRACKS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_ARTISTS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_ALBUMS_TABLE);
@@ -117,26 +156,49 @@ class DatabaseService {
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLIST_TRACKS_TABLE);
   }
 
-  Future<List<Map<String, Object?>>> getPlaylists() async => (await database).query('playlists', orderBy: 'id');
+  Future<List<Map<String, Object?>>> getPlaylists() async =>
+      (await database).query('playlists', orderBy: 'id');
   Future<List<String>> getPlaylistTrackPaths(int id) async {
-    final rows = await (await database).query('playlist_tracks', columns: ['trackPath'], where: 'playlistId = ?', whereArgs: [id], orderBy: 'position');
+    final rows = await (await database).query(
+      'playlist_tracks',
+      columns: ['trackPath'],
+      where: 'playlistId = ?',
+      whereArgs: [id],
+      orderBy: 'position',
+    );
     return rows.map((row) => row['trackPath'] as String).toList();
   }
-  Future<int> createPlaylist(String name) async => (await database).insert('playlists', {'name': name});
-  Future<void> renamePlaylist(int id, String name) async => (await database).update('playlists', {'name': name}, where: 'id = ?', whereArgs: [id]);
+
+  Future<int> createPlaylist(String name) async =>
+      (await database).insert('playlists', {'name': name});
+  Future<void> renamePlaylist(int id, String name) async => (await database)
+      .update('playlists', {'name': name}, where: 'id = ?', whereArgs: [id]);
   Future<void> deletePlaylist(int id) async {
     final db = await database;
     await db.transaction((txn) async {
-      await txn.delete('playlist_tracks', where: 'playlistId = ?', whereArgs: [id]);
+      await txn.delete(
+        'playlist_tracks',
+        where: 'playlistId = ?',
+        whereArgs: [id],
+      );
       await txn.delete('playlists', where: 'id = ?', whereArgs: [id]);
     });
   }
+
   Future<void> setPlaylistTrackPaths(int id, List<String> paths) async {
     final db = await database;
     await db.transaction((txn) async {
-      await txn.delete('playlist_tracks', where: 'playlistId = ?', whereArgs: [id]);
+      await txn.delete(
+        'playlist_tracks',
+        where: 'playlistId = ?',
+        whereArgs: [id],
+      );
       for (var i = 0; i < paths.length; i++) {
-        await txn.insert('playlist_tracks', {'playlistId': id, 'trackPath': paths[i], 'position': i});
+        await txn.insert('playlist_tracks', {
+          'playlistId': id,
+          'trackPath': paths[i],
+          'position': i,
+        });
       }
     });
   }
@@ -153,11 +215,10 @@ class DatabaseService {
       );
       if (trackRows.isEmpty) return 0;
       final trackId = trackRows.first['id'] as int;
-      await txn.insert(
-        'trackMetadata',
-        {'trackId': trackId, 'playCount': 0},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await txn.insert('trackMetadata', {
+        'trackId': trackId,
+        'playCount': 0,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
       await txn.rawUpdate(
         'UPDATE trackMetadata SET playCount = COALESCE(playCount, 0) + 1 WHERE trackId = ?',
         [trackId],
@@ -178,7 +239,7 @@ class DatabaseService {
   Future<List<TrackDto>> getAllTracks() async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query(
-      SqlUtils.SQL_TABLE_TRACKS
+      SqlUtils.SQL_TABLE_TRACKS,
     );
 
     return List.generate(maps.length, (index) {
@@ -191,9 +252,13 @@ class DatabaseService {
     });
   }
 
-  Future<List<Map<String, Object?>>> getCachedTracks({int afterId = 0, int limit = 256}) async {
+  Future<List<Map<String, Object?>>> getCachedTracks({
+    int afterId = 0,
+    int limit = 256,
+  }) async {
     final db = await database;
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT tracks.id, tracks.path, tracks.modifiedAt, tracks.addedAt, tracks.inLibrary,
              trackMetadata.title, trackMetadata.artistName,
              trackMetadata.albumName, trackMetadata.year,
@@ -203,16 +268,23 @@ class DatabaseService {
       LEFT JOIN trackMetadata ON trackMetadata.trackId = tracks.id
       WHERE tracks.id > ?
       ORDER BY tracks.id LIMIT ?
-    ''', [afterId, limit]);
+    ''',
+      [afterId, limit],
+    );
   }
 
   // One cover can exceed Android's CursorWindow even with LIMIT 1.
-  Future<Uint8List?> _readImage(DatabaseExecutor db, String table, String name) async {
+  Future<Uint8List?> _readImage(
+    DatabaseExecutor db,
+    String table,
+    String name,
+  ) async {
+    final column = table == 'trackArtwork' ? 'path' : 'name';
     const size = 256 * 1024;
     final bytes = BytesBuilder(copy: false);
     while (true) {
       final rows = await db.rawQuery(
-        'SELECT substr(image, ?, ?) AS part FROM $table WHERE name = ?',
+        'SELECT substr(image, ?, ?) AS part FROM $table WHERE $column = ?',
         [bytes.length + 1, size, name],
       );
       if (rows.isEmpty || rows.first['part'] == null) return null;
@@ -237,29 +309,30 @@ class DatabaseService {
 
   Future<void> cacheArtistImage(String name, Uint8List image) async {
     final db = await database;
-    await db.insert(
-      'artists',
-      {'name': name, 'image': image},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('artists', {
+      'name': name,
+      'image': image,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<Map<String, Uint8List?>> getAlbumImages() => _readImages('albums');
 
   Future<Uint8List?> getAlbumImage(String name) async {
     final db = await database;
-    final rows = await db.rawQuery('SELECT name FROM albums WHERE name = ? COLLATE NOCASE ORDER BY name = ? DESC LIMIT 1', [name, name]);
+    final rows = await db.rawQuery(
+      'SELECT name FROM albums WHERE name = ? COLLATE NOCASE ORDER BY name = ? DESC LIMIT 1',
+      [name, name],
+    );
     if (rows.isEmpty) return null;
     return _readImage(db, 'albums', rows.first['name'] as String);
   }
 
   Future<void> cacheAlbumImage(String name, Uint8List image) async {
     final db = await database;
-    await db.insert(
-      'albums',
-      {'name': name, 'image': image},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('albums', {
+      'name': name,
+      'image': image,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<bool> updateAlbumInfo({
@@ -275,18 +348,25 @@ class DatabaseService {
           columns: ['name'],
         );
         final oldRows = albumRows
-            .where((row) => (row['name'] as String).toLowerCase() == oldName.toLowerCase())
+            .where(
+              (row) =>
+                  (row['name'] as String).toLowerCase() ==
+                  oldName.toLowerCase(),
+            )
             .toList();
         final duplicate = albumRows.any((row) {
           final name = row['name'] as String;
           return name.toLowerCase() == newName.toLowerCase() &&
               name.toLowerCase() != oldName.toLowerCase();
         });
-        if (duplicate) throw StateError('An album with that name already exists.');
+        if (duplicate) {
+          throw StateError('An album with that name already exists.');
+        }
 
         Uint8List? previousImage;
         for (final row in oldRows) {
-          previousImage ??= image ?? await _readImage(txn, 'albums', row['name'] as String);
+          previousImage ??=
+              image ?? await _readImage(txn, 'albums', row['name'] as String);
           await txn.delete(
             SqlUtils.SQL_TABLE_ALBUMS,
             where: 'name = ?',
@@ -311,11 +391,10 @@ class DatabaseService {
             whereArgs: [previousName],
           );
         }
-        await txn.insert(
-          SqlUtils.SQL_TABLE_ALBUMS,
-          {'name': newName, 'image': image ?? previousImage},
-          conflictAlgorithm: ConflictAlgorithm.abort,
-        );
+        await txn.insert(SqlUtils.SQL_TABLE_ALBUMS, {
+          'name': newName,
+          'image': image ?? previousImage,
+        }, conflictAlgorithm: ConflictAlgorithm.abort);
       });
       return true;
     } catch (error) {
@@ -337,7 +416,11 @@ class DatabaseService {
           columns: ['name'],
         );
         final oldRows = artistRows
-            .where((row) => (row['name'] as String).toLowerCase() == oldName.toLowerCase())
+            .where(
+              (row) =>
+                  (row['name'] as String).toLowerCase() ==
+                  oldName.toLowerCase(),
+            )
             .toList();
         final duplicate = artistRows.any((row) {
           final name = row['name'] as String;
@@ -350,7 +433,8 @@ class DatabaseService {
 
         Uint8List? previousImage;
         for (final row in oldRows) {
-          previousImage ??= image ?? await _readImage(txn, 'artists', row['name'] as String);
+          previousImage ??=
+              image ?? await _readImage(txn, 'artists', row['name'] as String);
           await txn.delete(
             SqlUtils.SQL_TABLE_ARTISTS,
             where: 'name = ?',
@@ -375,11 +459,10 @@ class DatabaseService {
             whereArgs: [previousName],
           );
         }
-        await txn.insert(
-          SqlUtils.SQL_TABLE_ARTISTS,
-          {'name': newName, 'image': image ?? previousImage},
-          conflictAlgorithm: ConflictAlgorithm.abort,
-        );
+        await txn.insert(SqlUtils.SQL_TABLE_ARTISTS, {
+          'name': newName,
+          'image': image ?? previousImage,
+        }, conflictAlgorithm: ConflictAlgorithm.abort);
       });
       return true;
     } catch (error) {
@@ -391,9 +474,15 @@ class DatabaseService {
   Future<void> repairTrackNames(List<Map<String, Object?>> rows) async {
     final batch = (await database).batch();
     for (final row in rows) {
-      batch.insert('artists', {'name': row['artistName']}, conflictAlgorithm: ConflictAlgorithm.ignore);
-      batch.update('trackMetadata', {'title': row['title'], 'artistName': row['artistName']},
-          where: 'trackId = ?', whereArgs: [row['id']]);
+      batch.insert('artists', {
+        'name': row['artistName'],
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      batch.update(
+        'trackMetadata',
+        {'title': row['title'], 'artistName': row['artistName']},
+        where: 'trackId = ?',
+        whereArgs: [row['id']],
+      );
     }
     await batch.commit(noResult: true);
   }
@@ -408,42 +497,49 @@ class DatabaseService {
       final path = track['path'] as String;
       final artistName = (track['artist'] as String?)?.trim();
       final albumName = (track['album'] as String?)?.trim();
-      batch.insert(
-        SqlUtils.SQL_TABLE_TRACKS,
-        {'path': path, 'modifiedAt': track['modifiedAt'], 'addedAt': track['addedAt'] ?? DateTime.now().millisecondsSinceEpoch},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      batch.insert(SqlUtils.SQL_TABLE_TRACKS, {
+        'path': path,
+        'modifiedAt': track['modifiedAt'],
+        'addedAt': track['addedAt'] ?? DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
       if (artistName != null && artistName.isNotEmpty) {
-        batch.insert(
-          SqlUtils.SQL_TABLE_ARTISTS,
-          {'name': artistName},
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
+        batch.insert(SqlUtils.SQL_TABLE_ARTISTS, {
+          'name': artistName,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       if (albumName != null && albumName.isNotEmpty) {
-        batch.insert(
-          SqlUtils.SQL_TABLE_ALBUMS,
-          {'name': albumName},
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
+        batch.insert(SqlUtils.SQL_TABLE_ALBUMS, {
+          'name': albumName,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       batch.update(
         SqlUtils.SQL_TABLE_TRACKS,
-        {'modifiedAt': track['modifiedAt'], 'inLibrary': 1,
-         if (track['addedAt'] != null) 'addedAt': track['addedAt']},
+        {
+          'modifiedAt': track['modifiedAt'],
+          'inLibrary': 1,
+          if (track['addedAt'] != null) 'addedAt': track['addedAt'],
+        },
         where: 'path = ?',
         whereArgs: [path],
       );
-      batch.rawInsert('''
+      batch.rawInsert(
+        '''
         INSERT OR REPLACE INTO trackMetadata
           (trackId, title, artistName, albumName, year, durationMicros, genres, playCount)
         SELECT tracks.id, ?, ?, ?, ?, ?, ?, COALESCE(trackMetadata.playCount, 0)
         FROM tracks LEFT JOIN trackMetadata ON trackMetadata.trackId = tracks.id
         WHERE tracks.path = ?
-      ''', [
-        track['title'], artistName, albumName, track['year'], track['durationMicros'],
-        track['genres'] == null ? null : jsonEncode(track['genres']), path,
-      ]);
+      ''',
+        [
+          track['title'],
+          artistName,
+          albumName,
+          track['year'],
+          track['durationMicros'],
+          track['genres'] == null ? null : jsonEncode(track['genres']),
+          path,
+        ],
+      );
     }
     await batch.commit(noResult: true);
   }
@@ -473,7 +569,10 @@ class DatabaseService {
     );
 
     return List.generate(maps.length, (index) {
-      return MusicDirectoryDto(id: maps[index]['id'], path: maps[index]['path']);
+      return MusicDirectoryDto(
+        id: maps[index]['id'],
+        path: maps[index]['path'],
+      );
     });
   }
 
@@ -484,11 +583,10 @@ class DatabaseService {
     final batch = db.batch();
 
     for (final TrackDto track in tracks) {
-      batch.insert(
-        SqlUtils.SQL_TABLE_TRACKS,
-        {...track.toMap(), 'addedAt': track.addedAt ?? DateTime.now().millisecondsSinceEpoch},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      batch.insert(SqlUtils.SQL_TABLE_TRACKS, {
+        ...track.toMap(),
+        'addedAt': track.addedAt ?? DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
 
     await batch.commit();
@@ -546,18 +644,14 @@ class DatabaseService {
   Future<bool> editTrack(Track oldTrack, Track newTrack) async {
     try {
       final db = await database;
-      await db.insert(
-        SqlUtils.SQL_TABLE_ARTISTS,
-        {'name': newTrack.artist.trim()},
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await db.insert(SqlUtils.SQL_TABLE_ARTISTS, {
+        'name': newTrack.artist.trim(),
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
       final albumName = newTrack.album?.trim();
       if (albumName != null && albumName.isNotEmpty) {
-        await db.insert(
-          SqlUtils.SQL_TABLE_ALBUMS,
-          {'name': albumName},
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
+        await db.insert(SqlUtils.SQL_TABLE_ALBUMS, {
+          'name': albumName,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       debugPrint("Modifying track at: ${oldTrack.path}");
       debugPrint("New title: ${newTrack.title}");

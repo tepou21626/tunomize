@@ -6,6 +6,7 @@ class Track {
   String? album;
   DateTime? year;
   List<String>? genres;
+  int artworkRevision;
   int playCount;
   final DateTime addedAt;
 
@@ -18,6 +19,7 @@ class Track {
     this.year,
     this.genres,
     this.playCount = 0,
+    this.artworkRevision = 0,
     DateTime? addedAt,
   }) : addedAt = addedAt ?? DateTime.now().toUtc();
 
@@ -31,11 +33,13 @@ class Track {
       year: year,
       genres: genres == null ? null : List<String>.from(genres!),
       playCount: playCount,
+      artworkRevision: artworkRevision,
       addedAt: addedAt,
     );
   }
 
   void copyFrom(Track track) {
+    artworkRevision = track.artworkRevision;
     title = track.title;
     duration = track.duration;
     artist = track.artist;

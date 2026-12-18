@@ -1,3 +1,5 @@
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -35,11 +37,32 @@ class _Storage extends Fake implements StorageService {
   Future<List<String>> loadMusicDirectories() async => [];
   @override
   Future<int> loadMostPlayedLimit() async => 50;
+  @override
+  Future<int> loadRecentLimit() async => 50;
+  @override
+  Future<int> loadRecentDays() async => 7;
 }
 
 class _Tracks extends Fake implements TracksRepository {}
 
 void main() {
+  test('playlist sorts preserve index order, with unknown years last', () {
+    Track song(String name, int? year, int day) => Track(
+      title: name,
+      path: name,
+      artist: 'Band',
+      duration: Duration.zero,
+      year: year == null ? null : DateTime(year),
+      addedAt: DateTime(2026, 1, day),
+    );
+    final songs = [song('Z', null, 3), song('b', 1990, 1), song('A', 2001, 2)];
+    String order(PlaylistSort sort) =>
+        sortedPlaylist(songs, sort).map((t) => t.title).join();
+    expect(order(PlaylistSort.title), 'AbZ');
+    expect(order(PlaylistSort.year), 'bAZ');
+    expect(order(PlaylistSort.added), 'ZAb');
+    expect(order(PlaylistSort.original), 'ZbA');
+  });
   test('Most Recent follows rescans and excludes week-old additions', () async {
     final db = _Database()..ready.complete();
     final times = ValueNotifier<Map<String, DateTime>>({});
@@ -60,10 +83,22 @@ void main() {
     final playlist = repo.playlists.singleWhere((p) => p.isMostRecent);
     expect(playlist.trackPaths, ['newer', 'older']);
     expect(playlist.isSystemPlaylist, isTrue);
+    repo.configureRecent(1, 9);
+    expect(repo.playlists.singleWhere((p) => p.isMostRecent).trackPaths, [
+      'newer',
+    ]);
+    repo.configureRecent(50, 9);
+    expect(repo.playlists.singleWhere((p) => p.isMostRecent).trackPaths, [
+      'newer',
+      'older',
+      'expired',
+    ]);
+    repo.configureRecent(50, 7);
     await expectLater(repo.reorder(playlist, 0, 1), throwsStateError);
     await expectLater(repo.create('MOST RECENT'), throwsStateError);
     times.value = {
-      for (var i = 59; i >= 0; i--) 'song-$i': now.subtract(Duration(minutes: i)),
+      for (var i = 59; i >= 0; i--)
+        'song-$i': now.subtract(Duration(minutes: i)),
     };
     expect(
       repo.playlists.singleWhere((p) => p.isMostRecent).trackPaths,

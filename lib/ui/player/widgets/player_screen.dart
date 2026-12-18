@@ -1,4 +1,3 @@
-import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'dart:typed_data';
 
@@ -98,6 +97,39 @@ class PlayerScreen extends StatelessWidget {
                                     ),
                                   ),
                                   const Spacer(),
+                                  if (Theme.of(context).platform ==
+                                      TargetPlatform.android)
+                                    IconButton(
+                                      tooltip: 'Volume',
+                                      icon: const Icon(Icons.volume_up_rounded),
+                                      onPressed: () => showModalBottomSheet<void>(
+                                        context: context,
+                                        builder: (_) => SafeArea(
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(20),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.volume_up_rounded,
+                                                ),
+                                                Expanded(
+                                                  child: ValueListenableBuilder(
+                                                    valueListenable:
+                                                        viewModel.currentVolume,
+                                                    builder: (_, volume, _) =>
+                                                        Slider(
+                                                          value: volume,
+                                                          onChanged: viewModel
+                                                              .adjustVolume,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   IconButton(
                                     tooltip: 'Collapse player',
                                     onPressed: onToggleExpanded,
@@ -144,71 +176,81 @@ class _CollapsedPlayerBar extends StatelessWidget {
     final cover = viewModel.selectedAlbumCover.value;
     return SizedBox(
       height: 76,
-      child: Row(
-        children: [
-          const SizedBox(width: 12),
-          AnimatedSwitcher(
-            duration: motionDuration(context),
-            child: _CoverArt(key: ObjectKey(cover), cover: cover),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  track.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 3),
-                ArtistEditActionWidget(
-                  artistName: track.artist,
-                  child: Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                if (track.album != null && track.album!.trim().isNotEmpty)
-                  AlbumEditActionWidget(
-                    albumName: track.album!,
-                    child: Text(
-                      track.album!,
+      child: Tooltip(
+        message: 'Expand player',
+        child: InkWell(
+          onTap: onExpand,
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              AnimatedSwitcher(
+                duration: motionDuration(context),
+                child: _CoverArt(key: ObjectKey(cover), cover: cover),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      track.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 10,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 3),
+                    ArtistEditActionWidget(
+                      artistName: track.artist,
+                      child: Text(
+                        track.artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                    if (track.album != null && track.album!.trim().isNotEmpty)
+                      AlbumEditActionWidget(
+                        albumName: track.album!,
+                        child: Text(
+                          track.album!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Previous',
+                onPressed: viewModel.previous,
+                icon: const Icon(Icons.skip_previous),
+              ),
+              ValueListenableBuilder<TrackStatus>(
+                valueListenable: viewModel.selectedTrackStatus,
+                builder: (context, status, _) => IconButton.filledTonal(
+                  tooltip: status == TrackStatus.PLAYING ? 'Pause' : 'Play',
+                  onPressed: viewModel.toggleTrackStatus,
+                  icon: PlaybackIcon(playing: status == TrackStatus.PLAYING),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Next',
+                onPressed: viewModel.next,
+                icon: const Icon(Icons.skip_next),
+              ),
+            ],
           ),
-          const QueueModes(),
-          ValueListenableBuilder<TrackStatus>(
-            valueListenable: viewModel.selectedTrackStatus,
-            builder: (context, status, _) => IconButton.filledTonal(
-              tooltip: status == TrackStatus.PLAYING ? 'Pause' : 'Play',
-              onPressed: viewModel.toggleTrackStatus,
-              icon: PlaybackIcon(playing: status == TrackStatus.PLAYING),
-            ),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            tooltip: 'Expand player',
-            onPressed: onExpand,
-            icon: const Icon(Icons.keyboard_arrow_up_rounded),
-          ),
-          const SizedBox(width: 8),
-        ],
+        ),
       ),
     );
   }

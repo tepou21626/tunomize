@@ -32,6 +32,7 @@
             </LinearLayout>
             <ImageButton
             android:id="@+id/widget_exit"
+            android:layout_gravity="top|end"
             android:layout_width="48dp" android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_exit"

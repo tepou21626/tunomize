@@ -61,6 +61,7 @@ class TracksRepository {
         return;
       }
     }
+    _artPaths = await _databaseService.artworkPaths();
     final indices = <String, int>{};
     final modified = <String, int?>{};
     final removed = <String>{};
@@ -228,6 +229,7 @@ class TracksRepository {
   }
 
   Track _trackFromCache(Map<String, Object?> row) => Track(
+    artworkRevision: _artPaths.contains(row['path']) ? 1 : 0,
     addedAt: _addedAt(row),
     title: row['title'] as String? ?? '',
     duration: Duration(
@@ -251,6 +253,7 @@ class TracksRepository {
   }
 
   Track _trackFromMetadata(Map<String, Object?> metadata) => Track(
+    artworkRevision: _artPaths.contains(metadata['path']) ? 1 : 0,
     addedAt: _addedAt(metadata),
     title: metadata['title'] as String? ?? '',
     duration: Duration(microseconds: metadata['durationMicros'] as int? ?? 0),
@@ -263,6 +266,32 @@ class TracksRepository {
     genres: (metadata['genres'] as List?)?.cast<String>(),
     playCount: (metadata['playCount'] as num?)?.toInt() ?? 0,
   );
+
+  Set<String> _artPaths = {};
+  Future<Uint8List?> artwork(String path) => _databaseService.artwork(path);
+  Future<void> saveArtwork(Track track, Uint8List bytes) async {
+    await _databaseService.saveArtwork(track.path, bytes);
+    _artPaths.add(track.path);
+    track.artworkRevision++;
+    for (final item in _tracks.where((t) => t.path == track.path)) {
+      item.artworkRevision = track.artworkRevision;
+    }
+    _publishBatch();
+  }
+
+  Future<bool> deleteFile(String path) async {
+    await initialized;
+    if (!_tracks.any((t) => t.path == path)) {
+      throw StateError('Track no longer in library');
+    }
+    if (!await _fileService.deleteAudio(path)) return false;
+    _tracks.removeWhere((t) => t.path == path);
+    _artPaths.remove(path);
+    addedTimes.value = {...addedTimes.value}..remove(path);
+    _publishBatch();
+    await _databaseService.forgetFile(path);
+    return true;
+  }
 
   bool editTrackTitle(Track track, String newTitle) {
     bool res = _fileService.editTrackTitle(track.path, newTitle);

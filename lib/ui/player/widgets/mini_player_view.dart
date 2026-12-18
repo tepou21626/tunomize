@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'dart:typed_data';
+import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -284,22 +285,23 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                     viewModel.next();
                   },
                 ),
-                ValueListenableBuilder(
-                  valueListenable: viewModel.currentVolume,
-                  builder: (_, volume, _) {
-                    return SizedBox(
-                      width: 140,
-                      child: Slider(
-                        value: volume,
-                        min: 0.0,
-                        max: 1.0,
-                        onChanged: (value) {
-                          viewModel.adjustVolume(value);
-                        },
-                      ),
-                    );
-                  },
-                ),
+                if (Theme.of(context).platform != TargetPlatform.android)
+                  ValueListenableBuilder(
+                    valueListenable: viewModel.currentVolume,
+                    builder: (_, volume, _) {
+                      return SizedBox(
+                        width: 140,
+                        child: Slider(
+                          value: volume,
+                          min: 0.0,
+                          max: 1.0,
+                          onChanged: (value) {
+                            viewModel.adjustVolume(value);
+                          },
+                        ),
+                      );
+                    },
+                  ),
               ],
             ),
           ],
@@ -310,25 +312,21 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
 
   Future<void> _addToPlaylist(BuildContext context, Track track) async {
     final vm = context.read<PlaylistViewModel>();
-    if (vm.userPlaylists.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Create a playlist first.')));
-      return;
-    }
-    final id = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Add to playlist'),
-        children: [
-          for (final playlist in vm.userPlaylists)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, playlist.id),
-              child: Text(playlist.name),
+    final id = vm.userPlaylists.isEmpty
+        ? await createPlaylist(context)
+        : await showDialog<int>(
+            context: context,
+            builder: (dialogContext) => SimpleDialog(
+              title: const Text('Add to playlist'),
+              children: [
+                for (final playlist in vm.userPlaylists)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(dialogContext, playlist.id),
+                    child: Text(playlist.name),
+                  ),
+              ],
             ),
-        ],
-      ),
-    );
+          );
     if (id == null || !context.mounted) return;
     final playlist = vm.playlists.firstWhere((item) => item.id == id);
     await vm.addTrack(playlist, track);

@@ -32,6 +32,7 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
   Timer? _delay;
   String? _loadedPath;
   String? _loadedAlbum;
+  int? _revision;
 
   @override
   void didChangeDependencies() {
@@ -42,7 +43,8 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
   @override
   void didUpdateWidget(covariant TrackArtworkWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.track.path != widget.track.path ||
+    if (_revision != widget.track.artworkRevision ||
+        oldWidget.track.path != widget.track.path ||
         oldWidget.track.album != widget.track.album ||
         _loadedPath != widget.track.path ||
         _loadedAlbum != widget.track.album) {
@@ -52,6 +54,7 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
 
   void _loadArtwork() {
     _delay?.cancel();
+    _revision = widget.track.artworkRevision;
     _loadedPath = widget.track.path;
     _loadedAlbum = widget.track.album;
     final model = context.read<CollectionViewModel>();
@@ -77,6 +80,10 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
 
   @override
   Widget build(BuildContext context) {
+    context.select<CollectionViewModel, int>(
+      (_) => widget.track.artworkRevision,
+    );
+    if (_revision != widget.track.artworkRevision) _loadArtwork();
     final colors = _coverColors[widget.colorIndex % _coverColors.length];
     return SizedBox.square(
       dimension: 48,

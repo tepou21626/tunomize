@@ -46,7 +46,9 @@ class StorageService {
   }
 
   Future<Track?> loadSelectedTrack() async {
-    String? trackPath = await _storage.getString(StorageConstants.SELECTED_TRACK_PATH);
+    String? trackPath = await _storage.getString(
+      StorageConstants.SELECTED_TRACK_PATH,
+    );
 
     if (trackPath == null) return null;
 
@@ -58,6 +60,15 @@ class StorageService {
 
   Future<void> saveDarkThemeEnabled(bool enabled) =>
       _storage.setBool(StorageConstants.DARK_THEME_ENABLED, enabled);
+
+  Future<int> loadRecentLimit() async =>
+      await _storage.getInt('recentLimit') ?? 50;
+  Future<int> loadRecentDays() async =>
+      await _storage.getInt('recentDays') ?? 7;
+  Future<void> saveRecent(int limit, int days) async {
+    await _storage.setInt('recentLimit', limit);
+    await _storage.setInt('recentDays', days);
+  }
 
   Future<int> loadMostPlayedLimit() async =>
       await _storage.getInt(StorageConstants.MOST_PLAYED_LIMIT) ?? 50;
@@ -85,9 +96,6 @@ class StorageService {
     return (jsonDecode(value) as List).cast<String>();
   }
 
-  Future<void> saveMusicDirectories(List<String> directories) =>
-      _storage.setString(
-        StorageConstants.MUSIC_DIRECTORIES,
-        jsonEncode(directories),
-      );
+  Future<void> saveMusicDirectories(List<String> directories) => _storage
+      .setString(StorageConstants.MUSIC_DIRECTORIES, jsonEncode(directories));
 }

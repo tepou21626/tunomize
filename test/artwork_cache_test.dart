@@ -69,6 +69,19 @@ void main() {
       (await service.getTrackDtoFromFilePath(file.path))!.addedAt,
       repo.tracks.single.addedAt.millisecondsSinceEpoch,
     );
+    final playlist = await service.createPlaylist('Saved');
+    await service.setPlaylistTrackPaths(playlist, [file.path]);
+    final image = Uint8List(2600000)..last = 42;
+    await repo.saveArtwork(repo.tracks.single, image);
+    await repo.refreshMusicDirectories();
+    expect(repo.tracks.single.artworkRevision, greaterThan(0));
+    expect((await repo.artwork(file.path))!.last, 42);
+    expect(await repo.deleteFile(file.path), isTrue);
+    expect(await file.exists(), isFalse);
+    expect(repo.tracks, isEmpty);
+    expect(repo.addedTimes.value, isEmpty);
+    expect(await service.getPlaylistTrackPaths(playlist), isEmpty);
+    expect(await repo.artwork(file.path), isNull);
   });
   test('name repairs and metadata refresh preserve play counts', () async {
     final service = _TestDatabase();

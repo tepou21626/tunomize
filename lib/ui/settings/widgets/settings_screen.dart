@@ -16,7 +16,9 @@ String musicDirectoryPath(Uri folder) {
     final separator = id.indexOf(':');
     if (separator > 0) {
       final volume = id.substring(0, separator);
-      final root = volume == 'primary' ? '/storage/emulated/0' : '/storage/$volume';
+      final root = volume == 'primary'
+          ? '/storage/emulated/0'
+          : '/storage/$volume';
       return '$root/${id.substring(separator + 1)}';
     }
   }
@@ -60,21 +62,28 @@ class SettingsScreen extends StatelessWidget {
 class _GeneralSettings extends StatelessWidget {
   const _GeneralSettings();
 
-  Future<void> _editMostPlayedLimit(BuildContext context, int currentLimit) async {
-    final controller = TextEditingController(text: currentLimit.toString());
+  Future<void> _editLimit(
+    BuildContext context,
+    int currentLimit,
+    String title,
+    ValueChanged<int> save, {
+    bool days = false,
+  }) async {
+    var input = currentLimit.toString();
     final limit = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Most Played playlist size'),
-        content: TextField(
-          controller: controller,
+        title: Text(title),
+        content: TextFormField(
+          initialValue: input,
+          onChanged: (v) => input = v,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Maximum tracks',
+          decoration: InputDecoration(
+            labelText: days ? 'Days' : 'Maximum tracks',
             helperText: 'Choose a value from 1 to 500.',
           ),
-          onSubmitted: (value) {
+          onFieldSubmitted: (value) {
             final parsed = int.tryParse(value);
             if (parsed != null && parsed >= 1 && parsed <= 500) {
               Navigator.pop(dialogContext, parsed);
@@ -88,7 +97,7 @@ class _GeneralSettings extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () {
-              final parsed = int.tryParse(controller.text);
+              final parsed = int.tryParse(input);
               if (parsed != null && parsed >= 1 && parsed <= 500) {
                 Navigator.pop(dialogContext, parsed);
               }
@@ -98,9 +107,9 @@ class _GeneralSettings extends StatelessWidget {
         ],
       ),
     );
-    controller.dispose();
+
     if (limit != null && context.mounted) {
-      await context.read<SettingsViewModel>().setMostPlayedLimit(limit);
+      save(limit);
     }
   }
 
@@ -113,13 +122,17 @@ class _GeneralSettings extends StatelessWidget {
     final path = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(index == null ? 'Add music directory' : 'Edit music directory'),
+        title: Text(
+          index == null ? 'Add music directory' : 'Edit music directory',
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(
             labelText: 'Directory path',
-            hintText: Platform.isAndroid ? '/storage/emulated/0/Music' : r'C:\Users\You\Music',
+            hintText: Platform.isAndroid
+                ? '/storage/emulated/0/Music'
+                : r'C:\Users\You\Music',
             suffixIcon: IconButton(
               tooltip: 'Browse folders',
               icon: const Icon(Icons.folder_open),
@@ -132,7 +145,11 @@ class _GeneralSettings extends StatelessWidget {
                 } catch (_) {
                   if (!dialogContext.mounted || !context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Could not open the folder. Enter its path manually.')),
+                    const SnackBar(
+                      content: Text(
+                        'Could not open the folder. Enter its path manually.',
+                      ),
+                    ),
                   );
                 }
               },
@@ -146,7 +163,8 @@ class _GeneralSettings extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text('Save'),
           ),
         ],
@@ -164,9 +182,19 @@ class _GeneralSettings extends StatelessWidget {
     if (!context.mounted) return;
     final settings = context.read<SettingsViewModel>();
     final directories = settings.musicDirectories.toList();
-    final normalized = path.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '').toLowerCase();
-    if (directories.asMap().entries.any((entry) => entry.key != index &&
-        entry.value.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '').toLowerCase() == normalized)) {
+    final normalized = path
+        .replaceAll('\\', '/')
+        .replaceAll(RegExp(r'/+$'), '')
+        .toLowerCase();
+    if (directories.asMap().entries.any(
+      (entry) =>
+          entry.key != index &&
+          entry.value
+                  .replaceAll('\\', '/')
+                  .replaceAll(RegExp(r'/+$'), '')
+                  .toLowerCase() ==
+              normalized,
+    )) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('That directory is already listed.')),
@@ -188,28 +216,55 @@ class _GeneralSettings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.trending_up_rounded),
-            title: const Text('Most Played playlist size'),
-            subtitle: Text('Show up to ${settings.mostPlayedLimit} tracks.'),
-            trailing: IconButton(
-              tooltip: 'Change Most Played size',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => _editMostPlayedLimit(
+        Text('System playlists', style: Theme.of(context).textTheme.titleLarge),
+        for (final item in <(String, int, IconData, ValueChanged<int>)>[
+          (
+            'Most Played playlist size',
+            settings.mostPlayedLimit,
+            Icons.trending_up_rounded,
+            settings.setMostPlayedLimit,
+          ),
+          (
+            'Most Recent playlist size',
+            settings.recentLimit,
+            Icons.history,
+            (n) => settings.setRecent(limit: n),
+          ),
+          (
+            'Recently added window',
+            settings.recentDays,
+            Icons.today,
+            (n) => settings.setRecent(days: n),
+          ),
+        ])
+          Card(
+            child: ListTile(
+              leading: Icon(item.$3),
+              title: Text(item.$1),
+              subtitle: Text(
+                item.$3 == Icons.today
+                    ? 'Last ${item.$2} days'
+                    : 'Show up to ${item.$2} tracks.',
+              ),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => _editLimit(
                 context,
-                settings.mostPlayedLimit,
+                item.$2,
+                item.$1,
+                item.$4,
+                days: item.$3 == Icons.today,
               ),
             ),
           ),
-        ),
         Card(
           child: Column(
             children: [
               ListTile(
                 leading: const Icon(Icons.folder_open_rounded),
                 title: const Text('Music directories'),
-                subtitle: const Text('Tunomize searches these folders for MP3 files.'),
+                subtitle: const Text(
+                  'Tunomize searches these folders for MP3 files.',
+                ),
                 trailing: IconButton(
                   tooltip: 'Add directory',
                   icon: const Icon(Icons.add),
@@ -219,52 +274,62 @@ class _GeneralSettings extends StatelessWidget {
               if (Platform.isAndroid)
                 ValueListenableBuilder<bool>(
                   valueListenable: settings.audioAccessDenied,
-                  builder: (context, denied, _) => Column(children: [
-                    if (denied)
-                      ListTile(
-                        title: const Text('Allow Music and audio in app permissions, then rescan.'),
-                        trailing: const Icon(Icons.settings),
-                        onTap: openAppSettings,
+                  builder: (context, denied, _) => Column(
+                    children: [
+                      if (denied)
+                        ListTile(
+                          title: const Text(
+                            'Allow Music and audio in app permissions, then rescan.',
+                          ),
+                          trailing: const Icon(Icons.settings),
+                          onTap: openAppSettings,
+                        ),
+                      TextButton.icon(
+                        onPressed: settings.rescan,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Rescan folders'),
                       ),
-                    TextButton.icon(
-                      onPressed: settings.rescan,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Rescan folders'),
-                    ),
-                  ]),
+                    ],
+                  ),
                 ),
               if (settings.musicDirectories.isEmpty)
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: Text('No music directories added.'),
                 ),
-              ...settings.musicDirectories.asMap().entries.map((entry) => ListTile(
-                leading: const SizedBox(width: 24),
-                title: Text(entry.value, maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Edit directory',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => _editDirectory(
-                        context,
-                        initialPath: entry.value,
-                        index: entry.key,
+              ...settings.musicDirectories.asMap().entries.map(
+                (entry) => ListTile(
+                  leading: const SizedBox(width: 24),
+                  title: Text(
+                    entry.value,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Edit directory',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _editDirectory(
+                          context,
+                          initialPath: entry.value,
+                          index: entry.key,
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Delete directory',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () {
-                        final directories = settings.musicDirectories.toList()
-                          ..removeAt(entry.key);
-                        settings.setMusicDirectories(directories);
-                      },
-                    ),
-                  ],
+                      IconButton(
+                        tooltip: 'Delete directory',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () {
+                          final directories = settings.musicDirectories.toList()
+                            ..removeAt(entry.key);
+                          settings.setMusicDirectories(directories);
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              )),
+              ),
             ],
           ),
         ),
@@ -284,7 +349,11 @@ class _AppearanceSettings extends StatelessWidget {
       children: [
         Card(
           child: SwitchListTile.adaptive(
-            secondary: Icon(settings.isDarkTheme ? Icons.dark_mode_rounded : Icons.light_mode_rounded),
+            secondary: Icon(
+              settings.isDarkTheme
+                  ? Icons.dark_mode_rounded
+                  : Icons.light_mode_rounded,
+            ),
             title: const Text('Dark theme'),
             subtitle: const Text('Use a darker look throughout Tunomize.'),
             value: settings.isDarkTheme,
@@ -312,31 +381,28 @@ class _SettingsPlaceholder extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 84,
-            height: 84,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              gradient: LinearGradient(
-                colors: [
-                  colors.primaryContainer,
-                  colors.tertiaryContainer,
-                ],
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                gradient: LinearGradient(
+                  colors: [colors.primaryContainer, colors.tertiaryContainer],
+                ),
               ),
+              child: Icon(icon, size: 38, color: colors.primary),
             ),
-            child: Icon(icon, size: 38, color: colors.primary),
-          ),
-          const SizedBox(height: 18),
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Text(subtitle, textAlign: TextAlign.center),
-        ],
+            const SizedBox(height: 18),
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(subtitle, textAlign: TextAlign.center),
+          ],
+        ),
       ),
-    ),
     );
   }
 }

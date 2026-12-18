@@ -17,12 +17,14 @@ void main() {
       duration: Duration.zero,
       addedAt: local.toUtc(),
     );
+    final draft = track.clone();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
             child: TrackInfoWidget(
-              track: track.clone(),
+              track: draft,
+              genreSuggestions: const ['Rap', 'Jazz'],
               originalTrack: track,
               formKey: GlobalKey<FormState>(),
               artistSuggestions: const [],
@@ -36,6 +38,13 @@ void main() {
     final date = MaterialLocalizations.of(context).formatShortDate(local);
     final time = TimeOfDay.fromDateTime(local).format(context);
     expect(find.text('Date added  $date · $time'), findsOneWidget);
+    await tester.tap(find.text('Rap'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jazz'));
+    await tester.pumpAndSettle();
+    expect(draft.genres, ['Rap', 'Jazz']);
+    expect(track.genres, isNull);
+    expect(find.text('Rap, Jazz'), findsOneWidget);
   });
 
   test('tags take priority and the Android index fills missing fields', () {

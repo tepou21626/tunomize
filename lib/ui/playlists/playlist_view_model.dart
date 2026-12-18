@@ -5,8 +5,11 @@ import 'package:tunomize/domain/models/playlist.dart';
 import 'package:tunomize/domain/models/track.dart';
 
 class PlaylistViewModel extends ChangeNotifier {
-  PlaylistViewModel({required PlaylistsRepository repository, required PlaybackRepository playbackRepository})
-      : _repository = repository, _playback = playbackRepository {
+  PlaylistViewModel({
+    required PlaylistsRepository repository,
+    required PlaybackRepository playbackRepository,
+  }) : _repository = repository,
+       _playback = playbackRepository {
     _repository.addListener(notifyListeners);
     _playback.currentTrack.addListener(notifyListeners);
   }
@@ -22,24 +25,38 @@ class PlaylistViewModel extends ChangeNotifier {
     if (queuePaths.isEmpty) return null;
     for (final playlist in playlists) {
       if (playlist.trackPaths.length == queuePaths.length &&
-          List.generate(queuePaths.length, (index) =>
-              playlist.trackPaths[index] == queuePaths[index]).every((match) => match)) {
+          List.generate(
+            queuePaths.length,
+            (index) => playlist.trackPaths[index] == queuePaths[index],
+          ).every((match) => match)) {
         return playlist;
       }
     }
     return null;
   }
+
   List<Track> tracksFor(Playlist playlist) => _repository.tracksFor(playlist);
   Future<void> create(String name) => _repository.create(name);
-  Future<void> rename(Playlist playlist, String name) => _repository.rename(playlist, name);
+  Future<void> rename(Playlist playlist, String name) =>
+      _repository.rename(playlist, name);
   Future<void> delete(Playlist playlist) => _repository.delete(playlist);
-  Future<void> addTrack(Playlist playlist, Track track) => _repository.addTrack(playlist, track);
-  Future<void> removeTrack(Playlist playlist, Track track) => _repository.removeTrack(playlist, track);
-  Future<void> reorder(Playlist playlist, int oldIndex, int newIndex) => _repository.reorder(playlist, oldIndex, newIndex);
-  Future<void> play(Playlist playlist, int index) async {
-    final tracks = tracksFor(playlist);
-    if (tracks.isNotEmpty && index >= 0 && index < tracks.length) await _playback.setQueue(tracks, startIndex: index);
+  Future<void> addTrack(Playlist playlist, Track track) =>
+      _repository.addTrack(playlist, track);
+  Future<void> removeTrack(Playlist playlist, Track track) =>
+      _repository.removeTrack(playlist, track);
+  Future<void> reorder(Playlist playlist, int oldIndex, int newIndex) =>
+      _repository.reorder(playlist, oldIndex, newIndex);
+  Future<void> play(
+    Playlist playlist,
+    int index, {
+    List<Track>? displayed,
+  }) async {
+    final tracks = displayed ?? tracksFor(playlist);
+    if (tracks.isNotEmpty && index >= 0 && index < tracks.length) {
+      await _playback.setQueue(tracks, startIndex: index);
+    }
   }
+
   @override
   void dispose() {
     _repository.removeListener(notifyListeners);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:tunomize/ui/core/indexed_scroll.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -93,18 +94,24 @@ class _TrackListViewState extends State<TrackListView> {
         );
         return NotificationListener<ScrollUpdateNotification>(
           onNotification: _onScroll,
-          child: ListView.builder(
-            // Let the sliver calculate the destination without laying out skipped rows.
-            itemExtent: 92 + extraHeight * 1.6,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: viewModel.tracks.length,
-            itemBuilder: (context, index) {
-              if (_settle == null) {
-                return TrackListItemWidget(trackIndex: index);
-              }
-              return SongRowContent(track: viewModel.tracks[index]);
-            },
+          child: IndexedScroll(
+            count: viewModel.tracks.length,
+            extent: 92 + extraHeight * 1.6,
+            label: (i) => titleInitial(viewModel.tracks[i].title),
+            builder: (controller) => ListView.builder(
+              controller: controller,
+              // Let the sliver calculate the destination without laying out skipped rows.
+              itemExtent: 92 + extraHeight * 1.6,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: viewModel.tracks.length,
+              itemBuilder: (context, index) {
+                if (_settle == null) {
+                  return TrackListItemWidget(trackIndex: index);
+                }
+                return SongRowContent(track: viewModel.tracks[index]);
+              },
+            ),
           ),
         );
       },

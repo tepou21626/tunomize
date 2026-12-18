@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/playlist.dart';
@@ -31,55 +32,89 @@ class PlaylistsScreen extends StatelessWidget {
         key: ValueKey(count),
         length: count + 2,
         initialIndex: selectedIndex < 0 ? 0 : selectedIndex + 1,
-        child: Column(children: [
-          TabBar(isScrollable: true, tabs: [
-            const Tab(text: 'Overview'),
-            for (final playlist in orderedPlaylists) Tab(text: playlist.name),
-            Tab(child: IconButton(tooltip: 'Create playlist', icon: const Icon(Icons.add), onPressed: () => _create(context))),
-          ]),
-          Expanded(child: TabBarView(children: [
-            _Overview(
-              systemPlaylists: systemPlaylists,
-              userPlaylists: userPlaylists,
+        child: Column(
+          children: [
+            TabBar(
+              isScrollable: true,
+              tabs: [
+                const Tab(text: 'Overview'),
+                for (final playlist in orderedPlaylists)
+                  Tab(text: playlist.name),
+                Tab(
+                  child: IconButton(
+                    tooltip: 'Create playlist',
+                    icon: const Icon(Icons.add),
+                    onPressed: () => createPlaylist(context),
+                  ),
+                ),
+              ],
             ),
-            for (final playlist in orderedPlaylists)
-              _PlaylistPage(playlist: playlist),
-            const SizedBox.shrink(),
-          ])),
-        ]),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _Overview(
+                    systemPlaylists: systemPlaylists,
+                    userPlaylists: userPlaylists,
+                  ),
+                  for (final playlist in orderedPlaylists)
+                    _PlaylistPage(playlist: playlist),
+                  const SizedBox.shrink(),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
     },
   );
+}
 
-  Future<void> _create(BuildContext context) async {
-    final controller = TextEditingController();
-    final name = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
+Future<int?> createPlaylist(BuildContext context) async {
+  var nameInput = '';
+  final name = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
       title: const Text('New playlist'),
-      content: TextField(controller: controller, autofocus: true, decoration: const InputDecoration(labelText: 'Name'), onSubmitted: (value) => Navigator.pop(dialogContext, value)),
-      actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Create'))],
-    ));
-    if (name == null || name.trim().isEmpty || !context.mounted) return;
-    final model = context.read<PlaylistViewModel>();
-    try {
-      await model.create(name);
-    } catch (error) {
-      if (!context.mounted) return;
-      final duplicate = model.playlists.any((p) => p.name == name.trim());
-      final message = duplicate
-          ? 'A playlist with that name already exists.'
-          : error is StateError
-              ? error.message
-              : 'Could not save the playlist. Please try again.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    }
+      content: TextField(
+        onChanged: (v) => nameInput = v,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Name'),
+        onSubmitted: (value) => Navigator.pop(dialogContext, value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, nameInput),
+          child: const Text('Create'),
+        ),
+      ],
+    ),
+  );
+  if (name == null || name.trim().isEmpty || !context.mounted) return null;
+  final model = context.read<PlaylistViewModel>();
+  try {
+    await model.create(name);
+    return model.userPlaylists.firstWhere((p) => p.name == name.trim()).id;
+  } catch (error) {
+    if (!context.mounted) return null;
+    final duplicate = model.playlists.any((p) => p.name == name.trim());
+    final message = duplicate
+        ? 'A playlist with that name already exists.'
+        : error is StateError
+        ? error.message
+        : 'Could not save the playlist. Please try again.';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+    return null;
   }
 }
 
 class _Overview extends StatelessWidget {
-  const _Overview({
-    required this.systemPlaylists,
-    required this.userPlaylists,
-  });
+  const _Overview({required this.systemPlaylists, required this.userPlaylists});
 
   final List<Playlist> systemPlaylists;
   final List<Playlist> userPlaylists;
@@ -89,17 +124,24 @@ class _Overview extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        Text('System playlists', style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          'System playlists',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         const SizedBox(height: 12),
         for (var i = 0; i < systemPlaylists.length; i++)
           _playlistCard(context, systemPlaylists[i], i + 1),
         const SizedBox(height: 20),
-        Text('Your playlists', style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          'Your playlists',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         const SizedBox(height: 12),
         if (userPlaylists.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('Create a playlist with + to get started.'),
+          FilledButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Create playlist'),
+            onPressed: () => createPlaylist(context),
           ),
         for (var i = 0; i < userPlaylists.length; i++)
           _playlistCard(
@@ -128,111 +170,212 @@ class _Overview extends StatelessWidget {
       );
 }
 
-class _PlaylistPage extends StatelessWidget {
+enum PlaylistSort { original, title, year, added }
+
+List<Track> sortedPlaylist(List<Track> source, PlaylistSort sort) {
+  if (sort == PlaylistSort.original) return source;
+  return [...source]..sort((a, b) {
+    final result = switch (sort) {
+      PlaylistSort.year => (a.year?.year ?? 10000).compareTo(
+        b.year?.year ?? 10000,
+      ),
+      PlaylistSort.added => b.addedAt.compareTo(a.addedAt),
+      _ => 0,
+    };
+    if (result != 0) return result;
+    final title = a.title.trim().toLowerCase().compareTo(
+      b.title.trim().toLowerCase(),
+    );
+    return title == 0 ? a.path.compareTo(b.path) : title;
+  });
+}
+
+class _PlaylistPage extends StatefulWidget {
   const _PlaylistPage({required this.playlist});
   final Playlist playlist;
   @override
-  Widget build(BuildContext context) => Consumer<PlaylistViewModel>(builder: (context, vm, _) {
-    final tracks = vm.tracksFor(playlist);
-    if (playlist.isMostRecent && tracks.isEmpty) {
-      return const Center(child: Text('No songs added in the last 7 days.'));
-    }
-    if (playlist.isMostPlayed && tracks.isEmpty) {
-      return Center(child: Text('No tracks in ${playlist.name} yet.'));
-    }
-    if (playlist.isLikedSongs && tracks.isEmpty) {
-      return const Center(
-        child: Text('No liked songs yet. Like tracks in your collection to add them here.'),
-      );
-    }
+  State<_PlaylistPage> createState() => _PlaylistPageState();
+}
+
+class _PlaylistPageState extends State<_PlaylistPage>
+    with AutomaticKeepAliveClientMixin {
+  Playlist get playlist => widget.playlist;
+  PlaylistSort sort = PlaylistSort.original;
+  @override
+  bool get wantKeepAlive => true;
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final vm = context.watch<PlaylistViewModel>();
+    final tracks = sortedPlaylist(vm.tracksFor(playlist), sort);
+    final manual =
+        sort == PlaylistSort.original && !playlist.automaticallyOrdered;
+    final labels = {
+      PlaylistSort.original: playlist.isSystemPlaylist
+          ? 'Default order'
+          : 'Index',
+      PlaylistSort.title: 'Alphabetical',
+      PlaylistSort.year: 'Year',
+      PlaylistSort.added: 'Last added',
+    };
     Widget buildTrack(BuildContext context, int index) {
       final track = tracks[index];
-      return Card(key: ValueKey(track.path), child: ListTile(
-        leading: TrackArtworkWidget(track: track, colorIndex: index),
-        title: Row(
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 28),
-              child: Text(
-                '${index + 1}.',
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
+      return Card(
+        key: ValueKey(track.path),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+          horizontalTitleGap: 6,
+          leading: TrackArtworkWidget(track: track, colorIndex: index),
+          title: Row(
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 28),
+                child: Text(
+                  '${index + 1}.',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 6),
-            Expanded(child: TrackTitleWidget(track: track)),
-          ],
-        ),
-        subtitle: Text(playlist.isMostPlayed
-            ? '${track.artist} · ${track.playCount} ${track.playCount == 1 ? 'play' : 'plays'}'
-            : track.artist),
-        onTap: () => vm.play(playlist, index),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
-              onPressed: () => vm.toggleLiked(track),
-              icon: Icon(
-                vm.isLiked(track) ? Icons.favorite : Icons.favorite_border,
-                color: vm.isLiked(track)
-                    ? Theme.of(context).colorScheme.error
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (!playlist.isSystemPlaylist)
+              const SizedBox(width: 6),
+              Expanded(child: TrackTitleWidget(track: track)),
+            ],
+          ),
+          subtitle: Text(
+            sort == PlaylistSort.year
+                ? '${track.year?.year ?? "Unknown"} · ${track.artist}'
+                : playlist.isMostPlayed
+                ? '${track.artist} · ${track.playCount} ${track.playCount == 1 ? 'play' : 'plays'}'
+                : track.artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          onTap: () => vm.play(playlist, index, displayed: tracks),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               IconButton(
-                icon: const Icon(Icons.remove_circle_outline),
-                tooltip: 'Remove from playlist',
-                onPressed: () => vm.removeTrack(playlist, track),
-              ),
-            if (!playlist.automaticallyOrdered)
-              ReorderableDragStartListener(
-                index: index,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10),
-                  child: Icon(Icons.drag_handle_rounded),
+                tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
+                onPressed: () => vm.toggleLiked(track),
+                icon: Icon(
+                  vm.isLiked(track) ? Icons.favorite : Icons.favorite_border,
+                  color: vm.isLiked(track)
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
-          ],
+              if (!playlist.isSystemPlaylist)
+                IconButton(
+                  icon: const Icon(Icons.remove_circle_outline),
+                  tooltip: 'Remove from playlist',
+                  onPressed: () => vm.removeTrack(playlist, track),
+                ),
+              if (manual)
+                ReorderableDragStartListener(
+                  index: index,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Icon(Icons.drag_handle_rounded),
+                  ),
+                ),
+            ],
+          ),
         ),
-      ));
-    }
-
-    if (playlist.automaticallyOrdered) {
-      return ListView.builder(
-        padding: const EdgeInsets.all(12),
-        itemCount: tracks.length,
-        itemBuilder: buildTrack,
       );
     }
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.all(12),
-      buildDefaultDragHandles: false,
-      itemCount: tracks.length + (playlist.isSystemPlaylist ? 0 : 1),
-      onReorderItem: (oldIndex, newIndex) {
-        if (oldIndex < tracks.length) {
-          vm.reorder(playlist, oldIndex, newIndex);
-        }
-      },
-      itemBuilder: (context, index) {
-        if (index < tracks.length) return buildTrack(context, index);
-        return Card(
-          key: ValueKey('add-songs-${playlist.id}'),
-          child: ListTile(
-            leading: const Icon(Icons.add_circle_outline_rounded),
-            title: const Text('Add songs'),
-            subtitle: const Text('Search your collection'),
-            onTap: () => _addSong(context, vm, tracks),
+
+    final extent =
+        88.0 +
+        (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 100) * 2.5;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              if (tracks.isNotEmpty)
+                PopupMenuButton<PlaylistSort>(
+                  tooltip: 'Sort playlist',
+                  initialValue: sort,
+                  onSelected: (value) => setState(() => sort = value),
+                  itemBuilder: (_) => [
+                    for (final entry in labels.entries)
+                      PopupMenuItem(value: entry.key, child: Text(entry.value)),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.sort),
+                        const SizedBox(width: 6),
+                        Text(labels[sort]!),
+                      ],
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              if (!playlist.isSystemPlaylist)
+                TextButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add songs'),
+                  onPressed: () => _addSong(context, vm, tracks),
+                ),
+            ],
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: tracks.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Text(
+                      playlist.isLikedSongs
+                          ? 'No liked songs yet. Like tracks in your collection to add them here.'
+                          : playlist.isMostRecent
+                          ? 'No songs added within your recent window.'
+                          : 'No tracks in ${playlist.name} yet.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : IndexedScroll(
+                  key: ValueKey(sort),
+                  extent: extent,
+                  count: tracks.length,
+                  label: (i) => switch (sort) {
+                    PlaylistSort.title => titleInitial(tracks[i].title),
+                    PlaylistSort.year => tracks[i].year?.year.toString() ?? '—',
+                    PlaylistSort.added => MaterialLocalizations.of(
+                      context,
+                    ).formatShortDate(tracks[i].addedAt.toLocal()),
+                    _ => '${i + 1} / ${tracks.length}',
+                  },
+                  builder: (controller) => manual
+                      ? ReorderableListView.builder(
+                          scrollController: controller,
+                          itemExtent: extent,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          buildDefaultDragHandles: false,
+                          itemCount: tracks.length,
+                          itemBuilder: buildTrack,
+                          onReorderItem: (from, to) =>
+                              vm.reorder(playlist, from, to),
+                        )
+                      : ListView.builder(
+                          controller: controller,
+                          itemExtent: extent,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          itemCount: tracks.length,
+                          itemBuilder: buildTrack,
+                        ),
+                ),
+        ),
+      ],
     );
-  });
+  }
 
   Future<void> _addSong(
     BuildContext context,
@@ -293,9 +436,10 @@ class _TrackSearchDialogState extends State<_TrackSearchDialog> {
       _TrackSearchField.genre: track.genres ?? const [],
       _TrackSearchField.year: [track.year?.year.toString() ?? ''],
     };
-    return _selectedFields.any((field) => values[field]!.any(
-      (value) => value.toLowerCase().contains(query),
-    ));
+    return _selectedFields.any(
+      (field) =>
+          values[field]!.any((value) => value.toLowerCase().contains(query)),
+    );
   }
 
   @override
@@ -353,22 +497,29 @@ class _TrackSearchDialogState extends State<_TrackSearchDialog> {
             child: Consumer<CollectionViewModel>(
               builder: (context, collection, _) {
                 final query = _queryController.text.trim().toLowerCase();
-                final suggestions = collection.tracks
-                    .where((track) =>
-                        !widget.excludedPaths.contains(track.path) &&
-                        _matches(track, query))
-                    .toList()
-                  ..sort((a, b) {
-                    final aStarts = a.title.toLowerCase().startsWith(query);
-                    final bStarts = b.title.toLowerCase().startsWith(query);
-                    if (aStarts != bStarts) return aStarts ? -1 : 1;
-                    return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-                  });
+                final suggestions =
+                    collection.tracks
+                        .where(
+                          (track) =>
+                              !widget.excludedPaths.contains(track.path) &&
+                              _matches(track, query),
+                        )
+                        .toList()
+                      ..sort((a, b) {
+                        final aStarts = a.title.toLowerCase().startsWith(query);
+                        final bStarts = b.title.toLowerCase().startsWith(query);
+                        if (aStarts != bStarts) return aStarts ? -1 : 1;
+                        return a.title.toLowerCase().compareTo(
+                          b.title.toLowerCase(),
+                        );
+                      });
                 if (suggestions.isEmpty) {
                   return Center(
-                    child: Text(collection.isInitialized
-                        ? 'No matching songs found.'
-                        : 'Loading your music collection...'),
+                    child: Text(
+                      collection.isInitialized
+                          ? 'No matching songs found.'
+                          : 'Loading your music collection...',
+                    ),
                   );
                 }
                 return ListView.builder(
@@ -382,8 +533,16 @@ class _TrackSearchDialogState extends State<_TrackSearchDialog> {
                     ].join(' · ');
                     return ListTile(
                       dense: true,
-                      title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(details, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      title: Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        details,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       trailing: const Icon(Icons.add_rounded),
                       onTap: () => Navigator.pop(context, track),
                     );

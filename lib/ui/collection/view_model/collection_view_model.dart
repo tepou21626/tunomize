@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/repositories/albums_repository.dart';
 import 'package:tunomize/data/repositories/artists_repository.dart';
@@ -61,8 +60,16 @@ class CollectionViewModel extends ChangeNotifier {
   Artist? artistByName(String name) => _artistsRepository.artistByName(name);
   Album? albumByName(String name) => _albumsRepository.albumByName(name);
 
-  Future<Uint8List?> loadTrackArtwork(Track track) =>
-      _albumsRepository.artworkForTrack(track);
+  Future<Uint8List?> loadTrackArtwork(Track track) => track.artworkRevision > 0
+      ? _tracksRepository.artwork(track.path)
+      : _albumsRepository.artworkForTrack(track);
+
+  Future<void> saveArtwork(Track track, Uint8List bytes) async {
+    await _tracksRepository.saveArtwork(track, bytes);
+    _playbackRepository.refreshTrackMetadata(track);
+  }
+
+  Future<bool> deleteFile(Track track) => _playbackRepository.deleteFile(track);
 
   Future<bool> editArtist({
     required Artist artist,

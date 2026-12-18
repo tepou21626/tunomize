@@ -16,6 +16,13 @@ class PlaylistsRepository extends ChangeNotifier {
   }
 
   final ValueListenable<Map<String, DateTime>>? addedTimes;
+  int recentLimit = 50, recentDays = 7;
+  void configureRecent(int limit, int days) {
+    recentLimit = limit.clamp(1, 500);
+    recentDays = days.clamp(1, 500);
+    _refreshRecent();
+  }
+
   Timer? _expiry;
   bool _disposed = false;
   final DatabaseService _database;
@@ -73,7 +80,7 @@ class PlaylistsRepository extends ChangeNotifier {
     if (index < 0 || _disposed) return;
     final now = DateTime.now().toUtc();
     final times = addedTimes?.value ?? const <String, DateTime>{};
-    final cutoff = now.subtract(const Duration(days: 7));
+    final cutoff = now.subtract(Duration(days: recentDays));
     final candidates =
         times.keys.where((path) {
           final date = times[path]!;
@@ -82,14 +89,14 @@ class PlaylistsRepository extends ChangeNotifier {
           final order = times[b]!.compareTo(times[a]!);
           return order == 0 ? a.compareTo(b) : order;
         });
-    final paths = List<String>.unmodifiable(candidates.take(50));
+    final paths = List<String>.unmodifiable(candidates.take(recentLimit));
     _playlists[index] = SystemPlaylist(
       id: _playlists[index].id,
       name: Playlist.mostRecentName,
       trackPaths: paths,
     );
     if (paths.isNotEmpty) {
-      final expires = times[paths.last]!.add(const Duration(days: 7));
+      final expires = times[paths.last]!.add(Duration(days: recentDays));
       _expiry = Timer(
         expires.difference(now) + const Duration(milliseconds: 1),
         _refreshRecent,
