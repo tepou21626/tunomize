@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/playback_motion.dart';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -13,13 +14,6 @@ class MiniPlayerView extends StatefulWidget {
   const MiniPlayerView({super.key, this.onPlaylistSelected});
 
   final ValueChanged<int>? onPlaylistSelected;
-
-  static const Map<TrackStatus, Icon> PLAY_BUTTON_ICONS = {
-    TrackStatus.PAUSED: Icon(Icons.play_arrow),
-    TrackStatus.PLAYING: Icon(Icons.pause),
-  };
-
-  static const Icon DEFAULT_PLAY_BUTTON_ICON = Icon(Icons.play_arrow);
 
   @override
   State<MiniPlayerView> createState() => _MiniPlayerViewState();
@@ -135,24 +129,33 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                   child: SizedBox(
                     width: 52,
                     height: 52,
-                    child: viewModel.selectedAlbumCover.value != null
-                        ? Image.memory(
-                            viewModel.selectedAlbumCover.value as Uint8List,
-                            fit: BoxFit.cover,
-                          )
-                        : Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
+                    child: AnimatedSwitcher(
+                      duration: motionDuration(context),
+                      child: viewModel.selectedAlbumCover.value != null
+                          ? Image.memory(
+                              viewModel.selectedAlbumCover.value as Uint8List,
+                              key: ObjectKey(
+                                viewModel.selectedAlbumCover.value,
+                              ),
+                              fit: BoxFit.cover,
+                            )
+                          : Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Color(0xFF7156E8),
+                                    Color(0xFFE58BAE),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.graphic_eq_rounded,
+                                color: Colors.white,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.graphic_eq_rounded,
-                              color: Colors.white,
-                            ),
-                          ),
+                    ),
                   ),
                 ),
                 title: ValueListenableBuilder(
@@ -263,15 +266,13 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                 ),
                 ValueListenableBuilder(
                   valueListenable: viewModel.selectedTrackStatus,
-                  builder: (_, selectedTrackStatus, _) {
-                    return IconButton(
-                      onPressed: () {
-                        viewModel.toggleTrackStatus();
-                      },
-                      icon:
-                          MiniPlayerView
-                              .PLAY_BUTTON_ICONS[selectedTrackStatus] ??
-                          MiniPlayerView.DEFAULT_PLAY_BUTTON_ICON,
+                  builder: (context, status, _) {
+                    return IconButton.filled(
+                      tooltip: status == TrackStatus.PLAYING ? 'Pause' : 'Play',
+                      onPressed: viewModel.toggleTrackStatus,
+                      icon: PlaybackIcon(
+                        playing: status == TrackStatus.PLAYING,
+                      ),
                     );
                   },
                 ),

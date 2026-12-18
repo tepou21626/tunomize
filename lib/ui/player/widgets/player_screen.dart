@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/playback_motion.dart';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -31,7 +32,7 @@ class PlayerScreen extends StatelessWidget {
             return Align(
               alignment: Alignment.bottomCenter,
               child: AnimatedSize(
-                duration: const Duration(milliseconds: 220),
+                duration: motionDuration(context, 220),
                 curve: Curves.easeInOut,
                 alignment: Alignment.bottomCenter,
                 child: Container(
@@ -68,16 +69,28 @@ class PlayerScreen extends StatelessWidget {
                               ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    Icons.graphic_eq_rounded,
-                                    size: 17,
-                                    color: Theme.of(context).colorScheme.primary,
+                                  SizedBox.square(
+                                    dimension: 19,
+                                    child: ValueListenableBuilder(
+                                      valueListenable:
+                                          viewModel.selectedTrackStatus,
+                                      builder: (context, status, _) =>
+                                          PlaybackWave(
+                                            playing:
+                                                status == TrackStatus.PLAYING,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.primary,
+                                          ),
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
                                     'NOW PLAYING',
                                     style: TextStyle(
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
                                       fontSize: 10,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 1.2,
@@ -94,7 +107,9 @@ class PlayerScreen extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            MiniPlayerView(onPlaylistSelected: onPlaylistSelected),
+                            MiniPlayerView(
+                              onPlaylistSelected: onPlaylistSelected,
+                            ),
                           ],
                         )
                       : _CollapsedPlayerBar(
@@ -131,7 +146,10 @@ class _CollapsedPlayerBar extends StatelessWidget {
       child: Row(
         children: [
           const SizedBox(width: 12),
-          _CoverArt(cover: cover),
+          AnimatedSwitcher(
+            duration: motionDuration(context),
+            child: _CoverArt(key: ObjectKey(cover), cover: cover),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -178,11 +196,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
             builder: (context, status, _) => IconButton.filledTonal(
               tooltip: status == TrackStatus.PLAYING ? 'Pause' : 'Play',
               onPressed: viewModel.toggleTrackStatus,
-              icon: Icon(
-                status == TrackStatus.PLAYING
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
-              ),
+              icon: PlaybackIcon(playing: status == TrackStatus.PLAYING),
             ),
           ),
           const SizedBox(width: 4),
@@ -199,7 +213,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
 }
 
 class _CoverArt extends StatelessWidget {
-  const _CoverArt({this.cover});
+  const _CoverArt({super.key, this.cover});
 
   final Uint8List? cover;
 
