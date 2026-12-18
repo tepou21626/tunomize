@@ -6,8 +6,8 @@ import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
-import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
-import 'package:tunomize/ui/core/album_edit_action_widget.dart';
+import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
+
 import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
@@ -207,13 +207,15 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                             );
                           },
                         ),
-                        ArtistEditActionWidget(
-                          artistName: artistName,
+                        InkWell(
+                          onTap: () =>
+                              context.read<OpenCollection>()(1, artistName),
                           child: Text('Artist: $artistName'),
                         ),
                         if (albumName != null && albumName.trim().isNotEmpty)
-                          AlbumEditActionWidget(
-                            albumName: albumName,
+                          InkWell(
+                            onTap: () =>
+                                context.read<OpenCollection>()(2, albumName),
                             child: Text('Album: $albumName'),
                           ),
                       ],
@@ -255,7 +257,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                   icon: const Icon(Icons.playlist_add),
                   onPressed: viewModel.selectedTrack.value == null
                       ? null
-                      : () => _addToPlaylist(
+                      : () => addToPlaylist(
                           context,
                           viewModel.selectedTrack.value!,
                         ),
@@ -308,32 +310,5 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
         );
       },
     );
-  }
-
-  Future<void> _addToPlaylist(BuildContext context, Track track) async {
-    final vm = context.read<PlaylistViewModel>();
-    final id = vm.userPlaylists.isEmpty
-        ? await createPlaylist(context)
-        : await showDialog<int>(
-            context: context,
-            builder: (dialogContext) => SimpleDialog(
-              title: const Text('Add to playlist'),
-              children: [
-                for (final playlist in vm.userPlaylists)
-                  SimpleDialogOption(
-                    onPressed: () => Navigator.pop(dialogContext, playlist.id),
-                    child: Text(playlist.name),
-                  ),
-              ],
-            ),
-          );
-    if (id == null || !context.mounted) return;
-    final playlist = vm.playlists.firstWhere((item) => item.id == id);
-    await vm.addTrack(playlist, track);
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
-    }
   }
 }

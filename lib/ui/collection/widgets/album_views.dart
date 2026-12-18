@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +25,9 @@ class AlbumTabView extends StatelessWidget {
                   ? 'Albums will appear when tracks have album information.'
                   : 'Loading albums…',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           );
         }
@@ -38,22 +41,33 @@ class AlbumTabView extends StatelessWidget {
                       .floor()
                       .clamp(2, 6)
                       .toInt();
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 16,
-                      childAspectRatio: 0.76,
+                  final items = viewModel.albums;
+                  return IndexedScroll(
+                    count: (items.length / columns).ceil(),
+                    extent:
+                        (constraints.maxWidth - 32 - 14 * (columns - 1)) /
+                            columns /
+                            0.76 +
+                        16,
+                    label: (i) => titleInitial(items[i * columns].name),
+                    builder: (controller) => GridView.builder(
+                      controller: controller,
+                      padding: const EdgeInsets.all(16),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: 0.76,
+                      ),
+                      itemCount: viewModel.albums.length,
+                      itemBuilder: (context, index) {
+                        final album = viewModel.albums[index];
+                        return _AlbumCard(
+                          album: album,
+                          onTap: () => viewModel.openAlbum(album.name),
+                        );
+                      },
                     ),
-                    itemCount: viewModel.albums.length,
-                    itemBuilder: (context, index) {
-                      final album = viewModel.albums[index];
-                      return _AlbumCard(
-                        album: album,
-                        onTap: () => viewModel.openAlbum(album.name),
-                      );
-                    },
                   );
                 },
               ),
@@ -96,16 +110,16 @@ class _AlbumCard extends StatelessWidget {
                 album.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 3),
               Text(
                 '${album.songs.length} ${album.songs.length == 1 ? 'song' : 'songs'}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ),
@@ -125,12 +139,18 @@ class _AlbumArtwork extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return FutureBuilder<Uint8List?>(
-      future: context.read<CollectionViewModel>().loadTrackArtwork(data.songs.first),
+      future: context.read<CollectionViewModel>().loadTrackArtwork(
+        data.songs.first,
+      ),
       builder: (_, snapshot) {
         final image = data.image ?? snapshot.data;
         if (image == null) return _placeholder(colors);
-        return Image.memory(image, cacheWidth: 480, fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => _placeholder(colors));
+        return Image.memory(
+          image,
+          cacheWidth: 480,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _placeholder(colors),
+        );
       },
     );
   }
@@ -235,7 +255,8 @@ class AlbumDetailView extends StatelessWidget {
                 if (trackIndex < 0) return const SizedBox.shrink();
                 return TrackListItemWidget(
                   trackIndex: trackIndex,
-                  onPlay: () => viewModel.selectTrack(index, source: album.songs),
+                  onPlay: () =>
+                      viewModel.selectTrack(index, source: album.songs),
                 );
               },
             ),

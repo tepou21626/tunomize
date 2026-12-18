@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -40,6 +41,10 @@ class QueueScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([player.queueChanged, player.currentIndex]),
       builder: (context, _) {
+        final extent =
+            80.0 +
+            (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 100) *
+                2.5;
         final tracks = player.queue;
         final current = player.currentIndex.value;
         return Column(
@@ -60,44 +65,51 @@ class QueueScreen extends StatelessWidget {
                   ? const Center(
                       child: Text('Play a song to start your queue.'),
                     )
-                  : ReorderableListView.builder(
-                      buildDefaultDragHandles: false,
-                      itemCount: tracks.length,
-                      onReorderItem: player.moveTrack,
-                      itemBuilder: (context, index) {
-                        final track = tracks[index];
-                        return ListTile(
-                          key: ValueKey((track.path, index)),
-                          selected: index == current,
-                          selectedTileColor: Theme.of(
-                            context,
-                          ).colorScheme.secondaryContainer,
-                          leading: ReorderableDragStartListener(
-                            index: index,
-                            child: const SizedBox(
-                              width: 36,
-                              height: 48,
-                              child: Icon(Icons.drag_handle),
+                  : IndexedScroll(
+                      count: tracks.length,
+                      extent: extent,
+                      label: (i) => '${i + 1} / ${tracks.length}',
+                      builder: (controller) => ReorderableListView.builder(
+                        scrollController: controller,
+                        itemExtent: extent,
+                        buildDefaultDragHandles: false,
+                        itemCount: tracks.length,
+                        onReorderItem: player.moveTrack,
+                        itemBuilder: (context, index) {
+                          final track = tracks[index];
+                          return ListTile(
+                            key: ValueKey((track.path, index)),
+                            selected: index == current,
+                            selectedTileColor: Theme.of(
+                              context,
+                            ).colorScheme.secondaryContainer,
+                            leading: ReorderableDragStartListener(
+                              index: index,
+                              child: const SizedBox(
+                                width: 36,
+                                height: 48,
+                                child: Icon(Icons.drag_handle),
+                              ),
                             ),
-                          ),
-                          title: Text(
-                            track.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            track.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: () => player.playAtIndex(index),
-                          trailing: IconButton(
-                            tooltip: 'Remove from queue',
-                            icon: const Icon(Icons.close),
-                            onPressed: () => player.removeTrack(index),
-                          ),
-                        );
-                      },
+                            title: Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              track.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () => player.playAtIndex(index),
+                            trailing: IconButton(
+                              tooltip: 'Remove from queue',
+                              icon: const Icon(Icons.close),
+                              onPressed: () => player.removeTrack(index),
+                            ),
+                          );
+                        },
+                      ),
                     ),
             ),
           ],

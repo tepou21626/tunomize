@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -47,7 +48,9 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
               shadowColor: const Color(0x0C30215F),
               child: InkWell(
                 borderRadius: BorderRadius.circular(18),
-                onTap: widget.onPlay ?? () => viewModel.selectTrack(widget.trackIndex),
+                onTap:
+                    widget.onPlay ??
+                    () => viewModel.selectTrack(widget.trackIndex),
                 child: SongRowContent(
                   track: track,
                   leading: TrackArtworkWidget(
@@ -80,7 +83,26 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                                 ? Theme.of(context).colorScheme.primary
                                 : colors.onSurfaceVariant,
                           ),
-                          onSelected: (value) {
+                          onSelected: (value) async {
+                            if (value == 'delete' &&
+                                await confirmFileDeletion(context, track) ==
+                                    true &&
+                                context.mounted) {
+                              try {
+                                await viewModel.deleteFile(track);
+                              } catch (_) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Could not delete file. Check file permissions.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            }
+                            if (!context.mounted) return;
                             if (value == 'edit') _editTrack(context, track);
                             if (value == 'edit_artist') {
                               final artist = viewModel.artistByName(
@@ -97,10 +119,14 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                               }
                             }
                             if (value == 'add_playlist') {
-                              _addToPlaylist(context, track);
+                              addToPlaylist(context, track);
                             }
                           },
                           itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete music file…'),
+                            ),
                             const PopupMenuItem(
                               value: 'edit',
                               child: Text('Edit details'),
@@ -130,37 +156,6 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
         );
       },
     );
-  }
-
-  Future<void> _addToPlaylist(BuildContext context, Track track) async {
-    final vm = context.read<PlaylistViewModel>();
-    if (vm.userPlaylists.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Create a playlist first.')));
-      return;
-    }
-    final id = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Add to playlist'),
-        children: [
-          for (final playlist in vm.userPlaylists)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, playlist.id),
-              child: Text(playlist.name),
-            ),
-        ],
-      ),
-    );
-    if (id == null || !context.mounted) return;
-    final playlist = vm.playlists.firstWhere((item) => item.id == id);
-    await vm.addTrack(playlist, track);
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
-    }
   }
 }
 

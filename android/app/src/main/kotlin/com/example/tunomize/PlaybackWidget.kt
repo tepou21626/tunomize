@@ -22,7 +22,15 @@ class PlaybackWidgetPlugin : FlutterPlugin {
         val context = binding.applicationContext
         PlaybackWidget.channel = MethodChannel(binding.binaryMessenger, "tunomize/widget").apply {
             setMethodCallHandler { call, result ->
-                if (call.method == "update") {
+                val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+                if (call.method == "needsPermission") {
+                    result.success(android.os.Build.VERSION.SDK_INT >= 31)
+                } else if (call.method == "bluetooth") {
+                    prefs.edit().putBoolean("enabled", call.arguments == true).apply()
+                    result.success(null)
+                } else if (call.method == "bluetoothEnabled") {
+                    result.success(prefs.getBoolean("enabled", false))
+                } else if (call.method == "update") {
                     PlaybackWidget.update(context, call.arguments as Map<*, *>)
                     result.success(null)
                 } else result.notImplemented()

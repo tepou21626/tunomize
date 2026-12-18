@@ -32,6 +32,26 @@ class PlaybackRepository {
     // Listen for playback events
     _musicPlayerService.positionStream.listen((position) {
       _activeTrackPosition.value = position;
+      final index = _currentIndex.value;
+      if (crossfadeSeconds > 0 &&
+          !_loading &&
+          _playWhenReady &&
+          index != null &&
+          _status.value == TrackStatus.PLAYING &&
+          (index + 1 < _queue.length || repeat.value)) {
+        final duration = _activeTrackDuration.value;
+        final left = duration - position;
+        final next = (index + 1) % _queue.length;
+        final target = _queue[next].duration;
+        final window = Duration(seconds: crossfadeSeconds);
+        if (left > Duration.zero &&
+            left <= window &&
+            left <= duration ~/ 2 &&
+            (target == Duration.zero || left <= target ~/ 2)) {
+          unawaited(playAtIndex(next, overlap: left));
+          return;
+        }
+      }
       if (position.inSeconds - _lastSavedPositionSeconds >= 5) {
         _lastSavedPositionSeconds = position.inSeconds;
         savePlaybackState();
@@ -63,6 +83,7 @@ class PlaybackRepository {
     });
   }
 
+  int crossfadeSeconds = 0;
   bool _completed = false;
   bool _loading = false;
   int _selection = 0;
@@ -330,7 +351,11 @@ class PlaybackRepository {
     savePlaybackState();
   }
 
-  Future<void> playAtIndex(int index, {bool autoplay = true}) async {
+  Future<void> playAtIndex(
+    int index, {
+    bool autoplay = true,
+    Duration? overlap,
+  }) async {
     if (index < 0 || index >= _queue.length) return;
 
     final selection = ++_selection;
@@ -352,7 +377,11 @@ class PlaybackRepository {
     unawaited(_loadCover(_currentTrack.value!));
 
     try {
-      await _musicPlayerService.selectTrack(track);
+      if (overlap == null) {
+        await _musicPlayerService.selectTrack(track);
+      } else {
+        await _musicPlayerService.blend(track, overlap);
+      }
       if (selection != _selection) return;
       _loading = false;
       if (!_playWhenReady) return;

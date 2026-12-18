@@ -78,6 +78,7 @@ Future<void> main() async {
           ),
         ),
         Provider(
+          lazy: false,
           create: (context) {
             final tracksRepository = context.read<TracksRepository>();
             final playlistsRepository = context.read<PlaylistsRepository>();
@@ -92,17 +93,25 @@ Future<void> main() async {
               playbackRepository,
               context.read<MusicPlayerService>(),
             );
-            handler?.connectHomeWidget();
-            tracksRepository.initialized.then((_) async {
+            final ready = tracksRepository.initialized.then((_) async {
               await playlistsRepository.refreshMostPlayed();
-              await playbackRepository.restoreLastTrack(tracksRepository.tracks);
+              await playbackRepository.restoreLastTrack(
+                tracksRepository.tracks,
+              );
+            });
+            handler?.connectHomeWidget(() async {
+              await ready;
+              if (playbackRepository.currentTrack.value != null) {
+                playbackRepository.play();
+              } else if (tracksRepository.tracks.isNotEmpty) {
+                await playbackRepository.setQueue(tracksRepository.tracks);
+              }
             });
             return playbackRepository;
           },
         ),
 
         // ---------- VIEW MODELS ----------
-
         ChangeNotifierProvider(
           create: (context) => CollectionViewModel(
             tracksRepository: context.read<TracksRepository>(),
@@ -113,7 +122,7 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(
           create: (context) => PlayerViewModel(
-            playbackRepository: context.read<PlaybackRepository>()
+            playbackRepository: context.read<PlaybackRepository>(),
           ),
         ),
         ChangeNotifierProvider(
@@ -124,6 +133,8 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(
           create: (context) => SettingsViewModel(
+            onFadeChanged: (seconds) =>
+                context.read<PlaybackRepository>().crossfadeSeconds = seconds,
             storageService: context.read<StorageService>(),
             tracksRepository: context.read<TracksRepository>(),
             playlistsRepository: context.read<PlaylistsRepository>(),

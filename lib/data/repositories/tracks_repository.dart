@@ -55,7 +55,9 @@ class TracksRepository {
       final permission = android.version.sdkInt >= 33
           ? Permission.audio
           : Permission.storage;
-      audioAccessDenied.value = !(await permission.request()).isGranted;
+      audioAccessDenied.value =
+          !await permission.isGranted &&
+          !(await permission.request()).isGranted;
       if (audioAccessDenied.value) {
         _isInit.value = true;
         return;

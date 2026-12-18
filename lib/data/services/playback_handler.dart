@@ -13,10 +13,12 @@ class PlaybackHandler extends BaseAudioHandler {
   File? _artwork;
   String? _artworkTrack;
 
-  void connectHomeWidget() {
+  void connectHomeWidget([Future<void> Function()? autoplay]) {
     const channel = MethodChannel('tunomize/widget');
     channel.setMethodCallHandler((call) async {
       switch (call.method) {
+        case 'autoplay':
+          await autoplay?.call();
         case 'shuffle':
           _repository?.toggleShuffle();
         case 'repeat':

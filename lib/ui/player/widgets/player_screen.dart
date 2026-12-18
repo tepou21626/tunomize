@@ -6,8 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/player/widgets/mini_player_view.dart';
-import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
-import 'package:tunomize/ui/core/album_edit_action_widget.dart';
+import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 
 class PlayerScreen extends StatelessWidget {
   const PlayerScreen({
@@ -39,10 +38,16 @@ class PlayerScreen extends StatelessWidget {
                   width: double.infinity,
                   margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                   decoration: BoxDecoration(
+                    border: Border.all(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.55),
+                      width: 1.5,
+                    ),
                     gradient: LinearGradient(
                       colors: [
-                        Theme.of(context).colorScheme.surface,
-                        Theme.of(context).colorScheme.surfaceContainerHigh,
+                        Theme.of(context).colorScheme.primaryContainer,
+                        Theme.of(context).colorScheme.secondaryContainer,
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -200,8 +205,9 @@ class _CollapsedPlayerBar extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 3),
-                    ArtistEditActionWidget(
-                      artistName: track.artist,
+                    InkWell(
+                      onTap: () =>
+                          context.read<OpenCollection>()(1, track.artist),
                       child: Text(
                         track.artist,
                         maxLines: 1,
@@ -213,8 +219,9 @@ class _CollapsedPlayerBar extends StatelessWidget {
                       ),
                     ),
                     if (track.album != null && track.album!.trim().isNotEmpty)
-                      AlbumEditActionWidget(
-                        albumName: track.album!,
+                      InkWell(
+                        onTap: () =>
+                            context.read<OpenCollection>()(2, track.album!),
                         child: Text(
                           track.album!,
                           maxLines: 1,

@@ -31,6 +31,7 @@ class _TrackTitleWidgetState extends State<TrackTitleWidget> {
       child: Align(
         alignment: Alignment.centerLeft,
         widthFactor: 1,
+        heightFactor: 1,
         child: MouseRegion(
           onEnter: (_) => setState(() => _isHovering = true),
           onExit: (_) => setState(() => _isHovering = false),

@@ -33,6 +33,7 @@ class SettingsScreen extends StatelessWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: const Text('Settings'),
           bottom: const TabBar(
@@ -216,6 +217,62 @@ class _GeneralSettings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        Text('Playback', style: Theme.of(context).textTheme.titleLarge),
+        Card(
+          child: Column(
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.graphic_eq),
+                title: const Text('Crossfade'),
+                subtitle: const Text('Blend consecutive tracks in the queue'),
+                value: settings.fade,
+                onChanged: (v) => settings.setFade(v, settings.seconds),
+              ),
+              if (settings.fade)
+                ListTile(
+                  title: Text('Duration · ${settings.seconds} s'),
+                  subtitle: Slider(
+                    min: 1,
+                    max: 12,
+                    divisions: 11,
+                    value: settings.seconds.toDouble(),
+                    onChanged: (v) => settings.setFade(true, v.round()),
+                  ),
+                ),
+              if (Platform.isAndroid)
+                SwitchListTile(
+                  secondary: const Icon(Icons.bluetooth_audio),
+                  title: const Text('Bluetooth autoplay'),
+                  subtitle: const Text(
+                    'Start Tunomize in the background and play when Bluetooth audio connects.',
+                  ),
+                  value: settings.bluetooth,
+                  onChanged: (v) async {
+                    if (v &&
+                        await SettingsViewModel.channel.invokeMethod<bool>(
+                              'needsPermission',
+                            ) ==
+                            true &&
+                        !(await Permission.bluetoothConnect.request())
+                            .isGranted) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Allow nearby devices to enable autoplay.',
+                            ),
+                          ),
+                        );
+                      }
+                      return;
+                    }
+                    await settings.setBluetooth(v);
+                  },
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
         Text('System playlists', style: Theme.of(context).textTheme.titleLarge),
         for (final item in <(String, int, IconData, ValueChanged<int>)>[
           (
@@ -256,6 +313,8 @@ class _GeneralSettings extends StatelessWidget {
               ),
             ),
           ),
+        const SizedBox(height: 18),
+        Text('Music library', style: Theme.of(context).textTheme.titleLarge),
         Card(
           child: Column(
             children: [
@@ -347,6 +406,7 @@ class _AppearanceSettings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        Text('Theme', style: Theme.of(context).textTheme.titleLarge),
         Card(
           child: SwitchListTile.adaptive(
             secondary: Icon(
@@ -359,6 +419,20 @@ class _AppearanceSettings extends StatelessWidget {
             value: settings.isDarkTheme,
             onChanged: settings.setDarkTheme,
           ),
+        ),
+        const SizedBox(height: 18),
+        Text('Color palette', style: Theme.of(context).textTheme.titleLarge),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final entry in SettingsViewModel.palettes.entries.indexed)
+              ChoiceChip(
+                avatar: CircleAvatar(backgroundColor: entry.$2.value),
+                label: Text(entry.$2.key),
+                selected: settings.palette == entry.$1,
+                onSelected: (_) => settings.setPalette(entry.$1),
+              ),
+          ],
         ),
       ],
     );

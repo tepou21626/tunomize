@@ -4,13 +4,16 @@ import 'package:tunomize/ui/collection/widgets/album_views.dart';
 import 'package:tunomize/ui/collection/widgets/track_list_view.dart';
 
 class CollectionScreen extends StatelessWidget {
-  const CollectionScreen({super.key});
+  const CollectionScreen({super.key, this.tab = 0});
+  final int tab;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
+      initialIndex: tab,
       child: Scaffold(
+        backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: const Text('Your library'),
           bottom: const TabBar(
@@ -32,3 +35,5 @@ class CollectionScreen extends StatelessWidget {
     );
   }
 }
+
+typedef OpenCollection = void Function(int tab, String name);

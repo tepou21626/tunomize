@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +27,9 @@ class ArtistTabView extends StatelessWidget {
                   ? 'Artists will appear when music is added to your library.'
                   : 'Loading artists…',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           );
         }
@@ -40,22 +43,33 @@ class ArtistTabView extends StatelessWidget {
                       .floor()
                       .clamp(2, 6)
                       .toInt();
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: columns,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 16,
-                      childAspectRatio: 0.76,
+                  final items = viewModel.artists;
+                  return IndexedScroll(
+                    count: (items.length / columns).ceil(),
+                    extent:
+                        (constraints.maxWidth - 32 - 14 * (columns - 1)) /
+                            columns /
+                            0.76 +
+                        16,
+                    label: (i) => titleInitial(items[i * columns].name),
+                    builder: (controller) => GridView.builder(
+                      controller: controller,
+                      padding: const EdgeInsets.all(16),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: 0.76,
+                      ),
+                      itemCount: viewModel.artists.length,
+                      itemBuilder: (context, index) {
+                        final artist = viewModel.artists[index];
+                        return _ArtistCard(
+                          artist: artist,
+                          onTap: () => viewModel.openArtist(artist.name),
+                        );
+                      },
                     ),
-                    itemCount: viewModel.artists.length,
-                    itemBuilder: (context, index) {
-                      final artist = viewModel.artists[index];
-                      return _ArtistCard(
-                        artist: artist,
-                        onTap: () => viewModel.openArtist(artist.name),
-                      );
-                    },
                   );
                 },
               ),
@@ -68,10 +82,7 @@ class ArtistTabView extends StatelessWidget {
 }
 
 class _ArtistCard extends StatelessWidget {
-  const _ArtistCard({
-    required this.artist,
-    required this.onTap,
-  });
+  const _ArtistCard({required this.artist, required this.onTap});
 
   final Artist artist;
   final VoidCallback onTap;
@@ -104,16 +115,16 @@ class _ArtistCard extends StatelessWidget {
                 artist.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 3),
               Text(
                 '${artist.songs.length} ${artist.songs.length == 1 ? 'song' : 'songs'}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
               ),
             ],
           ),
@@ -245,7 +256,8 @@ class ArtistDetailView extends StatelessWidget {
                 if (trackIndex < 0) return const SizedBox.shrink();
                 return TrackListItemWidget(
                   trackIndex: trackIndex,
-                  onPlay: () => viewModel.selectTrack(index, source: artist.songs),
+                  onPlay: () =>
+                      viewModel.selectTrack(index, source: artist.songs),
                 );
               },
             ),

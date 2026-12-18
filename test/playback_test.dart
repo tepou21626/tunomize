@@ -15,6 +15,14 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 
 class _Player extends Fake implements MusicPlayerService {
+  final positions = StreamController<Duration>.broadcast(sync: true);
+  Duration? blended;
+  @override
+  Future<Duration?> blend(Track track, Duration overlap) async {
+    blended = overlap;
+    return track.duration;
+  }
+
   final events = StreamController<PlayerState>.broadcast(sync: true);
   final stopped = Completer<void>();
   Duration? position;
@@ -22,7 +30,7 @@ class _Player extends Fake implements MusicPlayerService {
   @override
   Stream<PlayerState> get playerStateStream => events.stream;
   @override
-  Stream<Duration> get positionStream => const Stream.empty();
+  Stream<Duration> get positionStream => positions.stream;
   @override
   Stream<Duration?> get durationStream => const Stream.empty();
   @override
@@ -115,6 +123,7 @@ void main() {
       vm.dispose();
       player.stopped.complete();
       await player.events.close();
+      await player.positions.close();
     });
   });
 
@@ -169,6 +178,21 @@ void main() {
     expect(player.starts, 0);
   });
 
+  test('crossfade advances only inside the configured window', () async {
+    await repo.setQueue([track, track.clone()..path = 'b']);
+    repo.activeTrackDuration.value = track.duration;
+    player.events.add(PlayerState(true, ProcessingState.ready));
+    player.positions.add(const Duration(seconds: 56));
+    expect(player.blended, isNull);
+    repo.crossfadeSeconds = 3;
+    player.positions.add(const Duration(seconds: 56));
+    expect(player.blended, isNull);
+    player.positions.add(const Duration(seconds: 57));
+    await Future<void>.delayed(Duration.zero);
+    expect(player.blended, const Duration(seconds: 3));
+    expect(repo.currentIndex.value, 1);
+    expect(player.starts, 2);
+  });
   test('repeat wraps after natural completion', () async {
     await repo.setQueue([track, track.clone()..path = 'b'], startIndex: 1);
     repo.toggleRepeat();

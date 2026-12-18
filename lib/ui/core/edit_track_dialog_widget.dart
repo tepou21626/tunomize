@@ -77,29 +77,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
   }
 
   Future<void> _delete(CollectionViewModel model) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Delete audio file?'),
-        scrollable: true,
-        content: Text(
-          'Permanently delete this file from your device and remove it from all playlists? This cannot be undone.\n\n${widget.track.path}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(c).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Delete file'),
-          ),
-        ],
-      ),
-    );
+    final ok = await confirmFileDeletion(context, widget.track);
     if (ok != true || !mounted) return;
     setState(() => _isSaving = true);
     try {
@@ -339,4 +317,30 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
       ),
     );
   }
+}
+
+Future<bool?> confirmFileDeletion(BuildContext context, Track track) {
+  return showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Delete audio file?'),
+      scrollable: true,
+      content: Text(
+        'Permanently delete this file from your device and remove it from all playlists? This cannot be undone.\n\n${track.path}',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(c).colorScheme.error,
+          ),
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Delete file'),
+        ),
+      ],
+    ),
+  );
 }

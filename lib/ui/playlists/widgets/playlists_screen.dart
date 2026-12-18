@@ -297,26 +297,63 @@ class _PlaylistPageState extends State<_PlaylistPage>
           child: Row(
             children: [
               if (tracks.isNotEmpty)
-                PopupMenuButton<PlaylistSort>(
-                  tooltip: 'Sort playlist',
-                  initialValue: sort,
-                  onSelected: (value) => setState(() => sort = value),
-                  itemBuilder: (_) => [
-                    for (final entry in labels.entries)
-                      PopupMenuItem(value: entry.key, child: Text(entry.value)),
-                  ],
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.sort),
-                        const SizedBox(width: 6),
-                        Text(labels[sort]!),
-                      ],
+                Expanded(
+                  child: PopupMenuButton<PlaylistSort>(
+                    tooltip: 'Sort playlist',
+                    initialValue: sort,
+                    onSelected: (value) => setState(() => sort = value),
+                    itemBuilder: (_) => [
+                      for (final entry in labels.entries)
+                        PopupMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.sort),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              labels[sort]!,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              const Spacer(),
+              if (tracks.isEmpty) const Spacer(),
+              if (!playlist.isSystemPlaylist)
+                IconButton(
+                  tooltip: 'Delete playlist',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text('Delete playlist?'),
+                        content: Text(
+                          'Remove “${playlist.name}”? Your music files will stay on this device.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(c),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(c, true),
+                            child: const Text('Delete'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) await vm.delete(playlist);
+                  },
+                ),
               if (!playlist.isSystemPlaylist)
                 TextButton.icon(
                   icon: const Icon(Icons.add),
@@ -561,4 +598,36 @@ class _TrackSearchDialogState extends State<_TrackSearchDialog> {
       ),
     ],
   );
+}
+
+Future<void> addToPlaylist(BuildContext context, Track track) async {
+  final vm = context.read<PlaylistViewModel>();
+  var id = vm.userPlaylists.isEmpty
+      ? await createPlaylist(context)
+      : await showDialog<int>(
+          context: context,
+          builder: (dialogContext) => SimpleDialog(
+            title: const Text('Add to playlist'),
+            children: [
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(dialogContext, -1),
+                child: const Text('+ Create playlist'),
+              ),
+              for (final playlist in vm.userPlaylists)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(dialogContext, playlist.id),
+                  child: Text(playlist.name),
+                ),
+            ],
+          ),
+        );
+  if (id == -1 && context.mounted) id = await createPlaylist(context);
+  if (id == null || !context.mounted) return;
+  final playlist = vm.playlists.firstWhere((item) => item.id == id);
+  await vm.addTrack(playlist, track);
+  if (context.mounted) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
+  }
 }

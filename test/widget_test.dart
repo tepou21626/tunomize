@@ -1,9 +1,10 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunomize/data/repositories/playlists_repository.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
@@ -32,6 +33,8 @@ class _Database extends DatabaseService {
 
 class _Storage extends Fake implements StorageService {
   @override
+  Future<int> preference(String key, int fallback) async => fallback;
+  @override
   Future<bool> loadDarkThemeEnabled() async => true;
   @override
   Future<List<String>> loadMusicDirectories() async => [];
@@ -46,6 +49,40 @@ class _Storage extends Fake implements StorageService {
 class _Tracks extends Fake implements TracksRepository {}
 
 void main() {
+  testWidgets('playlist artist fits below the title in an 88 pixel row', (
+    tester,
+  ) async {
+    final song = Track(
+      title: 'Title',
+      artist: 'Artist',
+      path: 'track',
+      duration: Duration.zero,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 88,
+            child: Card(
+              child: ListTile(
+                title: Row(
+                  children: [Expanded(child: TrackTitleWidget(track: song))],
+                ),
+                subtitle: Text(song.artist),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final artist = tester.getRect(find.text('Artist'));
+    expect(artist.bottom, lessThanOrEqualTo(88));
+    expect(
+      artist.top,
+      greaterThanOrEqualTo(tester.getRect(find.text('Title')).bottom),
+    );
+  });
+
   test('playlist sorts preserve index order, with unknown years last', () {
     Track song(String name, int? year, int day) => Track(
       title: name,

@@ -34,7 +34,9 @@ class _IndexedScrollState extends State<IndexedScroll> {
     children: [
       ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: Scrollbar(
+        child: RawScrollbar(
+          thumbColor: Theme.of(context).colorScheme.primary,
+          minThumbLength: 36,
           controller: controller,
           thumbVisibility: true,
           interactive: true,
@@ -44,8 +46,10 @@ class _IndexedScrollState extends State<IndexedScroll> {
         ),
       ),
       Positioned(
-        top: 12,
-        right: 22,
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 7,
         child: IgnorePointer(
           child: ListenableBuilder(
             listenable: controller,
@@ -54,30 +58,58 @@ class _IndexedScrollState extends State<IndexedScroll> {
                 return const SizedBox.shrink();
               }
               final pos = controller.position;
-              return ValueListenableBuilder(
-                valueListenable: pos.isScrollingNotifier,
-                builder: (_, active, _) => AnimatedOpacity(
-                  duration: motionDuration(context, 140),
-                  opacity: active ? 1 : 0,
-                  child: Material(
-                    elevation: 4,
-                    color: Theme.of(context).colorScheme.primary,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      child: Text(
-                        widget.label(
-                          (pos.pixels / widget.extent).floor().clamp(
-                            0,
-                            widget.count - 1,
-                          ),
+              if (!pos.hasContentDimensions || pos.maxScrollExtent <= 0) {
+                return const SizedBox.shrink();
+              }
+              final fraction = (pos.pixels / pos.maxScrollExtent).clamp(
+                0.0,
+                1.0,
+              );
+              final height = pos.viewportDimension;
+              final thumb = (height * height / (height + pos.maxScrollExtent))
+                  .clamp(36.0, height < 36 ? 36.0 : height);
+              final center = thumb / 2 + fraction * (height - thumb);
+              return Align(
+                alignment: Alignment(
+                  1,
+                  height <= 44
+                      ? 0
+                      : ((center - 22) / (height - 44) * 2 - 1).clamp(
+                          -1.0,
+                          1.0,
                         ),
-                        style: TextStyle(
-                          fontSize: 19,
-                          color: Theme.of(context).colorScheme.onPrimary,
+                ),
+                child: SizedBox(
+                  height: 44,
+                  child: ValueListenableBuilder(
+                    valueListenable: pos.isScrollingNotifier,
+                    builder: (_, active, _) => AnimatedOpacity(
+                      duration: motionDuration(context, 140),
+                      opacity: active ? 1 : 0,
+                      child: Material(
+                        elevation: 4,
+                        color: Theme.of(context).colorScheme.primary,
+                        borderRadius: const BorderRadius.horizontal(
+                          left: Radius.circular(22),
+                          right: Radius.circular(4),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 7,
+                          ),
+                          child: Text(
+                            widget.label(
+                              (pos.pixels / widget.extent).floor().clamp(
+                                0,
+                                widget.count - 1,
+                              ),
+                            ),
+                            style: TextStyle(
+                              fontSize: 19,
+                              color: Theme.of(context).colorScheme.onPrimary,
+                            ),
+                          ),
                         ),
                       ),
                     ),

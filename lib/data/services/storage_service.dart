@@ -12,6 +12,10 @@ class StorageService {
   final FileService _fileService;
   final _storage = SharedPreferencesAsync();
 
+  Future<int> preference(String key, int fallback) async =>
+      await _storage.getInt(key) ?? fallback;
+  Future<void> savePreference(String key, int value) =>
+      _storage.setInt(key, value);
   void saveSelectedTrack(Track track) {
     _storage.setString(StorageConstants.SELECTED_TRACK_PATH, track.path);
   }
