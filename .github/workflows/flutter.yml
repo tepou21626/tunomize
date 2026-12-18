@@ -1,0 +1,63 @@
+name: Flutter CI
+
+on:
+  push:
+    branches: [main, test]
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            runner: windows-latest
+            target: windows
+            artifact: build/windows/x64/runner/Release/
+          - platform: Android
+            runner: ubuntu-latest
+            target: apk
+            artifact: build/app/outputs/flutter-apk/app-release.apk
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+      - uses: actions/setup-java@v5
+        if: matrix.platform == 'Android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ${{ matrix.target }} --release
+      - name: Upload ${{ matrix.platform }} release
+        uses: actions/upload-artifact@v4
+        with:
+          name: tunomize-${{ matrix.platform }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Install SQLite for database tests
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - run: flutter test
