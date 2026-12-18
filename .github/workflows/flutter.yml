@@ -20,9 +20,11 @@ jobs:
           - platform: Windows
             runner: windows-latest
             target: windows
+            artifact: build/windows/x64/runner/Release/
           - platform: Android
             runner: ubuntu-latest
             target: apk
+            artifact: build/app/outputs/flutter-apk/app-release.apk
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v5
@@ -39,6 +41,12 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build ${{ matrix.target }} --release
+      - name: Upload ${{ matrix.platform }} release
+        uses: actions/upload-artifact@v4
+        with:
+          name: tunomize-${{ matrix.platform }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
 
   test:
     needs: build
