@@ -48,7 +48,7 @@ class SettingsScreen extends StatelessWidget {
             const _SettingsPlaceholder(
               icon: Icons.favorite_rounded,
               title: 'Made for music lovers',
-              subtitle: 'Thanks for listening with Tunomize.',
+              subtitle: 'Thanks for listening with Tunomize.\nVersion 1.0.1',
             ),
           ],
         ),
