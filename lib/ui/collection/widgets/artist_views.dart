@@ -243,7 +243,10 @@ class ArtistDetailView extends StatelessWidget {
                   (track) => track.path == artist.songs[index].path,
                 );
                 if (trackIndex < 0) return const SizedBox.shrink();
-                return TrackListItemWidget(trackIndex: trackIndex);
+                return TrackListItemWidget(
+                  trackIndex: trackIndex,
+                  onPlay: () => viewModel.selectTrack(index, source: artist.songs),
+                );
               },
             ),
           ),

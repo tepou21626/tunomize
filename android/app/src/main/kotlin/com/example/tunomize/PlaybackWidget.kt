@@ -44,7 +44,7 @@ class PlaybackWidget : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            "previous", "toggle", "next", "exit" -> {
+            "previous", "toggle", "next", "shuffle", "repeat", "exit" -> {
                 val engine = channel
                 if (engine == null || state["title"] == null) render(context)
                 else engine.invokeMethod(intent.action!!, null)
@@ -115,6 +115,14 @@ class PlaybackWidget : AppWidgetProvider() {
                 views.setOnClickPendingIntent(id,
                     PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE))
             }
+            fun mode(id: Int, action: String, label: Int) {
+                bind(id, action)
+                val enabled = state[action] == true
+                views.setInt(id, "setColorFilter", if (enabled) 0xFFFFCD66.toInt() else 0xFFFFFFFF.toInt())
+                views.setContentDescription(id, context.getString(label) + if (enabled) ", on" else ", off")
+            }
+            mode(R.id.widget_shuffle, "shuffle", R.string.widget_shuffle)
+            mode(R.id.widget_repeat, "repeat", R.string.widget_repeat)
             bind(R.id.widget_previous, "previous")
             bind(R.id.widget_play, "toggle")
             bind(R.id.widget_next, "next")

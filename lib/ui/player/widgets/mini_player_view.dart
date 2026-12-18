@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'dart:typed_data';
 
@@ -258,6 +259,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                           viewModel.selectedTrack.value!,
                         ),
                 ),
+                const QueueModes(),
                 IconButton(
                   icon: const Icon(Icons.skip_previous),
                   onPressed: () {

@@ -54,7 +54,7 @@ class PlaybackRepository {
       scheduleMicrotask(() {
         if (selection != _selection || !_completed || !_playWhenReady) return;
         final index = _currentIndex.value;
-        if (index != null && index + 1 < _queue.length) {
+        if (index != null && (index + 1 < _queue.length || repeat.value)) {
           nextTrack();
         } else {
           pause();
@@ -78,11 +78,23 @@ class PlaybackRepository {
       final paths =
           (savedState['queuePaths'] as List?)?.whereType<String>().toList() ??
           [];
+      repeat.value = savedState['repeat'] == true;
+      final order = (savedState['sourceOrder'] as List?)
+          ?.whereType<int>()
+          .toList();
+      if (order != null && order.length == paths.length) {
+        _sourceOrder = [];
+        shuffle.value = true;
+      }
+      if (paths.isEmpty) return;
+      final saved = (savedState['currentIndex'] as num?)?.toInt() ?? 0;
+      var target = 0;
       final tracksByPath = {
         for (final track in libraryTracks) track.path: track,
       };
       final restoredQueue = <Track>[];
-      for (final path in paths) {
+      for (final (i, path) in paths.indexed) {
+        if (i <= saved) target = restoredQueue.length;
         final track = tracksByPath[path];
         if (track != null) {
           restoredQueue.add(track);
@@ -91,15 +103,19 @@ class PlaybackRepository {
             restoredQueue.add(_fileService.loadTrackDataFromPath(path));
           } catch (error) {
             debugPrint('Could not restore queued track $path: $error');
+            continue;
           }
+        }
+        if (_sourceOrder != null) {
+          _sourceOrder!.add(order![i]);
         }
       }
       if (restoredQueue.isNotEmpty) {
         _queue
           ..clear()
           ..addAll(restoredQueue);
-        final savedIndex = (savedState['currentIndex'] as num?)?.toInt() ?? 0;
-        final index = savedIndex.clamp(0, restoredQueue.length - 1).toInt();
+        final index = target.clamp(0, restoredQueue.length - 1);
+        queueChanged.value++;
         _currentIndex.value = index;
 
         final savedVolume = (savedState['volume'] as num?)?.toDouble();
@@ -119,7 +135,10 @@ class PlaybackRepository {
           final milliseconds =
               (savedState['positionMilliseconds'] as num?)?.toInt() ?? 0;
           final position =
-              milliseconds > 0 &&
+              saved >= 0 &&
+                  saved < paths.length &&
+                  paths[saved] == restoredQueue[index].path &&
+                  milliseconds > 0 &&
                   milliseconds < _activeTrackDuration.value.inMilliseconds
               ? milliseconds
               : 0;
@@ -138,7 +157,7 @@ class PlaybackRepository {
       }
     }
 
-    if (_selection != 0) return;
+    if (_selection != 0 || savedState != null) return;
     final savedTrack = await _storageService.loadSelectedTrack();
     if (_selection != 0 || savedTrack == null) return;
 
@@ -201,14 +220,17 @@ class PlaybackRepository {
   int _lastSavedPositionSeconds = -5;
 
   Future<void> savePlaybackState() async {
-    if (_currentTrack.value == null || _currentIndex.value == null) return;
+    final track = _currentTrack.value;
+    if (track == null && _selection == 0) return;
+    if (track != null) _storageService.saveSelectedTrack(track);
     await _storageService.savePlaybackState(
       queuePaths: _queue.map((track) => track.path).toList(),
-      currentIndex: _currentIndex.value!,
+      currentIndex: _currentIndex.value ?? 0,
+      repeat: repeat.value,
+      sourceOrder: _sourceOrder,
       positionMilliseconds: _activeTrackPosition.value.inMilliseconds,
       volume: _currentVolume.value,
     );
-    _storageService.saveSelectedTrack(_currentTrack.value!);
   }
 
   final ValueNotifier<TrackStatus> _status = ValueNotifier(TrackStatus.PAUSED);
@@ -220,17 +242,98 @@ class PlaybackRepository {
   );
 
   Future<void> setQueue(List<Track> tracks, {int startIndex = 0}) async {
+    if (startIndex < 0 || startIndex >= tracks.length) return;
     _queue.clear();
     _queue.addAll(tracks);
+    if (shuffle.value) startIndex = _shuffleFrom(startIndex);
+    queueChanged.value++;
     await playAtIndex(startIndex);
   }
 
-  Future<void> playAtIndex(int index) async {
+  final queueChanged = ValueNotifier(0);
+  final repeat = ValueNotifier(false);
+  final shuffle = ValueNotifier(false);
+  // Original slot per queued occurrence, including duplicate tracks.
+  List<int>? _sourceOrder;
+
+  int _shuffleFrom(int current) {
+    final slots = List.generate(_queue.length, (i) => i)
+      ..removeAt(current)
+      ..shuffle()
+      ..insert(0, current);
+    _queue.setAll(0, [for (final slot in slots) _queue[slot]]);
+    _sourceOrder = slots;
+    return 0;
+  }
+
+  void toggleShuffle() {
+    final current = currentIndex.value;
+    if (current == null) return;
+    final order = _sourceOrder;
+    if (order == null) {
+      currentIndex.value = _shuffleFrom(current);
+    } else {
+      final slots = List.generate(order.length, (i) => i)
+        ..sort((a, b) => order[a].compareTo(order[b]));
+      _queue.setAll(0, [for (final slot in slots) _queue[slot]]);
+      _sourceOrder = null;
+      currentIndex.value = slots.indexOf(current);
+    }
+    shuffle.value = _sourceOrder != null;
+    queueChanged.value++;
+    savePlaybackState();
+  }
+
+  void toggleRepeat() {
+    repeat.value = !repeat.value;
+    savePlaybackState();
+  }
+
+  void moveTrack(int from, int to) {
+    final current = currentIndex.value;
+    if (current == null || from == to) return;
+    _queue.insert(to, _queue.removeAt(from));
+    final order = _sourceOrder;
+    if (order != null) order.insert(to, order.removeAt(from));
+    if (current == from) {
+      currentIndex.value = to;
+    } else if (from < current && to >= current) {
+      currentIndex.value = current - 1;
+    } else if (from > current && to <= current) {
+      currentIndex.value = current + 1;
+    }
+    queueChanged.value++;
+    savePlaybackState();
+  }
+
+  void removeTrack(int index) {
+    final current = currentIndex.value;
+    if (current == null) return;
+    _queue.removeAt(index);
+    _sourceOrder?.removeAt(index);
+    if (_queue.isEmpty) {
+      ++_selection;
+      _loading = _playWhenReady = false;
+      unawaited(_musicPlayerService.pause());
+      currentIndex.value = null;
+      currentTrack.value = null;
+      _currentAlbumCover.value = null;
+      _activeTrackDuration.value = _activeTrackPosition.value = Duration.zero;
+    } else if (index == current) {
+      playAtIndex(index.clamp(0, _queue.length - 1), autoplay: _playWhenReady);
+    } else if (index < current) {
+      currentIndex.value = current - 1;
+    }
+    queueChanged.value++;
+    savePlaybackState();
+  }
+
+  Future<void> playAtIndex(int index, {bool autoplay = true}) async {
     if (index < 0 || index >= _queue.length) return;
 
     final selection = ++_selection;
     _loading = true;
-    _playWhenReady = true;
+    _playWhenReady = autoplay;
     _lastSavedPositionSeconds = 0;
     // Update current index.
     _currentIndex.value = index;
@@ -250,7 +353,8 @@ class PlaybackRepository {
       await _musicPlayerService.selectTrack(track);
       if (selection != _selection) return;
       _loading = false;
-      if (_playWhenReady) play();
+      if (!_playWhenReady) return;
+      play();
       try {
         await _tracksRepository.recordTrackPlayed(track);
         if (selection == _selection) _currentTrack.value = track.clone();
@@ -276,7 +380,11 @@ class PlaybackRepository {
   void nextTrack() {
     if (_currentIndex.value == null) return;
     final nextIndex = _currentIndex.value! + 1;
-    if (nextIndex < _queue.length) playAtIndex(nextIndex);
+    if (nextIndex < _queue.length) {
+      playAtIndex(nextIndex);
+    } else if (repeat.value) {
+      playAtIndex(0);
+    }
   }
 
   void previousTrack() {
@@ -285,13 +393,18 @@ class PlaybackRepository {
     if (_activeTrackPosition.value.inSeconds <
         PlaybackConstants.REQUIRED_SECONDS_TO_GO_TO_PREVIOUS) {
       final prevIndex = _currentIndex.value! - 1;
-      if (prevIndex >= 0) playAtIndex(prevIndex);
+      if (prevIndex >= 0) {
+        playAtIndex(prevIndex);
+      } else if (repeat.value) {
+        playAtIndex(_queue.length - 1);
+      }
     } else {
       seek(Duration(seconds: 0));
     }
   }
 
   void play() {
+    if (currentTrack.value == null) return;
     _playWhenReady = true;
     if (!_loading) unawaited(_startPlayback(_selection));
   }

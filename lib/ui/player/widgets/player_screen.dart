@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'dart:typed_data';
 
@@ -191,6 +192,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
               ],
             ),
           ),
+          const QueueModes(),
           ValueListenableBuilder<TrackStatus>(
             valueListenable: viewModel.selectedTrackStatus,
             builder: (context, status, _) => IconButton.filledTonal(

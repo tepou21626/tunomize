@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'home_landing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -211,6 +212,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               duration: motionDuration(context),
               switchInCurve: Curves.easeOut,
               child: switch (_selectedIndex) {
+                4 => const QueueScreen(),
                 1 => const CollectionScreen(),
                 2 => const SettingsScreen(),
                 3 => PlaylistsScreen(

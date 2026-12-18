@@ -17,6 +17,10 @@ class PlaybackHandler extends BaseAudioHandler {
     const channel = MethodChannel('tunomize/widget');
     channel.setMethodCallHandler((call) async {
       switch (call.method) {
+        case 'shuffle':
+          _repository?.toggleShuffle();
+        case 'repeat':
+          _repository?.toggleRepeat();
         case 'previous':
           await skipToPrevious();
         case 'toggle':
@@ -36,11 +40,17 @@ class PlaybackHandler extends BaseAudioHandler {
       channel.invokeMethod<void>('update', {
         'title': item?.title,
         'artist': item?.artist,
-        'art': item?.artUri?.toFilePath(),
+        'art': item?.artUri?.toFilePath(windows: false),
         'playing': playbackState.value.playing,
+        if (_repository != null) ...{
+          'shuffle': _repository!.shuffle.value,
+          'repeat': _repository!.repeat.value,
+        },
       });
     }
 
+    _repository?.shuffle.addListener(publish);
+    _repository?.repeat.addListener(publish);
     mediaItem
         .map((item) => (item?.title, item?.artist, item?.artUri))
         .distinct()
@@ -132,7 +142,10 @@ class PlaybackHandler extends BaseAudioHandler {
   void _updateMetadata() {
     final repository = _repository!;
     final track = repository.currentTrack.value;
-    if (track == null) return;
+    if (track == null) {
+      mediaItem.add(null);
+      return;
+    }
     final duration = repository.activeTrackDuration.value;
     mediaItem.add(
       MediaItem(

@@ -29,6 +29,10 @@ class HomeLanding extends StatelessWidget {
         DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/
         Duration.millisecondsPerDay;
     final count = math.min(6, songs.length);
+    final picks = List.generate(
+      count,
+      (i) => songs[(day + i * songs.length ~/ count) % songs.length],
+    );
 
     Widget heading(String label, String action, int page) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 6),
@@ -63,9 +67,7 @@ class HomeLanding extends StatelessWidget {
                   for (var i = 0; i < count; i++)
                     Builder(
                       builder: (context) {
-                        final index =
-                            (day + i * songs.length ~/ count) % songs.length;
-                        final track = songs[index];
+                        final track = picks[i];
                         return SizedBox(
                           width:
                               (constraints.maxWidth - 10 * (columns - 1)) /
@@ -99,7 +101,7 @@ class HomeLanding extends StatelessWidget {
                                 Icons.play_arrow_rounded,
                                 color: colors.primary,
                               ),
-                              onTap: () => library.selectTrack(index),
+                              onTap: () => library.selectTrack(i, source: picks),
                             ),
                           ),
                         );

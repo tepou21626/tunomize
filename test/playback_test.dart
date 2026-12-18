@@ -54,11 +54,14 @@ class _Player extends Fake implements MusicPlayerService {
 }
 
 class _Storage extends Fake implements StorageService {
+  Map<String, dynamic>? state;
   @override
-  Future<Map<String, dynamic>?> loadPlaybackState() async => {
-    'queuePaths': ['a'],
-    'positionMilliseconds': 60000,
-  };
+  Future<Map<String, dynamic>?> loadPlaybackState() async =>
+      state ??
+      {
+        'queuePaths': ['a'],
+        'positionMilliseconds': 60000,
+      };
   @override
   void saveSelectedTrack(Track track) {}
   @override
@@ -67,6 +70,8 @@ class _Storage extends Fake implements StorageService {
     required int currentIndex,
     required int positionMilliseconds,
     required double volume,
+    bool repeat = false,
+    List<int>? sourceOrder,
   }) async {}
 }
 
@@ -111,6 +116,66 @@ void main() {
       player.stopped.complete();
       await player.events.close();
     });
+  });
+
+  test(
+    'queue edits preserve playback and shuffle restores source order',
+    () async {
+      final b = track.clone()..path = 'b';
+      final c = track.clone()..path = 'c';
+      await repo.setQueue([track, b, c], startIndex: 1);
+      repo.moveTrack(0, 2);
+      expect(repo.currentIndex.value, 0);
+      repo.moveTrack(0, 1);
+      repo.toggleShuffle();
+      expect(repo.queue.first.path, 'b');
+      repo.toggleShuffle();
+      expect(repo.queue.map((t) => t.path), ['c', 'b', 'a']);
+      repo.removeTrack(0);
+      expect(repo.currentIndex.value, 0);
+      expect(player.starts, 1);
+      repo.pause();
+      repo.removeTrack(0);
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.currentTrack.value?.path, 'a');
+      expect(player.starts, 1);
+      repo.removeTrack(0);
+      expect(repo.currentTrack.value, isNull);
+      expect(repo.queue, isEmpty);
+    },
+  );
+
+  test('restores shuffled queue and repeat without autoplay', () async {
+    final b = track.clone()..path = 'b';
+    final storage = _Storage();
+    final restored = PlaybackRepository(
+      fileService: _Files(),
+      musicPlayerService: player,
+      storageService: storage,
+      tracksRepository: _Tracks(),
+      playlistsRepository: _Playlists(),
+    );
+    storage.state = {
+      'queuePaths': ['b', 'a'],
+      'sourceOrder': [1, 0],
+      'repeat': true,
+    };
+    await restored.restoreLastTrack([track, b]);
+    expect(restored.repeat.value, isTrue);
+    expect(restored.shuffle.value, isTrue);
+    expect(restored.currentTrack.value?.path, 'b');
+    restored.toggleShuffle();
+    expect(restored.currentIndex.value, 1);
+    expect(player.starts, 0);
+  });
+
+  test('repeat wraps after natural completion', () async {
+    await repo.setQueue([track, track.clone()..path = 'b'], startIndex: 1);
+    repo.toggleRepeat();
+    player.events.add(PlayerState(true, ProcessingState.completed));
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.currentIndex.value, 0);
+    expect(player.starts, 2);
   });
 
   test('Android artwork follows the cover and Exit closes playback', () async {
@@ -182,6 +247,10 @@ void main() {
     expect(updates.last['playing'], isFalse);
     await press('toggle');
     expect(updates.last['playing'], isTrue);
+    await press('shuffle');
+    expect(updates.last['shuffle'], true);
+    await press('repeat');
+    expect(updates.last['repeat'], true);
     await press('next');
     expect(updates.last['title'], 'Second');
     await press('previous');

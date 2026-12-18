@@ -10,8 +10,9 @@ import 'package:tunomize/ui/core/track_artwork_widget.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 class TrackListItemWidget extends StatefulWidget {
-  const TrackListItemWidget({super.key, required this.trackIndex});
+  const TrackListItemWidget({super.key, this.onPlay, required this.trackIndex});
 
+  final VoidCallback? onPlay;
   final int trackIndex;
 
   @override
@@ -46,7 +47,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
               shadowColor: const Color(0x0C30215F),
               child: InkWell(
                 borderRadius: BorderRadius.circular(18),
-                onTap: () => viewModel.selectTrack(widget.trackIndex),
+                onTap: widget.onPlay ?? () => viewModel.selectTrack(widget.trackIndex),
                 child: SongRowContent(
                   track: track,
                   leading: TrackArtworkWidget(

@@ -21,6 +21,8 @@ class StorageService {
     required int currentIndex,
     required int positionMilliseconds,
     required double volume,
+    bool repeat = false,
+    List<int>? sourceOrder,
   }) => _storage.setString(
     StorageConstants.PLAYBACK_STATE,
     jsonEncode({
@@ -28,6 +30,8 @@ class StorageService {
       'currentIndex': currentIndex,
       'positionMilliseconds': positionMilliseconds,
       'volume': volume,
+      'repeat': repeat,
+      'sourceOrder': sourceOrder,
     }),
   );
 
