@@ -5,6 +5,24 @@ import 'dart:io';
 import 'package:provider/provider.dart';
 import 'package:tunomize/ui/settings/settings_view_model.dart';
 
+// The library scanner uses dart:io paths. Android's external storage picker
+// returns a tree URI with a decoded document ID such as "primary:Music".
+String musicDirectoryPath(Uri folder) {
+  if (folder.scheme == 'file') return folder.toFilePath();
+  if (folder.authority == 'com.android.externalstorage.documents' &&
+      folder.pathSegments.length == 2 &&
+      folder.pathSegments.first == 'tree') {
+    final id = folder.pathSegments.last;
+    final separator = id.indexOf(':');
+    if (separator > 0) {
+      final volume = id.substring(0, separator);
+      final root = volume == 'primary' ? '/storage/emulated/0' : '/storage/$volume';
+      return '$root/${id.substring(separator + 1)}';
+    }
+  }
+  throw UnsupportedError('The selected folder has no local path.');
+}
+
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -107,12 +125,12 @@ class _GeneralSettings extends StatelessWidget {
               icon: const Icon(Icons.folder_open),
               onPressed: () async {
                 try {
-                  final folder = await FilePicker.platform.getDirectoryPath();
+                  final folder = await FilePicker.pickDirectory();
                   if (folder != null && dialogContext.mounted) {
-                    controller.text = folder;
+                    controller.text = musicDirectoryPath(folder);
                   }
                 } catch (_) {
-                  if (!dialogContext.mounted) return;
+                  if (!dialogContext.mounted || !context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Could not open the folder. Enter its path manually.')),
                   );

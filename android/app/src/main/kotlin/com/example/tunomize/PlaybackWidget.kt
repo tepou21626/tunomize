@@ -1,0 +1,125 @@
+package com.example.tunomize
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.widget.RemoteViews
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
+
+// Keep controls connected to the audio engine even while the activity is hidden.
+class PlaybackWidgetPlugin : FlutterPlugin {
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        val context = binding.applicationContext
+        PlaybackWidget.channel = MethodChannel(binding.binaryMessenger, "tunomize/widget").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "update") {
+                    PlaybackWidget.update(context, call.arguments as Map<*, *>)
+                    result.success(null)
+                } else result.notImplemented()
+            }
+        }
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        PlaybackWidget.channel?.setMethodCallHandler(null)
+        PlaybackWidget.channel = null
+        PlaybackWidget.update(binding.applicationContext, emptyMap<String, Any>())
+    }
+}
+
+class PlaybackWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        render(context)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            "previous", "toggle", "next", "exit" -> {
+                val engine = channel
+                if (engine == null || state["title"] == null) render(context)
+                else engine.invokeMethod(intent.action!!, null)
+            }
+            else -> super.onReceive(context, intent)
+        }
+    }
+
+    companion object {
+        var channel: MethodChannel? = null
+        private var state: Map<*, *> = emptyMap<String, Any>()
+        private val decoder = Executors.newSingleThreadExecutor()
+        private var artPath: String? = null
+        private var art: Bitmap? = null
+
+        fun update(context: Context, data: Map<*, *>) {
+            state = data
+            render(context)
+        }
+
+        private fun render(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, PlaybackWidget::class.java))
+            if (ids.isEmpty()) return
+            val path = state["art"] as? String
+            if (artPath != path) {
+                artPath = path
+                art = null
+                if (path != null) decoder.execute {
+                    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, options)
+                    if (options.outWidth <= 0 || options.outHeight <= 0) return@execute
+                    options.inJustDecodeBounds = false
+                    // BitmapFactory can leave inSampleSize at zero after a bounds-only decode.
+                    val longestSide = maxOf(options.outWidth, options.outHeight)
+                    var sampleSize = 1
+                    while (longestSide / sampleSize > 480) sampleSize *= 2
+                    options.inSampleSize = sampleSize
+                    val bitmap = BitmapFactory.decodeFile(path, options)
+                    Handler(Looper.getMainLooper()).post {
+                        if (artPath == path) {
+                            art = bitmap
+                            render(context)
+                        }
+                    }
+                }
+            }
+
+            val views = RemoteViews(context.packageName, R.layout.playback_widget)
+            val title = state["title"] as? String
+            val playing = state["playing"] == true
+            val visibility = if (title == null) View.GONE else View.VISIBLE
+            views.setViewVisibility(R.id.widget_controls, visibility)
+            views.setViewVisibility(R.id.widget_exit, visibility)
+            views.setTextViewText(R.id.widget_title, title ?: context.getString(R.string.widget_open))
+            views.setTextViewText(R.id.widget_artist, state["artist"] as? String)
+            views.setImageViewBitmap(R.id.widget_art, art)
+            views.setImageViewResource(R.id.widget_play,
+                if (playing) R.drawable.widget_pause else R.drawable.widget_play)
+            views.setContentDescription(R.id.widget_play, context.getString(
+                if (playing) R.string.widget_pause else R.string.widget_play))
+            val open = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            views.setOnClickPendingIntent(R.id.widget_root,
+                PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE))
+            fun bind(id: Int, action: String) {
+                val intent = Intent(context, PlaybackWidget::class.java).setAction(action)
+                views.setOnClickPendingIntent(id,
+                    PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+            }
+            bind(R.id.widget_previous, "previous")
+            bind(R.id.widget_play, "toggle")
+            bind(R.id.widget_next, "next")
+            bind(R.id.widget_exit, "exit")
+            manager.updateAppWidget(ids, views)
+        }
+    }
+}

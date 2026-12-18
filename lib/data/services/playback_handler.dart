@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/data/services/music_player_service.dart';
@@ -7,13 +10,54 @@ import 'package:tunomize/data/services/music_player_service.dart';
 class PlaybackHandler extends BaseAudioHandler {
   PlaybackRepository? _repository;
   bool _stopped = true;
+  File? _artwork;
+  String? _artworkTrack;
+
+  void connectHomeWidget() {
+    const channel = MethodChannel('tunomize/widget');
+    channel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'previous':
+          await skipToPrevious();
+        case 'toggle':
+          await (playbackState.value.playing ? pause() : play());
+        case 'next':
+          await skipToNext();
+        case 'exit':
+          await customAction('exit');
+        default:
+          throw MissingPluginException(call.method);
+      }
+    });
+
+    // Position updates don't change the widget. Only send visible changes.
+    void publish() {
+      final item = mediaItem.value;
+      channel.invokeMethod<void>('update', {
+        'title': item?.title,
+        'artist': item?.artist,
+        'art': item?.artUri?.toFilePath(),
+        'playing': playbackState.value.playing,
+      });
+    }
+
+    mediaItem
+        .map((item) => (item?.title, item?.artist, item?.artUri))
+        .distinct()
+        .listen((_) => publish());
+    playbackState
+        .map((state) => state.playing)
+        .distinct()
+        .listen((_) => publish());
+  }
 
   void attach(PlaybackRepository repository, MusicPlayerService player) {
     _repository = repository;
     repository.currentTrack.addListener(_updateMetadata);
     repository.activeTrackDuration.addListener(_updateMetadata);
     repository.activeTrackPosition.addListener(_checkPosition);
-    _updateMetadata();
+    repository.currentAlbumCover.addListener(_updateArtwork);
+    _updateArtwork();
     player.playerStateStream.listen((state) {
       final playing =
           state.playing && state.processingState != ProcessingState.completed;
@@ -25,7 +69,11 @@ class PlaybackHandler extends BaseAudioHandler {
             MediaControl.skipToPrevious,
             playing ? MediaControl.pause : MediaControl.play,
             MediaControl.skipToNext,
-            MediaControl.stop,
+            MediaControl.custom(
+              androidIcon: 'drawable/ic_exit',
+              label: 'Exit',
+              name: 'exit',
+            ),
           ],
           androidCompactActionIndices: const [0, 1, 2],
           systemActions: const {MediaAction.seek},
@@ -43,6 +91,44 @@ class PlaybackHandler extends BaseAudioHandler {
     });
   }
 
+  Future<void> _updateArtwork() async {
+    final repository = _repository!;
+    final previous = _artwork;
+    _artwork = null;
+    _updateMetadata();
+    final bytes = repository.currentAlbumCover.value;
+    final path = repository.currentTrack.value?.path;
+    if (previous != null) await _discard(previous);
+    if (bytes == null || bytes.isEmpty || path == null) return;
+
+    // Android caches bitmaps by URI, so each cover needs a distinct file.
+    final file = File(
+      '${Directory.systemTemp.path}/tunomize-${DateTime.now().microsecondsSinceEpoch}.art',
+    );
+    try {
+      await file.writeAsBytes(bytes);
+    } on FileSystemException {
+      await _discard(file);
+      return;
+    }
+    if (repository.currentTrack.value?.path != path ||
+        repository.currentAlbumCover.value != bytes) {
+      await _discard(file);
+      return;
+    }
+    _artwork = file;
+    _artworkTrack = path;
+    _updateMetadata();
+  }
+
+  Future<void> _discard(File file) async {
+    try {
+      await file.delete();
+    } on FileSystemException {
+      // The system can evict temporary files at any time.
+    }
+  }
+
   void _updateMetadata() {
     final repository = _repository!;
     final track = repository.currentTrack.value;
@@ -54,6 +140,7 @@ class PlaybackHandler extends BaseAudioHandler {
         title: track.title,
         artist: track.artist,
         album: track.album,
+        artUri: track.path == _artworkTrack ? _artwork?.uri : null,
         duration: duration > Duration.zero ? duration : track.duration,
       ),
     );
@@ -83,6 +170,16 @@ class PlaybackHandler extends BaseAudioHandler {
   Future<void> skipToNext() async => _repository?.nextTrack();
   @override
   Future<void> skipToPrevious() async => _repository?.previousTrack();
+
+  @override
+  Future<dynamic> customAction(
+    String name, [
+    Map<String, dynamic>? extras,
+  ]) async {
+    if (name != 'exit') return super.customAction(name, extras);
+    await stop();
+    await SystemNavigator.pop();
+  }
 
   @override
   Future<void> stop() async {

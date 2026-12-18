@@ -92,6 +92,7 @@ Future<void> main() async {
               playbackRepository,
               context.read<MusicPlayerService>(),
             );
+            handler?.connectHomeWidget();
             tracksRepository.initialized.then((_) async {
               await playlistsRepository.refreshMostPlayed();
               await playbackRepository.restoreLastTrack(tracksRepository.tracks);
