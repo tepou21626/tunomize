@@ -186,6 +186,18 @@ void main() {
     expect(updates.last['title'], 'Second');
     await press('previous');
     expect(updates.last['title'], 'A');
+
+    final platformCalls = <String>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      platformCalls.add(call.method);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await press('exit');
+    expect(updates.last['playing'], isFalse);
+    expect(platformCalls, contains('SystemNavigator.pop'));
   });
 
   test('Android controls share the app queue and playback state', () async {
