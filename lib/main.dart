@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +12,7 @@ import 'package:tunomize/data/repositories/tracks_repository.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/data/services/music_player_service.dart';
+import 'package:tunomize/data/services/playback_handler.dart';
 import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
@@ -17,8 +21,20 @@ import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 import 'ui/home/widgets/home_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   JustAudioMediaKit.ensureInitialized();
+
+  final handler = Platform.isAndroid
+      ? await AudioService.init(
+          builder: PlaybackHandler.new,
+          config: const AudioServiceConfig(
+            androidNotificationChannelId: 'com.example.tunomize.playback',
+            androidNotificationChannelName: 'Music playback',
+            androidStopForegroundOnPause: false,
+          ),
+        )
+      : null;
 
   runApp(
     MultiProvider(
@@ -71,6 +87,10 @@ void main() {
               storageService: context.read<StorageService>(),
               tracksRepository: tracksRepository,
               playlistsRepository: playlistsRepository,
+            );
+            handler?.attach(
+              playbackRepository,
+              context.read<MusicPlayerService>(),
             );
             tracksRepository.initialized.then((_) async {
               await playlistsRepository.refreshMostPlayed();

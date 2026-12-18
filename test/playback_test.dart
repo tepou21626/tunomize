@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'package:audio_service/audio_service.dart';
+import 'package:tunomize/data/services/playback_handler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -107,6 +109,35 @@ void main() {
       player.stopped.complete();
       await player.events.close();
     });
+  });
+
+  test('Android controls share the app queue and playback state', () async {
+    final handler = PlaybackHandler()..attach(repo, player);
+    await repo.setQueue([track, track.clone()..path = 'b']);
+    expect(handler.mediaItem.value?.title, 'A');
+    expect(handler.playbackState.value.playing, isTrue);
+    await handler.onTaskRemoved();
+    expect(vm.selectedTrackStatus.value, TrackStatus.PLAYING);
+    await handler.pause();
+    expect(vm.selectedTrackStatus.value, TrackStatus.PAUSED);
+    await handler.seek(const Duration(seconds: 5));
+    expect(
+      handler.playbackState.value.updatePosition,
+      const Duration(seconds: 5),
+    );
+    await handler.play();
+    await handler.skipToNext();
+    await Future<void>.delayed(Duration.zero);
+    expect(handler.mediaItem.value?.id, 'b');
+    await handler.skipToPrevious();
+    await Future<void>.delayed(Duration.zero);
+    expect(handler.mediaItem.value?.id, 'a');
+    await handler.stop();
+    expect(vm.selectedTrackStatus.value, TrackStatus.PAUSED);
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
   });
 
   test(
