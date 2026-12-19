@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'package:tunomize/ui/core/album_accent.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
 
 import 'package:tunomize/ui/core/desktop_hover.dart';
@@ -10,6 +12,8 @@ import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/core/track_artwork_widget.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
+import 'package:tunomize/ui/playlists/widgets/system_playlist_icon.dart';
+import 'package:tunomize/ui/playlists/widgets/playlist_artwork.dart';
 
 class HomeLanding extends StatelessWidget {
   const HomeLanding({
@@ -122,16 +126,9 @@ class HomeLanding extends StatelessWidget {
               DesktopHover.item(
                 child: ActionChip(
                   mouseCursor: windowsClickCursor,
-                  avatar: Icon(
-                    list.isLikedSongs
-                        ? Icons.favorite_rounded
-                        : list.isMostPlayed
-                        ? Icons.local_fire_department_rounded
-                        : list.isMostRecent
-                        ? Icons.history_rounded
-                        : Icons.queue_music_rounded,
-                    color: colors.primary,
-                  ),
+                  avatar: list.isSystemPlaylist
+                      ? SystemPlaylistIcon(list, compact: true)
+                      : PlaylistArtwork(list, size: 20),
                   label: Text(list.name, overflow: TextOverflow.ellipsis),
                   onPressed: () => onPlaylist(list.id),
                 ),
@@ -151,6 +148,29 @@ class _Spotlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final player = context.watch<PlayerViewModel>();
+    return ValueListenableBuilder(
+      valueListenable: player.selectedAlbumCover,
+      builder: (context, cover, _) => FutureBuilder<Color?>(
+        future: cover == null || cover.isEmpty ? null : coverColor(cover),
+        builder: (context, snapshot) => _banner(
+          context,
+          player,
+          cover,
+          snapshot.connectionState == ConnectionState.none
+              ? null
+              : snapshot.data,
+        ),
+      ),
+    );
+  }
+
+  Widget _banner(
+    BuildContext context,
+    PlayerViewModel player,
+    Uint8List? cover,
+    Color? accent,
+  ) {
+    final theme = Theme.of(context).colorScheme;
     final songs = library.tracks;
     final empty = songs.isEmpty;
     return ValueListenableBuilder(
@@ -159,7 +179,30 @@ class _Spotlight extends StatelessWidget {
         valueListenable: player.selectedTrackStatus,
         builder: (context, status, _) {
           final playing = track != null && status == TrackStatus.PLAYING;
-          final cover = player.selectedAlbumCover.value;
+          final tint = track == null ? null : accent;
+          final light = tint != null && tint.computeLuminance() > .179;
+          final colors = tint == null
+              ? theme
+              : theme.copyWith(
+                  primary: tint,
+                  onPrimary: light ? Colors.black : Colors.white,
+                  primaryContainer: light ? Colors.black87 : Colors.white,
+                );
+          final end = tint == null
+              ? (playing ? colors.tertiary : colors.secondary)
+              : Color.lerp(tint, light ? Colors.white : Colors.black, .36)!;
+          Widget playTarget(Widget child) => track == null
+              ? child
+              : InkWell(
+                  onTap: () {
+                    if (player.selectedTrackStatus.value ==
+                        TrackStatus.PAUSED) {
+                      player.toggleTrackStatus();
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: child,
+                );
           return AnimatedContainer(
             duration: motionDuration(context, 500),
             clipBehavior: Clip.antiAlias,
@@ -168,17 +211,11 @@ class _Spotlight extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: playing
-                    ? const [
-                        Color(0xff30175f),
-                        Color(0xff6041c4),
-                        Color(0xffca568d),
-                      ]
-                    : const [
-                        Color(0xff211741),
-                        Color(0xff5036a4),
-                        Color(0xff346e93),
-                      ],
+                colors: [
+                  colors.primary,
+                  Color.lerp(colors.primary, end, .4)!,
+                  end,
+                ],
               ),
             ),
             child: Stack(
@@ -191,7 +228,7 @@ class _Spotlight extends StatelessWidget {
                     heightFactor: .83,
                     child: PlaybackWave(
                       playing: playing,
-                      color: Colors.white.withValues(alpha: .14),
+                      color: colors.onPrimary.withValues(alpha: .14),
                     ),
                   ),
                 ),
@@ -212,8 +249,8 @@ class _Spotlight extends StatelessWidget {
                                       : playing
                                       ? 'NOW PLAYING'
                                       : 'PAUSED',
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: colors.onPrimary,
                                     fontWeight: FontWeight.w800,
                                     fontSize: 11,
                                     letterSpacing: 2,
@@ -231,40 +268,36 @@ class _Spotlight extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        track?.title ??
-                                            (empty
-                                                ? 'Your music starts here'
-                                                : 'Find your next song'),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: side < 100 ? 24 : 34,
-                                          height: 1.1,
+                                      playTarget(
+                                        Text(
+                                          track?.title ??
+                                              (empty
+                                                  ? 'Your music starts here'
+                                                  : 'Find your next song'),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: colors.onPrimary,
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: side < 100 ? 24 : 34,
+                                            height: 1.1,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 6),
                                       if (track != null)
                                         Theme(
                                           data: Theme.of(context).copyWith(
-                                            colorScheme: Theme.of(context)
-                                                .colorScheme
-                                                .copyWith(
-                                                  primary: const Color(
-                                                    0xffffd6ee,
-                                                  ),
-                                                  tertiary: Colors.white,
-                                                  surface: const Color(
-                                                    0xff30175f,
-                                                  ),
-                                                ),
+                                            colorScheme: colors.copyWith(
+                                              primary: colors.primaryContainer,
+                                              tertiary: colors.onPrimary,
+                                              surface: colors.primary,
+                                            ),
                                           ),
                                           child: SongMetadata(
                                             track: track,
-                                            textStyle: const TextStyle(
-                                              color: Colors.white,
+                                            textStyle: TextStyle(
+                                              color: colors.onPrimary,
                                               fontSize: 15,
                                             ),
                                           ),
@@ -276,8 +309,8 @@ class _Spotlight extends StatelessWidget {
                                               : '${songs.length} ${songs.length == 1 ? "song" : "songs"} in your library'),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Colors.white,
+                                          style: TextStyle(
+                                            color: colors.onPrimary,
                                             fontSize: 15,
                                           ),
                                         ),
@@ -287,8 +320,8 @@ class _Spotlight extends StatelessWidget {
                                 const SizedBox(height: 18),
                                 FilledButton.icon(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xff422794),
+                                    backgroundColor: colors.onPrimary,
+                                    foregroundColor: colors.primary,
                                   ),
                                   onPressed: track != null
                                       ? player.toggleTrackStatus
@@ -319,45 +352,47 @@ class _Spotlight extends StatelessWidget {
                           ),
                           if (track != null && constraints.maxWidth >= 270) ...[
                             const SizedBox(width: 14),
-                            AnimatedScale(
-                              duration: motionDuration(context, 420),
-                              curve: Curves.easeOutCubic,
-                              scale: playing ? 1 : .9,
-                              child: Container(
-                                width: side,
-                                height: side,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xff30215f),
-                                  borderRadius: BorderRadius.circular(18),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Colors.black26,
-                                      blurRadius: 18,
-                                      offset: Offset(0, 8),
-                                    ),
-                                  ],
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: AnimatedSwitcher(
-                                  duration: motionDuration(context, 400),
-                                  child: cover == null || cover.isEmpty
-                                      ? const Icon(
-                                          Icons.album_rounded,
-                                          color: Colors.white70,
-                                          size: 64,
-                                        )
-                                      : Image.memory(
-                                          cover,
-                                          key: ObjectKey(cover),
-                                          width: side,
-                                          height: side,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) => const Icon(
+                            playTarget(
+                              AnimatedScale(
+                                duration: motionDuration(context, 420),
+                                curve: Curves.easeOutCubic,
+                                scale: playing ? 1 : .9,
+                                child: Container(
+                                  width: side,
+                                  height: side,
+                                  decoration: BoxDecoration(
+                                    color: colors.primaryContainer,
+                                    borderRadius: BorderRadius.circular(18),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Colors.black26,
+                                        blurRadius: 18,
+                                        offset: Offset(0, 8),
+                                      ),
+                                    ],
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: AnimatedSwitcher(
+                                    duration: motionDuration(context, 400),
+                                    child: cover == null || cover.isEmpty
+                                        ? Icon(
                                             Icons.album_rounded,
-                                            color: Colors.white70,
+                                            color: colors.onPrimaryContainer,
                                             size: 64,
+                                          )
+                                        : Image.memory(
+                                            cover,
+                                            key: ObjectKey(cover),
+                                            width: side,
+                                            height: side,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, _, _) => Icon(
+                                              Icons.album_rounded,
+                                              color: colors.onPrimaryContainer,
+                                              size: 64,
+                                            ),
                                           ),
-                                        ),
+                                  ),
                                 ),
                               ),
                             ),

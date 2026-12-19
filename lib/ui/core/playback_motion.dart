@@ -6,21 +6,38 @@ Duration motionDuration(BuildContext context, [int ms = 260]) =>
     ? Duration.zero
     : Duration(milliseconds: ms);
 
-class PlaybackWave extends StatefulWidget {
+class PlaybackWave extends StatelessWidget {
   const PlaybackWave({super.key, required this.playing, required this.color});
   final bool playing;
   final Color color;
 
   @override
-  State<PlaybackWave> createState() => _PlaybackWaveState();
+  Widget build(BuildContext context) => PlaybackCanvas(
+    playing: playing,
+    period: const Duration(seconds: 2),
+    painter: (phase) => _Bars(phase, color),
+  );
 }
 
-class _PlaybackWaveState extends State<PlaybackWave>
+/// Freezes at the current frame when paused, without rebuilding the UI on ticks.
+class PlaybackCanvas extends StatefulWidget {
+  const PlaybackCanvas({
+    super.key,
+    required this.playing,
+    required this.period,
+    required this.painter,
+  });
+  final bool playing;
+  final Duration period;
+  final CustomPainter Function(Animation<double>) painter;
+
+  @override
+  State<PlaybackCanvas> createState() => _PlaybackCanvasState();
+}
+
+class _PlaybackCanvasState extends State<PlaybackCanvas>
     with SingleTickerProviderStateMixin {
-  late final _phase = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 2),
-  );
+  late final _phase = AnimationController(vsync: this, duration: widget.period);
 
   void _sync() {
     final animate = widget.playing && !MediaQuery.disableAnimationsOf(context);
@@ -35,9 +52,13 @@ class _PlaybackWaveState extends State<PlaybackWave>
   }
 
   @override
-  void didUpdateWidget(PlaybackWave oldWidget) {
+  void didUpdateWidget(PlaybackCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.playing != widget.playing) _sync();
+    if (oldWidget.period != widget.period) {
+      _phase.stop();
+      _phase.duration = widget.period;
+    }
+    _sync();
   }
 
   @override
@@ -48,7 +69,7 @@ class _PlaybackWaveState extends State<PlaybackWave>
 
   @override
   Widget build(BuildContext context) =>
-      RepaintBoundary(child: CustomPaint(painter: _Bars(_phase, widget.color)));
+      RepaintBoundary(child: CustomPaint(painter: widget.painter(_phase)));
 }
 
 class _Bars extends CustomPainter {

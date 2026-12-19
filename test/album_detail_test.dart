@@ -29,6 +29,10 @@ class _Collection extends Fake
 
   @override
   final tracks = <Track>[];
+  @override
+  final albums = <Album>[];
+  @override
+  final artists = <Artist>[];
   final images = <String, Uint8List>{};
   @override
   Album? albumByName(String name) => null;
@@ -57,6 +61,58 @@ void main() {
             (accent.computeLuminance() + .05) /
             (background.computeLuminance() + .05);
         expect(ratio >= 4.5 || ratio <= 1 / 4.5, isTrue);
+      }
+    },
+  );
+
+  testWidgets(
+    'related covers include untagged songs and saved album and artist images',
+    (tester) async {
+      final library = _Collection();
+      final song = Track(
+        title: 'Untagged',
+        artist: '',
+        path: 'one',
+        duration: Duration.zero,
+      );
+      final tagged = Track(
+        title: 'Tagged',
+        artist: 'Singer',
+        album: 'Album',
+        path: 'two',
+        duration: Duration.zero,
+      );
+      library.tracks.addAll([song, tagged]);
+      await tester.runAsync(() async {
+        library.images[song.path] = await cover(Colors.red);
+        library.albums.add(
+          Album(
+            name: 'Album',
+            songs: [tagged],
+            image: await cover(Colors.blue),
+          ),
+        );
+        library.artists.add(
+          Artist(
+            name: 'Singer',
+            songs: [tagged],
+            image: await cover(Colors.green),
+          ),
+        );
+      });
+      await tester.pumpWidget(
+        ListenableProvider<CollectionViewModel>.value(
+          value: library,
+          child: MaterialApp(
+            home: Scaffold(body: ArtworkPicker(relatedTracks: library.tracks)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Related'), findsOneWidget);
+      expect(find.text('Other artwork'), findsNothing);
+      for (final label in ['Untagged', 'Album', 'Singer']) {
+        expect(find.byTooltip(label), findsOneWidget);
       }
     },
   );

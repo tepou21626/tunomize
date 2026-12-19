@@ -65,6 +65,12 @@ class _PlayerBackgroundState extends State<PlayerBackground> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final accent = _accent;
+    final start = accent == null
+        ? colors.primaryContainer
+        : Color.lerp(colors.surface, accent, .32)!;
+    final end = accent == null
+        ? colors.secondaryContainer
+        : Color.lerp(colors.surface, accent, .13)!;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -79,18 +85,16 @@ class _PlayerBackgroundState extends State<PlayerBackground> {
           width: double.infinity,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: accent == null
-                  ? [colors.primaryContainer, colors.secondaryContainer]
-                  : [
-                      Color.lerp(colors.surface, accent, .32)!,
-                      Color.lerp(colors.surface, accent, .13)!,
-                    ],
+              colors: [
+                start.withValues(alpha: .76),
+                end.withValues(alpha: .62),
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: .16),
+                color: Colors.black.withValues(alpha: .07),
                 blurRadius: 22,
                 offset: const Offset(0, 7),
               ),
@@ -98,7 +102,10 @@ class _PlayerBackgroundState extends State<PlayerBackground> {
           ),
           child: ColoredBox(
             color: Colors.white.withValues(alpha: .09 * t),
-            child: Transform.translate(offset: Offset(0, -4 * t), child: child),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 4 * t),
+              child: child,
+            ),
           ),
         ),
       ),

@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 import 'dart:io';
+import 'package:tunomize/data/repositories/playlists_repository.dart';
+import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
@@ -32,6 +34,42 @@ class _Folders extends Fake implements StorageService {
 
 void main() {
   sqfliteFfiInit();
+  test('playlist artwork survives track changes, rename and reload', () async {
+    final service = _TestDatabase();
+    final db = await service.database;
+    addTearDown(db.close);
+    await service.createTables(db, 10);
+    final repo = PlaylistsRepository(
+      databaseService: service,
+      tracks: () => [],
+    );
+    addTearDown(repo.dispose);
+    await repo.create('Mix');
+    final mix = repo.playlists.last;
+    final image = Uint8List(2600000)..last = 42;
+    await expectLater(
+      repo.saveArtwork(repo.playlists.first, image),
+      throwsStateError,
+    );
+    await repo.saveArtwork(mix, image);
+    await repo.addTrack(
+      mix,
+      Track(
+        title: 'Song',
+        artist: '',
+        duration: Duration.zero,
+        path: 'song.mp3',
+      ),
+    );
+    await repo.rename(repo.playlists.last, 'Road trip');
+    expect(repo.playlists.last.image, same(image));
+    await repo.initialize();
+    final saved = repo.playlists.singleWhere((p) => p.id == mix.id);
+    expect(saved.name, 'Road trip');
+    expect(saved.trackPaths, ['song.mp3']);
+    expect(saved.image!.length, image.length);
+    expect(saved.image!.last, 42);
+  });
   test('old files get import dates only on addition and re-addition', () async {
     final service = _TestDatabase();
     final db = await service.database;

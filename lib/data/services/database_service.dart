@@ -35,7 +35,7 @@ class DatabaseService {
     return factory.openDatabase(
       '$directory${Platform.pathSeparator}tunomize.db',
       options: OpenDatabaseOptions(
-        version: 9,
+        version: 10,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -70,6 +70,9 @@ class DatabaseService {
           }
           if (oldVersion < 7) await migrateLibraryDates(db);
           if (oldVersion < 9) await db.execute(_artTable);
+          if (oldVersion >= 5 && oldVersion < 10) {
+            await db.execute('ALTER TABLE playlists ADD COLUMN image BLOB');
+          }
           if (oldVersion < 8) await fillMissingAddedDates(db);
         },
       ),
@@ -156,8 +159,30 @@ class DatabaseService {
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLIST_TRACKS_TABLE);
   }
 
-  Future<List<Map<String, Object?>>> getPlaylists() async =>
-      (await database).query('playlists', orderBy: 'id');
+  Future<List<Map<String, Object?>>> getPlaylists() async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      'SELECT id, name, image IS NOT NULL AS hasImage FROM playlists ORDER BY id',
+    );
+    return [
+      for (final row in rows)
+        {
+          ...row,
+          if (row['hasImage'] == 1)
+            'image': await _readImage(db, 'playlists', row['id'] as int),
+        },
+    ];
+  }
+
+  Future<void> savePlaylistArtwork(int id, Uint8List image) async {
+    await (await database).update(
+      'playlists',
+      {'image': image},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<List<String>> getPlaylistTrackPaths(int id) async {
     final rows = await (await database).query(
       'playlist_tracks',
@@ -277,9 +302,13 @@ class DatabaseService {
   Future<Uint8List?> _readImage(
     DatabaseExecutor db,
     String table,
-    String name,
+    Object name,
   ) async {
-    final column = table == 'trackArtwork' ? 'path' : 'name';
+    final column = switch (table) {
+      'trackArtwork' => 'path',
+      'playlists' => 'id',
+      _ => 'name',
+    };
     const size = 256 * 1024;
     final bytes = BytesBuilder(copy: false);
     while (true) {

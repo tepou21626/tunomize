@@ -11,9 +11,11 @@ class IndexedScroll extends StatefulWidget {
     required this.extent,
     required this.count,
     required this.label,
+    this.leadingExtent,
     required this.builder,
   });
   final double extent;
+  final double Function()? leadingExtent;
   final int count;
   final String Function(int) label;
   final Widget Function(ScrollController) builder;
@@ -110,7 +112,11 @@ class _IndexedScrollState extends State<IndexedScroll> {
                                   widthFactor: 1,
                                   child: Text(
                                     widget.label(
-                                      (pos.pixels / widget.extent)
+                                      ((pos.pixels -
+                                                  (widget.leadingExtent
+                                                          ?.call() ??
+                                                      0)) /
+                                              widget.extent)
                                           .floor()
                                           .clamp(0, widget.count - 1),
                                     ),

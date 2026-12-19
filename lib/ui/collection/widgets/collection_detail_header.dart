@@ -15,18 +15,41 @@ class CollectionDetailHeader extends StatelessWidget {
     required this.songs,
     required this.onBack,
     required this.onEdit,
-  });
+  }) : isPlaylist = false;
+
+  const CollectionDetailHeader.playlist({
+    super.key,
+    required this.name,
+    required this.artwork,
+    required this.songs,
+    required this.onBack,
+    this.onEdit,
+  }) : isArtist = false,
+       isPlaylist = true;
 
   final String name;
   final bool isArtist;
+  final bool isPlaylist;
   final Widget artwork;
   final List<Track> songs;
   final VoidCallback onBack;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
 
-  Widget _editable(Widget child) => isArtist
-      ? ArtistEditActionWidget(artistName: name, child: child)
-      : AlbumEditActionWidget(albumName: name, child: child);
+  Widget _editable(Widget child) {
+    if (isPlaylist) {
+      if (onEdit == null) return child;
+      return Tooltip(
+        message: 'Edit playlist artwork',
+        child: InkWell(
+          onTap: onEdit,
+          child: DesktopHover(child: child),
+        ),
+      );
+    }
+    return isArtist
+        ? ArtistEditActionWidget(artistName: name, child: child)
+        : AlbumEditActionWidget(albumName: name, child: child);
+  }
 
   String get _summary {
     final total = songs.fold(Duration.zero, (sum, song) => sum + song.duration);
@@ -84,7 +107,11 @@ class CollectionDetailHeader extends StatelessWidget {
             child: Row(
               children: [
                 IconButton.filledTonal(
-                  tooltip: isArtist ? 'All artists' : 'All albums',
+                  tooltip: isPlaylist
+                      ? 'All playlists'
+                      : isArtist
+                      ? 'All artists'
+                      : 'All albums',
                   onPressed: onBack,
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
@@ -113,7 +140,11 @@ class CollectionDetailHeader extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isArtist ? 'ARTIST' : 'ALBUM',
+                        isPlaylist
+                            ? 'PLAYLIST'
+                            : isArtist
+                            ? 'ARTIST'
+                            : 'ALBUM',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: accent,
                           letterSpacing: 2,
@@ -191,7 +222,7 @@ class _EditableName extends StatefulWidget {
   final String name;
   final TextStyle style;
   final Color accent;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
 
   @override
   State<_EditableName> createState() => _EditableNameState();
@@ -203,6 +234,14 @@ class _EditableNameState extends State<_EditableName> {
   @override
   Widget build(BuildContext context) {
     final duration = hoverDuration(context);
+    if (widget.onEdit == null) {
+      return Text(
+        widget.name,
+        style: widget.style,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
     return Tooltip(
       message: 'Edit ${widget.name}',
       child: InkWell(

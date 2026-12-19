@@ -3,6 +3,7 @@ import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'home_landing.dart';
+import 'music_background.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -168,56 +169,44 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           },
         ),
       ),
-      body: AnimatedContainer(
-        duration: motionDuration(context, 550),
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(_selectedIndex.isEven ? -0.95 : 0.95, -0.85),
-            radius: 1.35,
-            colors: [
-              Theme.of(
-                context,
-              ).colorScheme.primaryContainer.withValues(alpha: 0.75),
-              Theme.of(context).colorScheme.surface,
-              Theme.of(
-                context,
-              ).colorScheme.tertiaryContainer.withValues(alpha: 0.48),
-            ],
-          ),
-        ),
-        child: Provider<OpenCollection>.value(
-          value: _openCollection,
-          child: Column(
-            children: [
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: motionDuration(context),
-                  switchInCurve: Curves.easeOut,
-                  child: switch (_selectedIndex) {
-                    4 => const QueueScreen(),
-                    1 => CollectionScreen(key: ValueKey(_jump), tab: _tab),
-                    2 => const SettingsScreen(),
-                    3 => PlaylistsScreen(
-                      key: ValueKey(_selectedPlaylistId),
-                      selectedPlaylistId: _selectedPlaylistId,
-                    ),
-                    _ => HomeLanding(
-                      onNavigate: _onItemClicked,
-                      onPlaylist: _openPlaylist,
-                    ),
-                  },
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const MusicBackground(),
+          Provider<OpenCollection>.value(
+            value: _openCollection,
+            child: Column(
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: motionDuration(context),
+                    switchInCurve: Curves.easeOut,
+                    child: switch (_selectedIndex) {
+                      4 => const QueueScreen(),
+                      1 => CollectionScreen(key: ValueKey(_jump), tab: _tab),
+                      2 => const SettingsScreen(),
+                      3 => PlaylistsScreen(
+                        key: ValueKey(_selectedPlaylistId),
+                        selectedPlaylistId: _selectedPlaylistId,
+                      ),
+                      _ => HomeLanding(
+                        onNavigate: _onItemClicked,
+                        onPlaylist: _openPlaylist,
+                      ),
+                    },
+                  ),
                 ),
-              ),
-              PlayerScreen(
-                isExpanded: _isPlayerPanelExpanded,
-                onPlaylistSelected: _openPlaylist,
-                onToggleExpanded: () => setState(() {
-                  _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
-                }),
-              ),
-            ],
+                PlayerScreen(
+                  isExpanded: _isPlayerPanelExpanded,
+                  onPlaylistSelected: _openPlaylist,
+                  onToggleExpanded: () => setState(() {
+                    _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
+                  }),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
       drawer: MainDrawer(
         selectedIndex: _selectedIndex,
@@ -250,7 +239,9 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     switchTheme: SwitchThemeData(mouseCursor: cursor),
     scaffoldBackgroundColor: colors.surface,
     appBarTheme: AppBarTheme(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.surface.withValues(alpha: .55),
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
         color: colors.onSurface,

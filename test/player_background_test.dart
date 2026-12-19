@@ -1,10 +1,51 @@
 import 'dart:typed_data';
+import 'package:flutter/gestures.dart';
 import 'cover_fixture.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/player/widgets/player_background.dart';
 
 void main() {
+  testWidgets('hover expands the collapsed panel upward from the bottom', (
+    tester,
+  ) async {
+    const controls = SizedBox(height: 76);
+    Future<void> show(bool collapsed) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: PlayerBackground(
+              collapsed: collapsed,
+              cover: null,
+              child: controls,
+            ),
+          ),
+        ),
+      ),
+    );
+    await show(true);
+    final panel = find
+        .descendant(
+          of: find.byType(PlayerBackground),
+          matching: find.byType(DecoratedBox),
+        )
+        .first;
+    final content = find.byWidget(controls);
+    final origin = tester.getTopLeft(panel);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(panel));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(panel), origin + const Offset(0, -8));
+    expect(tester.getBottomLeft(panel), origin + const Offset(0, 76));
+    expect(tester.getTopLeft(content), origin + const Offset(0, -4));
+    await show(false);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(panel), origin);
+  });
+
   testWidgets(
     'cover tint fades between tracks and tolerates a temporary missing cover',
     (tester) async {
@@ -52,6 +93,7 @@ void main() {
       await waitForTint();
       await tester.pumpAndSettle();
       final first = visible();
+      expect(first.a, inExclusiveRange(0, 1));
       expect(first.r, greaterThan(first.b));
       await show(null);
       await tester.pump(const Duration(milliseconds: 100));
@@ -69,7 +111,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         visible(),
-        Theme.of(tester.element(box)).colorScheme.primaryContainer,
+        Theme.of(
+          tester.element(box),
+        ).colorScheme.primaryContainer.withValues(alpha: .76),
       );
     },
   );

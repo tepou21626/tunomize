@@ -39,6 +39,8 @@ class PlaylistViewModel extends ChangeNotifier {
   Future<void> create(String name) => _repository.create(name);
   Future<void> rename(Playlist playlist, String name) =>
       _repository.rename(playlist, name);
+  Future<void> saveArtwork(Playlist playlist, Uint8List image) =>
+      _repository.saveArtwork(playlist, image);
   Future<void> delete(Playlist playlist) => _repository.delete(playlist);
   Future<void> addTrack(Playlist playlist, Track track) =>
       _repository.addTrack(playlist, track);

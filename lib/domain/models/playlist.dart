@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 class Playlist {
   static const String likedSongsName = 'Liked Songs';
   static const String mostRecentName = 'Most Recent';
@@ -7,6 +9,7 @@ class Playlist {
     required this.id,
     required this.name,
     required this.trackPaths,
+    this.image,
   });
 
   bool get isLikedSongs => false;
@@ -17,6 +20,7 @@ class Playlist {
 
   final int id;
   final String name;
+  final Uint8List? image;
 
   /// Ordered file paths are stable across library rescans and persisted in SQLite.
   final List<String> trackPaths;

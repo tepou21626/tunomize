@@ -12,9 +12,11 @@ class ArtworkPicker extends StatefulWidget {
   State<ArtworkPicker> createState() => _ArtworkPickerState();
 }
 
+typedef _Cover = ({String label, Future<Uint8List?> Function() load});
+
 class _ArtworkPickerState extends State<ArtworkPicker> {
-  final related = <Track>[];
-  final covers = <Track>[];
+  final related = <_Cover>[];
+  final covers = <_Cover>[];
   bool loading = true;
   @override
   void initState() {
@@ -29,12 +31,35 @@ class _ArtworkPickerState extends State<ArtworkPicker> {
       ..remove('');
     final names = widget.relatedTracks.map((t) => key(t.album)).toSet()
       ..remove('');
+    final paths = widget.relatedTracks.map((t) => t.path).toSet();
     bool matches(Track t) =>
-        artists.contains(key(t.artist)) || names.contains(key(t.album));
+        paths.contains(t.path) ||
+        artists.contains(key(t.artist)) ||
+        names.contains(key(t.album));
+    void addImage(String label, Uint8List? bytes) {
+      if (bytes != null &&
+          bytes.isNotEmpty &&
+          images.add(Object.hashAll(bytes))) {
+        related.add((label: label, load: () async => bytes));
+      }
+    }
+
+    for (final album in library.albums) {
+      if (names.contains(key(album.name))) addImage(album.name, album.image);
+    }
+    for (final artist in library.artists) {
+      if (artists.contains(key(artist.name))) {
+        addImage(artist.name, artist.image);
+      }
+    }
     // Scan matches first so duplicate artwork stays in the related section.
-    final tracks = library.tracks;
+    final libraryTracks = library.tracks;
+    final tracks = libraryTracks.where((t) => !paths.contains(t.path));
     for (final track
-        in tracks.where(matches).followedBy(tracks.where((t) => !matches(t)))) {
+        in libraryTracks
+            .where((t) => paths.contains(t.path))
+            .followedBy(tracks.where(matches))
+            .followedBy(tracks.where((t) => !matches(t)))) {
       final album = track.album?.trim().toLowerCase() ?? '';
       if (track.artworkRevision == 0 &&
           album.isNotEmpty &&
@@ -46,7 +71,12 @@ class _ArtworkPickerState extends State<ArtworkPicker> {
       if (bytes != null &&
           bytes.isNotEmpty &&
           images.add(Object.hashAll(bytes))) {
-        setState(() => (matches(track) ? related : covers).add(track));
+        setState(
+          () => (matches(track) ? related : covers).add((
+            label: track.album ?? track.title,
+            load: () => library.loadTrackArtwork(track),
+          )),
+        );
       }
     }
     if (mounted) setState(() => loading = false);
@@ -99,7 +129,7 @@ class _ArtworkPickerState extends State<ArtworkPicker> {
     ),
   );
 
-  Widget _grid(List<Track> items) => SliverGrid.builder(
+  Widget _grid(List<_Cover> items) => SliverGrid.builder(
     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
       maxCrossAxisExtent: 140,
       crossAxisSpacing: 8,
@@ -109,12 +139,12 @@ class _ArtworkPickerState extends State<ArtworkPicker> {
     itemBuilder: (context, i) {
       final t = items[i];
       return FutureBuilder<Uint8List?>(
-        future: context.read<CollectionViewModel>().loadTrackArtwork(t),
+        future: t.load(),
         builder: (_, s) {
           final bytes = s.data;
           if (bytes == null) return const SizedBox.shrink();
           return Tooltip(
-            message: t.album ?? t.title,
+            message: t.label,
             child: InkWell(
               hoverColor: Colors.transparent,
               mouseCursor: windowsClickCursor,

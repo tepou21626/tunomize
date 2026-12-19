@@ -47,7 +47,12 @@ class PlaylistsRepository extends ChangeNotifier {
       }
       values.add(
         systemName == null
-            ? Playlist(id: id, name: name, trackPaths: paths)
+            ? Playlist(
+                id: id,
+                name: name,
+                trackPaths: paths,
+                image: row['image'] as Uint8List?,
+              )
             : SystemPlaylist(id: id, name: systemName, trackPaths: paths),
       );
     }
@@ -180,10 +185,33 @@ class PlaylistsRepository extends ChangeNotifier {
     _playlists = _playlists
         .map(
           (p) => p.id == playlist.id
-              ? Playlist(id: p.id, name: value, trackPaths: p.trackPaths)
+              ? Playlist(
+                  id: p.id,
+                  name: value,
+                  trackPaths: p.trackPaths,
+                  image: p.image,
+                )
               : p,
         )
         .toList();
+    notifyListeners();
+  }
+
+  Future<void> saveArtwork(Playlist playlist, Uint8List image) async {
+    if (_isSystemPlaylist(playlist)) {
+      throw StateError('System artwork is fixed.');
+    }
+    await _database.savePlaylistArtwork(playlist.id, image);
+    if (_disposed) return;
+    final index = _playlists.indexWhere((p) => p.id == playlist.id);
+    if (index < 0) return;
+    final current = _playlists[index];
+    _playlists[index] = Playlist(
+      id: current.id,
+      name: current.name,
+      trackPaths: current.trackPaths,
+      image: image,
+    );
     notifyListeners();
   }
 
@@ -234,7 +262,12 @@ class PlaylistsRepository extends ChangeNotifier {
       if (_isSystemPlaylist(p)) {
         return SystemPlaylist(id: p.id, name: p.name, trackPaths: unique);
       }
-      return Playlist(id: p.id, name: p.name, trackPaths: unique);
+      return Playlist(
+        id: p.id,
+        name: p.name,
+        trackPaths: unique,
+        image: p.image,
+      );
     }).toList();
     notifyListeners();
   }
