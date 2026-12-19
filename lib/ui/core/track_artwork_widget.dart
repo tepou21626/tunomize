@@ -11,23 +11,18 @@ class TrackArtworkWidget extends StatefulWidget {
     super.key,
     required this.track,
     required this.colorIndex,
+    this.size = 48,
   });
 
   final Track track;
   final int colorIndex;
+  final double size;
 
   @override
   State<TrackArtworkWidget> createState() => _TrackArtworkWidgetState();
 }
 
 class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
-  static const _coverColors = [
-    [Color(0xFF7156E8), Color(0xFFB17BEA)],
-    [Color(0xFF12A89E), Color(0xFF6ED3B5)],
-    [Color(0xFFFF855E), Color(0xFFFFC16F)],
-    [Color(0xFF4888D8), Color(0xFF73C8D2)],
-  ];
-
   Future<Uint8List?>? _imageFuture;
   Timer? _delay;
   String? _loadedPath;
@@ -84,36 +79,97 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
       (_) => widget.track.artworkRevision,
     );
     if (_revision != widget.track.artworkRevision) _loadArtwork();
-    final colors = _coverColors[widget.colorIndex % _coverColors.length];
+    final placeholder = TrackArtworkPlaceholder(colorIndex: widget.colorIndex);
     return SizedBox.square(
-      dimension: 48,
+      dimension: widget.size,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
         child: _imageFuture == null
-            ? _placeholder(colors)
+            ? placeholder
             : FutureBuilder<Uint8List?>(
                 future: _imageFuture,
                 builder: (context, snapshot) {
                   final image = snapshot.data;
-                  if (image == null || image.isEmpty) {
-                    return _placeholder(colors);
+                  if (snapshot.connectionState != ConnectionState.done ||
+                      image == null ||
+                      image.isEmpty) {
+                    return placeholder;
                   }
                   return Image.memory(
                     image,
-                    cacheWidth: (48 * MediaQuery.devicePixelRatioOf(context))
-                        .ceil()
-                        .clamp(1, 144),
+                    cacheWidth:
+                        (widget.size * MediaQuery.devicePixelRatioOf(context))
+                            .ceil()
+                            .clamp(1, (widget.size * 3).ceil()),
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _placeholder(colors),
+                    frameBuilder: (_, child, frame, _) =>
+                        frame == null ? placeholder : child,
+                    errorBuilder: (_, _, _) => placeholder,
                   );
                 },
               ),
       ),
     );
   }
+}
 
-  Widget _placeholder(List<Color> colors) => DecoratedBox(
-    decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
-    child: const Icon(Icons.music_note_rounded, color: Colors.white),
-  );
+class TrackArtworkPlaceholder extends StatelessWidget {
+  static const _coverColors = [
+    [Color(0xFF7156E8), Color(0xFFB17BEA)],
+    [Color(0xFF12A89E), Color(0xFF6ED3B5)],
+    [Color(0xFFFF855E), Color(0xFFFFC16F)],
+    [Color(0xFF4888D8), Color(0xFF73C8D2)],
+  ];
+
+  const TrackArtworkPlaceholder({super.key, required this.colorIndex});
+  final int colorIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _coverColors[colorIndex % _coverColors.length];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(15),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+      ),
+      child: CustomPaint(painter: _VinylPainter(colors.last)),
+    );
+  }
+}
+
+class _VinylPainter extends CustomPainter {
+  const _VinylPainter(this.label);
+  final Color label;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide * .38;
+    final paint = Paint()..color = const Color(0x33000000);
+    canvas.drawCircle(center + Offset(0, radius * .08), radius, paint);
+    const dark = Color(0xFF181727);
+    const shine = Color(0xFF48475D);
+    paint.shader = const SweepGradient(
+      colors: [dark, shine, dark, dark, shine, dark, dark],
+    ).createShader(Offset.zero & size);
+    canvas.drawCircle(center, radius, paint);
+    paint
+      ..shader = null
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = radius * .025
+      ..color = const Color(0x35FFFFFF);
+    for (final groove in const [.55, .7, .85]) {
+      canvas.drawCircle(center, radius * groove, paint);
+    }
+    paint.style = PaintingStyle.fill;
+    canvas.drawCircle(center, radius * .38, paint..color = label);
+    canvas.drawCircle(center, radius * .09, paint..color = dark);
+  }
+
+  @override
+  bool shouldRepaint(_VinylPainter oldDelegate) => label != oldDelegate.label;
 }

@@ -215,32 +215,34 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                   child: Column(
                     children: [
                       TextButton(
+                        style: TextButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ).copyWith(foregroundBuilder: (_, _, child) => child!),
                         onPressed: _isSaving ? null : _pick,
                         child: Column(
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: SizedBox.square(
-                                dimension: 124,
-                                child: FutureBuilder<Uint8List?>(
-                                  future: _original,
-                                  builder: (_, snap) {
-                                    final bytes = _image ?? snap.data;
-                                    const placeholder = Icon(
-                                      Icons.album_rounded,
-                                      size: 84,
-                                    );
-                                    return bytes == null
-                                        ? placeholder
-                                        : Image.memory(
-                                            bytes,
-                                            cacheWidth: 360,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, _, _) =>
-                                                placeholder,
-                                          );
-                                  },
-                                ),
+                            SizedBox.square(
+                              dimension: 124,
+                              child: FutureBuilder<Uint8List?>(
+                                future: _original,
+                                builder: (_, snap) {
+                                  final bytes = _image ?? snap.data;
+                                  const placeholder = Icon(
+                                    Icons.album_rounded,
+                                    size: 84,
+                                  );
+                                  return bytes == null
+                                      ? placeholder
+                                      : Image.memory(
+                                          bytes,
+                                          cacheWidth: 360,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, _, _) =>
+                                              placeholder,
+                                        );
+                                },
                               ),
                             ),
                             const SizedBox(height: 6),

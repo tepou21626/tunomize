@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/core/playback_motion.dart';
-import 'dart:typed_data';
+import 'player_metadata.dart';
 
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -184,54 +185,41 @@ class _CollapsedPlayerBar extends StatelessWidget {
       child: Tooltip(
         message: 'Expand player',
         child: InkWell(
+          mouseCursor: windowsClickCursor,
           onTap: onExpand,
           child: Row(
             children: [
               const SizedBox(width: 12),
-              AnimatedSwitcher(
-                duration: motionDuration(context),
-                child: _CoverArt(key: ObjectKey(cover), cover: cover),
-              ),
+              PlayerCover(track: track, cover: cover, size: 50),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    PlayerLink(
                       track.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      onTap: onExpand,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 3),
-                    InkWell(
+                    PlayerLink(
+                      track.artist,
                       onTap: () =>
                           context.read<OpenCollection>()(1, track.artist),
-                      child: Text(
-                        track.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
                     ),
                     if (track.album != null && track.album!.trim().isNotEmpty)
-                      InkWell(
+                      PlayerLink(
+                        track.album!,
                         onTap: () =>
                             context.read<OpenCollection>()(2, track.album!),
-                        child: Text(
-                          track.album!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                            fontSize: 10,
-                          ),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 10,
                         ),
                       ),
                   ],
@@ -261,29 +249,4 @@ class _CollapsedPlayerBar extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CoverArt extends StatelessWidget {
-  const _CoverArt({super.key, this.cover});
-
-  final Uint8List? cover;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(14),
-    child: SizedBox(
-      width: 50,
-      height: 50,
-      child: cover == null
-          ? const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
-                ),
-              ),
-              child: Icon(Icons.graphic_eq_rounded, color: Colors.white),
-            )
-          : Image.memory(cover!, fit: BoxFit.cover),
-    ),
-  );
 }

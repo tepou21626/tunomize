@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -427,6 +428,7 @@ class _AppearanceSettings extends StatelessWidget {
           children: [
             for (final entry in SettingsViewModel.palettes.entries.indexed)
               ChoiceChip(
+                mouseCursor: windowsClickCursor,
                 avatar: CircleAvatar(backgroundColor: entry.$2.value),
                 label: Text(entry.$2.key),
                 selected: settings.palette == entry.$1,

@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/album.dart';
@@ -29,9 +30,10 @@ class AlbumEditActionWidget extends StatelessWidget {
         return Tooltip(
           message: 'Edit ${album.name}',
           child: InkWell(
+            mouseCursor: windowsClickCursor,
             borderRadius: BorderRadius.circular(4),
             onTap: () => showAlbumEditDialog(context, album),
-            child: child,
+            child: DesktopHover(radius: 6, child: child),
           ),
         );
       },

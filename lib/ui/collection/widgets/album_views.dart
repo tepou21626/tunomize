@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'dart:typed_data';
 
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/album.dart';
@@ -88,40 +89,44 @@ class _AlbumCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: _AlbumArtwork(data: album),
+    return DesktopHover(
+      radius: 20,
+      child: Material(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          mouseCursor: windowsClickCursor,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: _AlbumArtwork(data: album),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                album.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '${album.songs.length} ${album.songs.length == 1 ? 'song' : 'songs'}',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-              ),
-            ],
+                const SizedBox(height: 10),
+                Text(
+                  album.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${album.songs.length} ${album.songs.length == 1 ? 'song' : 'songs'}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -198,68 +203,67 @@ class AlbumDetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<CollectionViewModel>(
-      builder: (context, viewModel, _) => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 20, 12),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'All albums',
-                  onPressed: viewModel.closeAlbum,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                ),
-                AlbumEditActionWidget(
-                  albumName: album.name,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: SizedBox(
-                      width: 68,
-                      height: 68,
-                      child: _AlbumArtwork(data: album),
+      builder: (context, viewModel, _) => CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 20, 12),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'All albums',
+                    onPressed: viewModel.closeAlbum,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                  AlbumEditActionWidget(
+                    albumName: album.name,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: SizedBox(
+                        width: 68,
+                        height: 68,
+                        child: _AlbumArtwork(data: album),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AlbumEditActionWidget(
-                        albumName: album.name,
-                        child: Text(
-                          album.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleLarge,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AlbumEditActionWidget(
+                          albumName: album.name,
+                          child: Text(
+                            album.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${album.songs.length} ${album.songs.length == 1 ? 'song' : 'songs'}',
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          '${album.songs.length} ${album.songs.length == 1 ? 'song' : 'songs'}',
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          const Divider(height: 1),
-          Expanded(
-            child: ListView.builder(
-              itemCount: album.songs.length,
-              itemBuilder: (context, index) {
-                final trackIndex = viewModel.tracks.indexWhere(
-                  (track) => track.path == album.songs[index].path,
-                );
-                if (trackIndex < 0) return const SizedBox.shrink();
-                return TrackListItemWidget(
-                  trackIndex: trackIndex,
-                  onPlay: () =>
-                      viewModel.selectTrack(index, source: album.songs),
-                );
-              },
-            ),
+          const SliverToBoxAdapter(child: Divider(height: 1)),
+          SliverList.builder(
+            itemCount: album.songs.length,
+            itemBuilder: (context, index) {
+              final trackIndex = viewModel.tracks.indexWhere(
+                (track) => track.path == album.songs[index].path,
+              );
+              if (trackIndex < 0) return const SizedBox.shrink();
+              return TrackListItemWidget(
+                trackIndex: trackIndex,
+                onPlay: () => viewModel.selectTrack(index, source: album.songs),
+              );
+            },
           ),
         ],
       ),

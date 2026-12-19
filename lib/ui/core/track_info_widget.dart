@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
 
@@ -128,6 +129,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
                     children: [
                       for (final genre in widget.genreSuggestions)
                         FilterChip(
+                          mouseCursor: windowsClickCursor,
                           label: Text(genre),
                           selected:
                               widget.track.genres?.any(

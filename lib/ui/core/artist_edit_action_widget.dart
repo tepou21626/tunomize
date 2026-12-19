@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/artist.dart';
@@ -29,9 +30,10 @@ class ArtistEditActionWidget extends StatelessWidget {
         return Tooltip(
           message: 'Edit ${artist.name}',
           child: InkWell(
+            mouseCursor: windowsClickCursor,
             borderRadius: BorderRadius.circular(4),
             onTap: () => showArtistEditDialog(context, artist),
-            child: child,
+            child: DesktopHover(radius: 6, child: child),
           ),
         );
       },

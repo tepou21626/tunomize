@@ -1,4 +1,5 @@
 import 'package:tunomize/ui/core/indexed_scroll.dart';
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/playlist.dart';
@@ -276,9 +277,11 @@ class _PlaylistPageState extends State<_PlaylistPage>
               if (manual)
                 ReorderableDragStartListener(
                   index: index,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10),
-                    child: Icon(Icons.drag_handle_rounded),
+                  child: const DesktopHover(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Icon(Icons.drag_handle_rounded),
+                    ),
                   ),
                 ),
             ],
@@ -309,19 +312,21 @@ class _PlaylistPageState extends State<_PlaylistPage>
                           child: Text(entry.value),
                         ),
                     ],
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.sort),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              labels[sort]!,
-                              overflow: TextOverflow.ellipsis,
+                    child: DesktopHover(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.sort),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                labels[sort]!,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -517,6 +522,7 @@ class _TrackSearchDialogState extends State<_TrackSearchDialog> {
             children: [
               for (final field in _TrackSearchField.values)
                 FilterChip(
+                  mouseCursor: windowsClickCursor,
                   label: Text(field.label),
                   selected: _selectedFields.contains(field),
                   onSelected: (selected) => setState(() {

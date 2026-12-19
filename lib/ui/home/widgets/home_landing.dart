@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -101,7 +102,8 @@ class HomeLanding extends StatelessWidget {
                                 Icons.play_arrow_rounded,
                                 color: colors.primary,
                               ),
-                              onTap: () => library.selectTrack(i, source: picks),
+                              onTap: () =>
+                                  library.selectTrack(i, source: picks),
                             ),
                           ),
                         );
@@ -119,6 +121,7 @@ class HomeLanding extends StatelessWidget {
           children: [
             for (final list in playlists.take(9))
               ActionChip(
+                mouseCursor: windowsClickCursor,
                 avatar: Icon(
                   list.isLikedSongs
                       ? Icons.favorite_rounded

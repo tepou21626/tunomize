@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'playback_motion.dart';
 
@@ -35,6 +36,7 @@ class _IndexedScrollState extends State<IndexedScroll> {
       ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
         child: RawScrollbar(
+          mouseCursor: windowsClickCursor,
           thumbColor: Theme.of(context).colorScheme.primary,
           minThumbLength: 36,
           controller: controller,
@@ -69,48 +71,67 @@ class _IndexedScrollState extends State<IndexedScroll> {
               final thumb = (height * height / (height + pos.maxScrollExtent))
                   .clamp(36.0, height < 36 ? 36.0 : height);
               final center = thumb / 2 + fraction * (height - thumb);
+              const markerSize = 56.0;
+              final colors = Theme.of(context).colorScheme;
               return Align(
                 alignment: Alignment(
                   1,
-                  height <= 44
+                  height <= markerSize
                       ? 0
-                      : ((center - 22) / (height - 44) * 2 - 1).clamp(
+                      : ((2 * center - height) / (height - markerSize)).clamp(
                           -1.0,
                           1.0,
                         ),
                 ),
                 child: SizedBox(
-                  height: 44,
+                  height: markerSize,
                   child: ValueListenableBuilder(
                     valueListenable: pos.isScrollingNotifier,
                     builder: (_, active, _) => AnimatedOpacity(
                       duration: motionDuration(context, 140),
                       opacity: active ? 1 : 0,
-                      child: Material(
-                        elevation: 4,
-                        color: Theme.of(context).colorScheme.primary,
-                        borderRadius: const BorderRadius.horizontal(
-                          left: Radius.circular(22),
-                          right: Radius.circular(4),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 7,
-                          ),
-                          child: Text(
-                            widget.label(
-                              (pos.pixels / widget.extent).floor().clamp(
-                                0,
-                                widget.count - 1,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Material(
+                              elevation: 4,
+                              color: colors.primary,
+                              shape: const StadiumBorder(),
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  minWidth: markerSize,
+                                ),
+                                height: markerSize,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: Text(
+                                    widget.label(
+                                      (pos.pixels / widget.extent)
+                                          .floor()
+                                          .clamp(0, widget.count - 1),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.onPrimary,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                            style: TextStyle(
-                              fontSize: 19,
-                              color: Theme.of(context).colorScheme.onPrimary,
-                            ),
                           ),
-                        ),
+                          Container(
+                            width: 28,
+                            height: 4,
+                            color: colors.primary,
+                          ),
+                        ],
                       ),
                     ),
                   ),

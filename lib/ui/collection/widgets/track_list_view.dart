@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
+import 'package:tunomize/ui/core/track_artwork_widget.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -109,7 +110,13 @@ class _TrackListViewState extends State<TrackListView> {
                 if (_settle == null) {
                   return TrackListItemWidget(trackIndex: index);
                 }
-                return SongRowContent(track: viewModel.tracks[index]);
+                return SongRowContent(
+                  track: viewModel.tracks[index],
+                  leading: SizedBox.square(
+                    dimension: 68,
+                    child: TrackArtworkPlaceholder(colorIndex: index),
+                  ),
+                );
               },
             ),
           ),

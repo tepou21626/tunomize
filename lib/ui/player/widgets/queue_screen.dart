@@ -1,10 +1,13 @@
 import 'package:tunomize/ui/core/indexed_scroll.dart';
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 
 class QueueModes extends StatelessWidget {
-  const QueueModes({super.key});
+  const QueueModes({super.key, this.spacing = 0});
+
+  final double spacing;
 
   @override
   Widget build(BuildContext context) {
@@ -12,6 +15,7 @@ class QueueModes extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([player.shuffle, player.repeat]),
       builder: (context, _) => Row(
+        spacing: spacing,
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton.filledTonal(
@@ -85,10 +89,12 @@ class QueueScreen extends StatelessWidget {
                             ).colorScheme.secondaryContainer,
                             leading: ReorderableDragStartListener(
                               index: index,
-                              child: const SizedBox(
-                                width: 36,
-                                height: 48,
-                                child: Icon(Icons.drag_handle),
+                              child: const DesktopHover(
+                                child: SizedBox(
+                                  width: 36,
+                                  height: 48,
+                                  child: Icon(Icons.drag_handle),
+                                ),
                               ),
                             ),
                             title: Text(

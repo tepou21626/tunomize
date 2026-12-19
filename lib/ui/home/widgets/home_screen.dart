@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'home_landing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -20,11 +21,26 @@ Widget _pressMotion(
   Widget? child,
 ) {
   final down = states.contains(WidgetState.pressed);
-  final duration = motionDuration(context, down ? 65 : 180);
+  final hover =
+      windowsClickCursor != null &&
+      states.contains(WidgetState.hovered) &&
+      !states.contains(WidgetState.disabled);
+  final duration = motionDuration(
+    context,
+    down
+        ? 65
+        : hover
+        ? 140
+        : 180,
+  );
   return AnimatedScale(
-    scale: down ? 0.84 : 1,
+    scale: down
+        ? 0.84
+        : hover
+        ? 1.06
+        : 1,
     duration: duration,
-    curve: Curves.easeOutBack,
+    curve: hover ? Curves.easeOutCubic : Curves.easeOutBack,
     child: AnimatedOpacity(
       opacity: down ? 0.58 : 1,
       duration: duration,
@@ -32,13 +48,6 @@ Widget _pressMotion(
     ),
   );
 }
-
-const _iconMotion = IconButtonThemeData(
-  style: ButtonStyle(foregroundBuilder: _pressMotion),
-);
-const _filledMotion = FilledButtonThemeData(
-  style: ButtonStyle(foregroundBuilder: _pressMotion),
-);
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -49,8 +58,8 @@ class HomeScreen extends StatelessWidget {
     return Consumer<SettingsViewModel>(
       builder: (context, settings, _) => MaterialApp(
         title: constants.APP_NAME,
-        theme: _theme(settings.seed, Brightness.light),
-        darkTheme: _theme(settings.seed, Brightness.dark),
+        theme: appTheme(settings.seed, Brightness.light),
+        darkTheme: appTheme(settings.seed, Brightness.dark),
         themeMode: settings.themeMode,
         home: const HomePage(title: constants.APP_NAME),
       ),
@@ -136,6 +145,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(
         title: InkWell(
+          mouseCursor: windowsClickCursor,
+          borderRadius: BorderRadius.circular(10),
           onTap: () => _onItemClicked(0),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -212,14 +223,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
-ThemeData _theme(Color seed, Brightness brightness) {
+ThemeData appTheme(Color seed, Brightness brightness) {
   final colors = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+  final cursor = windowsClickCursor;
+  final motion = ButtonStyle(
+    mouseCursor: cursor,
+    foregroundBuilder: _pressMotion,
+  );
+  final hover = cursor == null ? null : colors.primary.withValues(alpha: .11);
   return ThemeData(
     colorScheme: colors,
     brightness: brightness,
     useMaterial3: true,
-    iconButtonTheme: _iconMotion,
-    filledButtonTheme: _filledMotion,
+    hoverColor: hover,
+    iconButtonTheme: IconButtonThemeData(style: motion),
+    filledButtonTheme: FilledButtonThemeData(style: motion),
+    textButtonTheme: cursor == null ? null : TextButtonThemeData(style: motion),
+    outlinedButtonTheme: cursor == null
+        ? null
+        : OutlinedButtonThemeData(style: motion),
+    popupMenuTheme: PopupMenuThemeData(mouseCursor: cursor),
+    switchTheme: SwitchThemeData(mouseCursor: cursor),
     scaffoldBackgroundColor: colors.surface,
     appBarTheme: AppBarTheme(
       backgroundColor: colors.surface,
@@ -235,6 +259,17 @@ ThemeData _theme(Color seed, Brightness brightness) {
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
-    tabBarTheme: const TabBarThemeData(dividerColor: Colors.transparent),
+    tabBarTheme: TabBarThemeData(
+      dividerColor: Colors.transparent,
+      overlayColor: hover == null
+          ? null
+          : WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.hovered) &&
+                      !states.contains(WidgetState.pressed)
+                  ? hover
+                  : null,
+            ),
+    ),
   );
 }

@@ -1,14 +1,14 @@
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
-import 'dart:typed_data';
+import 'player_metadata.dart';
 import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 
-import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
@@ -32,8 +32,71 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
 
   @override
   Widget build(BuildContext context) {
+    final isWindows = Theme.of(context).platform == TargetPlatform.windows;
+    final buttonSpacing = isWindows ? 8.0 : 0.0;
     return Consumer<PlayerViewModel>(
       builder: (context, viewModel, build) {
+        final track = viewModel.selectedTrack.value;
+        if (track == null) return const SizedBox.shrink();
+        final artwork = PlayerCover(
+          track: track,
+          cover: viewModel.selectedAlbumCover.value,
+          size: isWindows ? 80 : 52,
+        );
+        final artistName = track.artist;
+        final albumName = track.album;
+        final trackInfo = ListTile(
+          leading: isWindows ? null : artwork,
+          title: Align(
+            alignment: Alignment.centerLeft,
+            child: PlayerLink(
+              track.title,
+              style: Theme.of(context).textTheme.titleMedium,
+              onTap: () => editPlayerTrack(context, track),
+            ),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Consumer<PlaylistViewModel>(
+                builder: (context, playlists, _) {
+                  final playlist = playlists.activePlaylist;
+                  if (playlist == null) {
+                    return const SizedBox.shrink();
+                  }
+                  return InkWell(
+                    mouseCursor: windowsClickCursor,
+                    onTap: widget.onPlaylistSelected == null
+                        ? null
+                        : () => widget.onPlaylistSelected!(playlist.id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(
+                        'Playlist: ${playlist.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              PlayerLink(
+                'Artist: $artistName',
+                onTap: () => context.read<OpenCollection>()(1, artistName),
+              ),
+              if (albumName != null && albumName.trim().isNotEmpty)
+                PlayerLink(
+                  'Album: $albumName',
+                  onTap: () => context.read<OpenCollection>()(2, albumName),
+                ),
+            ],
+          ),
+        );
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -122,109 +185,21 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
               },
             ),
 
-            // Track info + controls
             Material(
               color: Colors.transparent,
-              child: ListTile(
-                leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: SizedBox(
-                    width: 52,
-                    height: 52,
-                    child: AnimatedSwitcher(
-                      duration: motionDuration(context),
-                      child: viewModel.selectedAlbumCover.value != null
-                          ? Image.memory(
-                              viewModel.selectedAlbumCover.value as Uint8List,
-                              key: ObjectKey(
-                                viewModel.selectedAlbumCover.value,
-                              ),
-                              fit: BoxFit.cover,
-                            )
-                          : Container(
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Color(0xFF7156E8),
-                                    Color(0xFFE58BAE),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                              ),
-                              child: const Icon(
-                                Icons.graphic_eq_rounded,
-                                color: Colors.white,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
-                title: ValueListenableBuilder(
-                  valueListenable: viewModel.selectedTrack,
-                  builder: (context, value, child) {
-                    return value == null
-                        ? Text("<NULL>")
-                        : TrackTitleWidget(track: value);
-                  },
-                ),
-                subtitle: ValueListenableBuilder(
-                  valueListenable: viewModel.selectedTrack,
-                  builder: (context, value, child) {
-                    final artistName = value?.artist ?? '';
-                    final albumName = value?.album;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
+              child: isWindows
+                  ? Row(
                       children: [
-                        Consumer<PlaylistViewModel>(
-                          builder: (context, playlists, _) {
-                            final playlist = playlists.activePlaylist;
-                            if (playlist == null) {
-                              return const SizedBox.shrink();
-                            }
-                            return InkWell(
-                              onTap: widget.onPlaylistSelected == null
-                                  ? null
-                                  : () =>
-                                        widget.onPlaylistSelected!(playlist.id),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 2,
-                                ),
-                                child: Text(
-                                  'Playlist: ${playlist.name}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        InkWell(
-                          onTap: () =>
-                              context.read<OpenCollection>()(1, artistName),
-                          child: Text('Artist: $artistName'),
-                        ),
-                        if (albumName != null && albumName.trim().isNotEmpty)
-                          InkWell(
-                            onTap: () =>
-                                context.read<OpenCollection>()(2, albumName),
-                            child: Text('Album: $albumName'),
-                          ),
+                        const SizedBox(width: 16),
+                        artwork,
+                        Expanded(child: trackInfo),
                       ],
-                    );
-                  },
-                ),
-              ),
+                    )
+                  : trackInfo,
             ),
             Wrap(
+              spacing: buttonSpacing,
+              runSpacing: buttonSpacing,
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
@@ -262,7 +237,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                           viewModel.selectedTrack.value!,
                         ),
                 ),
-                const QueueModes(),
+                QueueModes(spacing: buttonSpacing),
                 IconButton(
                   icon: const Icon(Icons.skip_previous),
                   onPressed: () {
@@ -306,6 +281,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                   ),
               ],
             ),
+            if (isWindows) const SizedBox(height: 4),
           ],
         );
       },

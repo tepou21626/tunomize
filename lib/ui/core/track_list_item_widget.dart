@@ -1,4 +1,6 @@
 import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
+import 'package:tunomize/ui/core/desktop_hover.dart';
+import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -36,17 +38,30 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
       builder: (context, viewModel, _) {
         final track = viewModel.tracks[widget.trackIndex];
         final colors = Theme.of(context).colorScheme;
+        final desktop = windowsClickCursor != null;
+        final highlighted = desktop && _isHovering;
         return MouseRegion(
           onEnter: (_) => setState(() => _isHovering = true),
           onExit: (_) => setState(() => _isHovering = false),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
             child: Material(
-              color: _isHovering ? colors.primaryContainer : colors.surface,
-              borderRadius: BorderRadius.circular(18),
-              elevation: 1,
+              color: _isHovering && !desktop
+                  ? colors.primaryContainer
+                  : colors.surface,
+              animationDuration: motionDuration(context, 140),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: colors.primary.withValues(
+                    alpha: highlighted ? .38 : 0,
+                  ),
+                ),
+              ),
+              elevation: highlighted ? 3 : 1,
               shadowColor: const Color(0x0C30215F),
               child: InkWell(
+                mouseCursor: windowsClickCursor,
                 borderRadius: BorderRadius.circular(18),
                 onTap:
                     widget.onPlay ??
@@ -56,6 +71,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                   leading: TrackArtworkWidget(
                     track: track,
                     colorIndex: widget.trackIndex,
+                    size: 68,
                   ),
                   title: TrackTitleWidget(track: track),
                   trailing: Selector<PlaylistViewModel, bool>(
@@ -180,16 +196,16 @@ class SongRowContent extends StatelessWidget {
     final count = track.playCount;
     return Container(
       constraints: const BoxConstraints(minHeight: 82),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsetsDirectional.only(start: 7, end: 14),
       child: Row(
         children: [
           leading ??
               Icon(
                 Icons.music_note_rounded,
-                size: 48,
+                size: 68,
                 color: theme.colorScheme.primary,
               ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,

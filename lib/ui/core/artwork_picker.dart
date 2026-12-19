@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -77,15 +78,18 @@ class _ArtworkPickerState extends State<ArtworkPicker> {
                           return Tooltip(
                             message: t.album ?? t.title,
                             child: InkWell(
+                              mouseCursor: windowsClickCursor,
                               onTap: () => Navigator.pop(context, bytes),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Image.memory(
-                                  bytes,
-                                  cacheWidth: 240,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      const Icon(Icons.broken_image_outlined),
+                              child: DesktopHover(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.memory(
+                                    bytes,
+                                    cacheWidth: 240,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) =>
+                                        const Icon(Icons.broken_image_outlined),
+                                  ),
                                 ),
                               ),
                             ),
