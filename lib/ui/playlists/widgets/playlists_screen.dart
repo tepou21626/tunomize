@@ -1,3 +1,6 @@
+import 'package:tunomize/ui/core/song_row_content.dart';
+import 'package:tunomize/ui/player/widgets/player_metadata.dart';
+import 'package:tunomize/ui/core/hover_text.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +43,7 @@ class PlaylistsScreen extends StatelessWidget {
               tabs: [
                 const Tab(text: 'Overview'),
                 for (final playlist in orderedPlaylists)
-                  Tab(text: playlist.name),
+                  Tab(child: HoverText(playlist.name)),
                 Tab(
                   child: IconButton(
                     tooltip: 'Create playlist',
@@ -164,8 +167,8 @@ class _Overview extends StatelessWidget {
                   : Icons.queue_music,
             ),
           ),
-          title: Text(playlist.name),
-          subtitle: Text('${playlist.trackPaths.length} tracks'),
+          title: HoverText(playlist.name),
+          subtitle: HoverText('${playlist.trackPaths.length} tracks'),
           onTap: () => DefaultTabController.of(context).animateTo(tabIndex),
         ),
       );
@@ -221,77 +224,61 @@ class _PlaylistPageState extends State<_PlaylistPage>
     };
     Widget buildTrack(BuildContext context, int index) {
       final track = tracks[index];
+      final desktop = Theme.of(context).platform == TargetPlatform.windows;
+      final theme = Theme.of(context);
+      void play() => vm.play(playlist, index, displayed: tracks);
+      void edit() => editPlayerTrack(context, track);
       return Card(
         key: ValueKey(track.path),
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-          horizontalTitleGap: 6,
-          leading: TrackArtworkWidget(track: track, colorIndex: index),
-          title: Row(
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 28),
-                child: Text(
-                  '${index + 1}.',
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(child: TrackTitleWidget(track: track)),
-            ],
-          ),
-          subtitle: Text(
-            sort == PlaylistSort.year
-                ? '${track.year?.year ?? "Unknown"} · ${track.artist}'
-                : playlist.isMostPlayed
-                ? '${track.artist} · ${track.playCount} ${track.playCount == 1 ? 'play' : 'plays'}'
-                : track.artist,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          onTap: () => vm.play(playlist, index, displayed: tracks),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
-                onPressed: () => vm.toggleLiked(track),
-                icon: Icon(
-                  vm.isLiked(track) ? Icons.favorite : Icons.favorite_border,
-                  color: vm.isLiked(track)
-                      ? Theme.of(context).colorScheme.error
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              if (!playlist.isSystemPlaylist)
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        color: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          mouseCursor: windowsClickCursor,
+          onTap: play,
+          child: SongRowContent(
+            track: track,
+            position: index + 1,
+            reorderable: manual,
+            leading: SongRowArtwork(track: track, colorIndex: index),
+            title: desktop
+                ? PlayerLink(
+                    track.title,
+                    popOnHover: true,
+                    style: theme.textTheme.titleMedium,
+                    onTap: edit,
+                  )
+                : TrackTitleWidget(track: track),
+            showYear: sort == PlaylistSort.year,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 IconButton(
-                  icon: const Icon(Icons.remove_circle_outline),
-                  tooltip: 'Remove from playlist',
-                  onPressed: () => vm.removeTrack(playlist, track),
-                ),
-              if (manual)
-                ReorderableDragStartListener(
-                  index: index,
-                  child: const DesktopHover(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Icon(Icons.drag_handle_rounded),
-                    ),
+                  tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
+                  onPressed: () => vm.toggleLiked(track),
+                  icon: Icon(
+                    vm.isLiked(track) ? Icons.favorite : Icons.favorite_border,
+                    color: vm.isLiked(track)
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-            ],
+                if (!playlist.isSystemPlaylist)
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline),
+                    tooltip: 'Remove from playlist',
+                    onPressed: () => vm.removeTrack(playlist, track),
+                  ),
+              ],
+            ),
           ),
         ),
       );
     }
 
     final extent =
-        88.0 +
+        92.0 +
         (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 100) * 2.5;
     return Column(
       children: [
@@ -301,31 +288,31 @@ class _PlaylistPageState extends State<_PlaylistPage>
             children: [
               if (tracks.isNotEmpty)
                 Expanded(
-                  child: PopupMenuButton<PlaylistSort>(
-                    tooltip: 'Sort playlist',
-                    initialValue: sort,
-                    onSelected: (value) => setState(() => sort = value),
-                    itemBuilder: (_) => [
-                      for (final entry in labels.entries)
-                        PopupMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                    ],
-                    child: DesktopHover(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.sort),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                labels[sort]!,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: MenuAnchor(
+                      menuChildren: [
+                        for (final entry in labels.entries)
+                          MenuItemButton(
+                            leadingIcon: Icon(
+                              entry.key == sort ? Icons.check : null,
                             ),
-                          ],
+                            onPressed: () => setState(() => sort = entry.key),
+                            child: Text(entry.value),
+                          ),
+                      ],
+                      builder: (context, controller, _) => Tooltip(
+                        message: 'Sort playlist',
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.sort),
+                          label: Text(
+                            labels[sort]!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onPressed: () => controller.isOpen
+                              ? controller.close()
+                              : controller.open(),
                         ),
                       ),
                     ),
@@ -576,12 +563,12 @@ class _TrackSearchDialogState extends State<_TrackSearchDialog> {
                     ].join(' · ');
                     return ListTile(
                       dense: true,
-                      title: Text(
+                      title: HoverText(
                         track.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      subtitle: Text(
+                      subtitle: HoverText(
                         details,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -622,7 +609,7 @@ Future<void> addToPlaylist(BuildContext context, Track track) async {
               for (final playlist in vm.userPlaylists)
                 SimpleDialogOption(
                   onPressed: () => Navigator.pop(dialogContext, playlist.id),
-                  child: Text(playlist.name),
+                  child: HoverText(playlist.name),
                 ),
             ],
           ),

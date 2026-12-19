@@ -1,3 +1,4 @@
+import 'player_hover.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
@@ -22,6 +23,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
   final _formKey = GlobalKey<FormState>();
   late final Track _draft;
   bool _isSaving = false;
+  bool _artworkHovered = false;
   Uint8List? _image;
   late final Future<Uint8List?> _original = context
       .read<CollectionViewModel>()
@@ -215,7 +217,13 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                   child: Column(
                     children: [
                       TextButton(
+                        onHover: (value) =>
+                            setState(() => _artworkHovered = value),
                         style: TextButton.styleFrom(
+                          overlayColor: Colors.transparent,
+                          foregroundColor: Theme.of(
+                            context,
+                          ).colorScheme.onSurfaceVariant,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -223,35 +231,44 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                         onPressed: _isSaving ? null : _pick,
                         child: Column(
                           children: [
-                            SizedBox.square(
-                              dimension: 124,
-                              child: FutureBuilder<Uint8List?>(
-                                future: _original,
-                                builder: (_, snap) {
-                                  final bytes = _image ?? snap.data;
-                                  const placeholder = Icon(
-                                    Icons.album_rounded,
-                                    size: 84,
-                                  );
-                                  return bytes == null
-                                      ? placeholder
-                                      : Image.memory(
-                                          bytes,
-                                          cacheWidth: 360,
-                                          fit: BoxFit.contain,
-                                          errorBuilder: (_, _, _) =>
-                                              placeholder,
-                                        );
-                                },
+                            CoverPop(
+                              hovered: _artworkHovered && !_isSaving,
+                              child: SizedBox.square(
+                                dimension: 124,
+                                child: FutureBuilder<Uint8List?>(
+                                  future: _original,
+                                  builder: (_, snap) {
+                                    final bytes = _image ?? snap.data;
+                                    const placeholder = Icon(
+                                      Icons.album_rounded,
+                                      size: 84,
+                                    );
+                                    return bytes == null
+                                        ? placeholder
+                                        : Image.memory(
+                                            bytes,
+                                            cacheWidth: 360,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, _, _) =>
+                                                placeholder,
+                                          );
+                                  },
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            const Row(
+                            const SizedBox(height: 10),
+                            Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.edit_outlined, size: 16),
-                                SizedBox(width: 6),
-                                Text('Edit artwork'),
+                                const Icon(Icons.edit_outlined, size: 16),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: AnimatedLinkLabel(
+                                    'Edit artwork',
+                                    active: _artworkHovered && !_isSaving,
+                                    pop: true,
+                                  ),
+                                ),
                               ],
                             ),
                           ],

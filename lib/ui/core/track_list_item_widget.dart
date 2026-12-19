@@ -1,3 +1,4 @@
+import 'song_row_content.dart';
 import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
@@ -68,10 +69,9 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                     () => viewModel.selectTrack(widget.trackIndex),
                 child: SongRowContent(
                   track: track,
-                  leading: TrackArtworkWidget(
+                  leading: SongRowArtwork(
                     track: track,
                     colorIndex: widget.trackIndex,
-                    size: 68,
                   ),
                   title: TrackTitleWidget(track: track),
                   trailing: Selector<PlaylistViewModel, bool>(
@@ -171,71 +171,6 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
           ),
         );
       },
-    );
-  }
-}
-
-/// Keep the same geometry while replacing lightweight previews with controls.
-class SongRowContent extends StatelessWidget {
-  const SongRowContent({
-    super.key,
-    required this.track,
-    this.leading,
-    this.title,
-    this.trailing,
-  });
-
-  final Track track;
-  final Widget? leading;
-  final Widget? title;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final count = track.playCount;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 82),
-      padding: const EdgeInsetsDirectional.only(start: 7, end: 14),
-      child: Row(
-        children: [
-          leading ??
-              Icon(
-                Icons.music_note_rounded,
-                size: 68,
-                color: theme.colorScheme.primary,
-              ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                title ??
-                    Text(
-                      track.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                const SizedBox(height: 4),
-                Text(
-                  count == 0
-                      ? track.artist
-                      : '${track.artist} · $count ${count == 1 ? 'play' : 'plays'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(width: 96, child: trailing),
-        ],
-      ),
     );
   }
 }

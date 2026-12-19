@@ -1,3 +1,4 @@
+import 'collection_detail_header.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'dart:typed_data';
 
@@ -6,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/album.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
-import 'package:tunomize/ui/core/album_edit_action_widget.dart';
 import 'package:tunomize/ui/core/track_list_item_widget.dart';
 
 class AlbumTabView extends StatelessWidget {
@@ -143,10 +143,13 @@ class _AlbumArtwork extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (data.songs.isEmpty && data.image == null) return _placeholder(colors);
     return FutureBuilder<Uint8List?>(
-      future: context.read<CollectionViewModel>().loadTrackArtwork(
-        data.songs.first,
-      ),
+      future: data.image != null
+          ? null
+          : context.read<CollectionViewModel>().loadTrackArtwork(
+              data.songs.first,
+            ),
       builder: (_, snapshot) {
         final image = data.image ?? snapshot.data;
         if (image == null) return _placeholder(colors);
@@ -205,53 +208,13 @@ class AlbumDetailView extends StatelessWidget {
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, _) => CustomScrollView(
         slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 20, 12),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'All albums',
-                    onPressed: viewModel.closeAlbum,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                  AlbumEditActionWidget(
-                    albumName: album.name,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: SizedBox(
-                        width: 68,
-                        height: 68,
-                        child: _AlbumArtwork(data: album),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AlbumEditActionWidget(
-                          albumName: album.name,
-                          child: Text(
-                            album.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${album.songs.length} ${album.songs.length == 1 ? 'song' : 'songs'}',
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          CollectionDetailHeader(
+            name: album.name,
+            isArtist: false,
+            artwork: _AlbumArtwork(data: album),
+            songs: album.songs,
+            onBack: viewModel.closeAlbum,
           ),
-          const SliverToBoxAdapter(child: Divider(height: 1)),
           SliverList.builder(
             itemCount: album.songs.length,
             itemBuilder: (context, index) {

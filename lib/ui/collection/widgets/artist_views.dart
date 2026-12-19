@@ -1,3 +1,4 @@
+import 'collection_detail_header.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'dart:typed_data';
 
@@ -5,7 +6,6 @@ import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/artist.dart';
-import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
 import 'package:tunomize/ui/core/track_list_item_widget.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 
@@ -201,71 +201,28 @@ class ArtistDetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<CollectionViewModel>(
-      builder: (context, viewModel, _) => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 20, 12),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'All artists',
-                  onPressed: viewModel.closeArtist,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                ),
-                ArtistEditActionWidget(
-                  artistName: artist.name,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: SizedBox(
-                      width: 68,
-                      height: 68,
-                      child: _ArtistArtwork(
-                        artist: artist.name,
-                        image: artist.image,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ArtistEditActionWidget(
-                        artistName: artist.name,
-                        child: Text(
-                          artist.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${artist.songs.length} ${artist.songs.length == 1 ? 'song' : 'songs'}',
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+      builder: (context, viewModel, _) => CustomScrollView(
+        slivers: [
+          CollectionDetailHeader(
+            name: artist.name,
+            isArtist: true,
+            artwork: _ArtistArtwork(artist: artist.name, image: artist.image),
+            songs: artist.songs,
+            onBack: viewModel.closeArtist,
           ),
-          const Divider(height: 1),
-          Expanded(
-            child: ListView.builder(
-              itemCount: artist.songs.length,
-              itemBuilder: (context, index) {
-                final trackIndex = viewModel.tracks.indexWhere(
-                  (track) => track.path == artist.songs[index].path,
-                );
-                if (trackIndex < 0) return const SizedBox.shrink();
-                return TrackListItemWidget(
-                  trackIndex: trackIndex,
-                  onPlay: () =>
-                      viewModel.selectTrack(index, source: artist.songs),
-                );
-              },
-            ),
+          SliverList.builder(
+            itemCount: artist.songs.length,
+            itemBuilder: (context, index) {
+              final trackIndex = viewModel.tracks.indexWhere(
+                (track) => track.path == artist.songs[index].path,
+              );
+              if (trackIndex < 0) return const SizedBox.shrink();
+              return TrackListItemWidget(
+                trackIndex: trackIndex,
+                onPlay: () =>
+                    viewModel.selectTrack(index, source: artist.songs),
+              );
+            },
           ),
         ],
       ),

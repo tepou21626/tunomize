@@ -1,4 +1,6 @@
-import 'dart:typed_data';
+import 'package:tunomize/ui/core/track_artwork_widget.dart';
+import 'package:flutter/foundation.dart';
+import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,39 +22,188 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
 }
 
 void main() {
-  testWidgets('cover edits the current song without expanding the player', (
+  testWidgets('Windows song titles reveal from the center and retract', (
     tester,
   ) async {
     final track = Track(
-      title: 'Title',
+      title: 'Song',
       artist: 'Artist',
-      path: 'track',
+      path: 'song',
       duration: Duration.zero,
     );
     await tester.pumpWidget(
-      ListenableProvider<CollectionViewModel>.value(
-        value: _Library(),
-        child: MaterialApp(
-          home: Scaffold(
-            body: InkWell(
-              onTap: () => fail('Expanded player'),
-              child: PlayerCover(track: track, cover: null, size: 50),
-            ),
+      MaterialApp(
+        home: Scaffold(
+          body: Center(child: TrackTitleWidget(track: track)),
+        ),
+      ),
+    );
+    final title = find.text('Song');
+    final bounds = tester.getRect(title);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(bounds.center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester
+          .widget<FractionallySizedBox>(find.byType(FractionallySizedBox))
+          .widthFactor,
+      closeTo(.5, .01),
+    );
+    expect(tester.getRect(title), bounds);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(find.byType(FractionallySizedBox), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('mini player link lifts and settles without moving its target', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: PlayerLink('Artist', popOnHover: true, onTap: () {}),
           ),
         ),
       ),
     );
-    await tester.tap(find.byType(PlayerCover));
-    await tester.pumpAndSettle();
+    final link = find.byType(PlayerLink);
+    final bounds = tester.getRect(link);
+    final label = find.text('Artist');
+    final top = tester.getTopLeft(label).dy;
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(bounds.center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final midway = tester.getTopLeft(label).dy;
     expect(
-      tester
-          .widget<EditTrackDialogWidget>(find.byType(EditTrackDialogWidget))
-          .track,
-      same(track),
+      tester.binding.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
     );
-    expect(tester.takeException(), isNull);
+    expect(midway, lessThan(top));
+    final underline = find.descendant(
+      of: link,
+      matching: find.byType(FractionallySizedBox),
+    );
+    double progress() =>
+        tester.widget<FractionallySizedBox>(underline).widthFactor!;
+    expect(progress(), inExclusiveRange(0.0, .3));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(progress(), closeTo(.5, .01));
+    final line = tester.getRect(
+      find.descendant(of: underline, matching: find.byType(Container)),
+    );
+    final text = tester.getRect(label);
+    expect(line.center.dx, closeTo(text.center.dx, .01));
+    expect(line.width, closeTo(text.width / 2, .1));
+    await tester.pumpAndSettle();
+    expect(progress(), 1);
+    expect(tester.getTopLeft(label).dy, lessThan(midway));
+    expect(tester.getRect(link), bounds);
+    await mouse.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(label).dy, top);
+    expect(underline, findsNothing);
   });
 
+  for (final row in [false, true]) {
+    testWidgets(
+      row
+          ? 'row artwork plays the song once'
+          : 'player artwork opens the editor',
+      (tester) async {
+        var plays = 0;
+        final track = Track(
+          title: 'Title',
+          artist: 'Artist',
+          path: 'track',
+          duration: Duration.zero,
+        );
+        await tester.pumpWidget(
+          ListenableProvider<CollectionViewModel>.value(
+            value: _Library(),
+            child: MaterialApp(
+              home: Scaffold(
+                body: InkWell(
+                  onTap: () => plays++,
+                  child: Center(
+                    child: row
+                        ? SongRowArtwork(track: track, colorIndex: 0)
+                        : PlayerCover(
+                            track: track,
+                            cover: null,
+                            size: 80,
+                            popOnHover: true,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final cover = find.byType(row ? SongRowArtwork : PlayerCover);
+        final artwork = find.descendant(
+          of: cover,
+          matching: find.byType(ClipRRect),
+        );
+        expect(find.byTooltip('Edit track'), findsNothing);
+        final bounds = tester.getRect(cover);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(bounds.center);
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(artwork).dx, lessThan(bounds.left));
+        expect(tester.getCenter(artwork).dy, lessThan(bounds.center.dy));
+        expect(tester.getRect(cover), bounds);
+        await mouse.moveTo(Offset.zero);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(artwork), bounds);
+        await tester.tap(cover);
+        await tester.pumpAndSettle();
+        if (row) {
+          expect(plays, 1);
+          expect(find.byType(EditTrackDialogWidget), findsNothing);
+          return;
+        }
+        expect(plays, 0);
+        expect(
+          tester
+              .widget<EditTrackDialogWidget>(find.byType(EditTrackDialogWidget))
+              .track,
+          same(track),
+        );
+        final picture = find
+            .descendant(
+              of: find.byType(EditTrackDialogWidget),
+              matching: find.byIcon(Icons.album_rounded),
+            )
+            .first;
+        final label = find.text('Edit artwork');
+        final pictureBounds = tester.getRect(picture);
+        final labelBounds = tester.getRect(label);
+        for (final target in [pictureBounds, labelBounds]) {
+          await mouse.moveTo(target.center);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(picture).width,
+            greaterThan(pictureBounds.width),
+          );
+          expect(tester.getRect(label).top, lessThan(labelBounds.top));
+          await mouse.moveTo(Offset.zero);
+          await tester.pumpAndSettle();
+          expect(tester.getRect(picture), pictureBounds);
+          expect(tester.getRect(label), labelBounds);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   testWidgets('metadata hover highlights text without changing its bounds', (
     tester,
   ) async {
@@ -65,16 +216,38 @@ void main() {
     );
     final label = find.text('Artist');
     final rect = tester.getRect(label);
+    TextStyle style() => tester.widget<Text>(label).style!;
+    final original = style().color;
+    final weight = style().fontWeight ?? FontWeight.normal;
+    final colors = Theme.of(tester.element(label)).colorScheme;
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
     await mouse.moveTo(rect.center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 248));
+    expect(style().color, isNot(original));
+    expect(style().color, isNot(colors.primary));
+    expect(style().fontWeight!.value, greaterThan(weight.value));
     await tester.pumpAndSettle();
-    final context = tester.element(label);
+    expect(style().color, colors.primary);
+    expect(style().fontWeight!.value, weight.value + 200);
+    expect(style().decoration, TextDecoration.none);
     expect(
-      DefaultTextStyle.of(context).style.color,
-      Theme.of(context).colorScheme.primary,
+      tester.widget<InkWell>(find.byType(InkWell)).hoverColor,
+      Colors.transparent,
     );
     expect(tester.getRect(label), rect);
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 383));
+    expect(style().color, isNot(original));
+    expect(
+      style().fontWeight!.value,
+      inExclusiveRange(weight.value, weight.value + 200),
+    );
+    await tester.pumpAndSettle();
+    expect(style().color, original);
+    expect(style().fontWeight, weight);
   });
 }

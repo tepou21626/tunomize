@@ -181,38 +181,38 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ],
           ),
         ),
-        child: Column(
-          children: [
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: motionDuration(context),
-                switchInCurve: Curves.easeOut,
-                child: switch (_selectedIndex) {
-                  4 => const QueueScreen(),
-                  1 => CollectionScreen(key: ValueKey(_jump), tab: _tab),
-                  2 => const SettingsScreen(),
-                  3 => PlaylistsScreen(
-                    key: ValueKey(_selectedPlaylistId),
-                    selectedPlaylistId: _selectedPlaylistId,
-                  ),
-                  _ => HomeLanding(
-                    onNavigate: _onItemClicked,
-                    onPlaylist: _openPlaylist,
-                  ),
-                },
+        child: Provider<OpenCollection>.value(
+          value: _openCollection,
+          child: Column(
+            children: [
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: motionDuration(context),
+                  switchInCurve: Curves.easeOut,
+                  child: switch (_selectedIndex) {
+                    4 => const QueueScreen(),
+                    1 => CollectionScreen(key: ValueKey(_jump), tab: _tab),
+                    2 => const SettingsScreen(),
+                    3 => PlaylistsScreen(
+                      key: ValueKey(_selectedPlaylistId),
+                      selectedPlaylistId: _selectedPlaylistId,
+                    ),
+                    _ => HomeLanding(
+                      onNavigate: _onItemClicked,
+                      onPlaylist: _openPlaylist,
+                    ),
+                  },
+                ),
               ),
-            ),
-            Provider<OpenCollection>.value(
-              value: _openCollection,
-              child: PlayerScreen(
+              PlayerScreen(
                 isExpanded: _isPlayerPanelExpanded,
                 onPlaylistSelected: _openPlaylist,
                 onToggleExpanded: () => setState(() {
                   _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
                 }),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       drawer: MainDrawer(

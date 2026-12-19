@@ -1,3 +1,4 @@
+import 'player_background.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'player_metadata.dart';
 
@@ -35,33 +36,8 @@ class PlayerScreen extends StatelessWidget {
                 duration: motionDuration(context, 220),
                 curve: Curves.easeInOut,
                 alignment: Alignment.bottomCenter,
-                child: Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: 0.55),
-                      width: 1.5,
-                    ),
-                    gradient: LinearGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.primaryContainer,
-                        Theme.of(context).colorScheme.secondaryContainer,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.all(Radius.circular(24)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.16),
-                        blurRadius: 22,
-                        offset: Offset(0, 7),
-                      ),
-                    ],
-                  ),
+                child: PlayerBackground(
+                  cover: viewModel.selectedAlbumCover.value,
                   child: isExpanded
                       ? Column(
                           mainAxisSize: MainAxisSize.min,
@@ -180,17 +156,24 @@ class _CollapsedPlayerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = viewModel.selectedAlbumCover.value;
+    final isWindows = Theme.of(context).platform == TargetPlatform.windows;
     return SizedBox(
       height: 76,
       child: Tooltip(
         message: 'Expand player',
         child: InkWell(
           mouseCursor: windowsClickCursor,
+          hoverColor: Colors.transparent,
           onTap: onExpand,
           child: Row(
             children: [
               const SizedBox(width: 12),
-              PlayerCover(track: track, cover: cover, size: 50),
+              PlayerCover(
+                track: track,
+                cover: cover,
+                size: 50,
+                popOnHover: isWindows,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -199,12 +182,16 @@ class _CollapsedPlayerBar extends StatelessWidget {
                   children: [
                     PlayerLink(
                       track.title,
-                      onTap: onExpand,
+                      popOnHover: isWindows,
+                      onTap: isWindows
+                          ? () => editPlayerTrack(context, track)
+                          : onExpand,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 3),
                     PlayerLink(
                       track.artist,
+                      popOnHover: isWindows,
                       onTap: () =>
                           context.read<OpenCollection>()(1, track.artist),
                       style: TextStyle(
@@ -215,6 +202,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
                     if (track.album != null && track.album!.trim().isNotEmpty)
                       PlayerLink(
                         track.album!,
+                        popOnHover: isWindows,
                         onTap: () =>
                             context.read<OpenCollection>()(2, track.album!),
                         style: TextStyle(

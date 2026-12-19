@@ -1,0 +1,144 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
+import 'package:tunomize/ui/player/widgets/player_metadata.dart';
+
+/// Keep the same geometry while replacing lightweight previews with controls.
+class SongRowContent extends StatelessWidget {
+  const SongRowContent({
+    super.key,
+    required this.track,
+    this.leading,
+    this.title,
+    this.trailing,
+    this.showYear = false,
+    this.preview = false,
+    this.position,
+    this.reorderable = false,
+  });
+
+  final Track track;
+  final Widget? leading;
+  final Widget? title;
+  final Widget? trailing;
+  final bool showYear;
+  final bool preview;
+  final int? position;
+  final bool reorderable;
+
+  Widget _metadata(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final album = track.album;
+    final artist = showYear
+        ? '${track.year?.year ?? "Unknown"} \u00b7 ${track.artist}'
+        : track.artist;
+    Widget link(String label, int tab, String name) {
+      if (preview) {
+        // Keep fast-scroll previews lightweight.
+        return Text(
+          label,
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
+      }
+      return PlayerLink(
+        label,
+        style: style,
+        popOnHover: theme.platform == TargetPlatform.windows,
+        onTap: () => context.read<OpenCollection>()(tab, name),
+      );
+    }
+
+    if (album == null || album.trim().isEmpty) {
+      return link(artist, 1, track.artist);
+    }
+    return Row(
+      children: [
+        Flexible(child: link(artist, 1, track.artist)),
+        Text(' \u00b7 ', style: style),
+        Flexible(child: link(album, 2, album)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 82),
+      padding: const EdgeInsetsDirectional.only(start: 7, end: 14),
+      child: Row(
+        children: [
+          leading ??
+              Icon(
+                Icons.music_note_rounded,
+                size: 68,
+                color: theme.colorScheme.primary,
+              ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title ??
+                    Text(
+                      track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                const SizedBox(height: 4),
+                _metadata(context),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (position == null)
+            SizedBox(width: 96, child: trailing)
+          else ...[
+            ?trailing,
+            const SizedBox(width: 4),
+            ReorderableDragStartListener(
+              enabled: reorderable,
+              index: position! - 1,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 32),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$position',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.onSecondaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (reorderable)
+                      Icon(
+                        Icons.drag_handle_rounded,
+                        size: 18,
+                        color: colors.onSecondaryContainer,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

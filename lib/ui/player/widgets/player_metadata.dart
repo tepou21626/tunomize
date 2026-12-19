@@ -1,9 +1,10 @@
+import 'package:tunomize/ui/core/player_hover.dart';
 import 'dart:typed_data';
+import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
-import 'package:tunomize/ui/core/playback_motion.dart';
 
 void editPlayerTrack(BuildContext context, Track track) {
   showDialog<void>(
@@ -18,61 +19,100 @@ class PlayerCover extends StatelessWidget {
     required this.track,
     required this.cover,
     required this.size,
+    this.popOnHover = false,
   });
+  final bool popOnHover;
   final Track track;
   final Uint8List? cover;
   final double size;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: 'Edit track',
-    child: InkWell(
-      mouseCursor: windowsClickCursor,
+  Widget build(BuildContext context) {
+    final artwork = ClipRRect(
       borderRadius: BorderRadius.circular(14),
-      onTap: () => editPlayerTrack(context, track),
-      child: DesktopHover(
-        radius: 14,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: SizedBox.square(
-            dimension: size,
-            child: AnimatedSwitcher(
-              duration: motionDuration(context),
-              child: cover == null
-                  ? const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          Icons.graphic_eq_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                    )
-                  : Image.memory(
-                      cover!,
-                      key: ObjectKey(cover),
-                      width: size,
-                      height: size,
-                      fit: BoxFit.cover,
+      child: SizedBox.square(
+        dimension: size,
+        child: AnimatedSwitcher(
+          duration: motionDuration(context),
+          child: cover == null
+              ? const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-            ),
-          ),
+                  ),
+                  child: Center(
+                    child: Icon(Icons.graphic_eq_rounded, color: Colors.white),
+                  ),
+                )
+              : Image.memory(
+                  cover!,
+                  key: ObjectKey(cover),
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                ),
         ),
       ),
-    ),
-  );
+    );
+    void edit() => editPlayerTrack(context, track);
+    if (popOnHover) {
+      return TrackCoverButton(onTap: edit, child: artwork);
+    }
+    return Tooltip(
+      message: 'Edit track',
+      child: InkWell(
+        mouseCursor: windowsClickCursor,
+        borderRadius: BorderRadius.circular(14),
+        onTap: edit,
+        child: DesktopHover(radius: 14, child: artwork),
+      ),
+    );
+  }
+}
+
+class TrackCoverButton extends StatefulWidget {
+  const TrackCoverButton({super.key, required this.onTap, required this.child});
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<TrackCoverButton> createState() => _TrackCoverButtonState();
+}
+
+class _TrackCoverButtonState extends State<TrackCoverButton> {
+  bool hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Edit track',
+      button: true,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: widget.onTap,
+        onHover: (value) => setState(() => hovered = value),
+        hoverColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: CoverPop(hovered: hovered, child: widget.child),
+      ),
+    );
+  }
 }
 
 class PlayerLink extends StatefulWidget {
-  const PlayerLink(this.label, {super.key, required this.onTap, this.style});
+  const PlayerLink(
+    this.label, {
+    super.key,
+    required this.onTap,
+    this.style,
+    this.popOnHover = false,
+  });
+  final bool popOnHover;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final TextStyle? style;
 
   @override
@@ -84,21 +124,19 @@ class _PlayerLinkState extends State<PlayerLink> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    final style = DefaultTextStyle.of(context).style.merge(widget.style);
+    final active = hovered && widget.onTap != null;
+    final pop = widget.popOnHover && widget.onTap != null;
     return InkWell(
-      mouseCursor: windowsClickCursor,
+      mouseCursor: pop ? SystemMouseCursors.click : windowsClickCursor,
       onTap: widget.onTap,
+      hoverColor: Colors.transparent,
       borderRadius: BorderRadius.circular(5),
       onHover: (value) => setState(() => hovered = value),
-      child: AnimatedDefaultTextStyle(
-        duration: motionDuration(context, 130),
-        style: style.copyWith(
-          color: hovered ? accent : style.color,
-          decoration: TextDecoration.underline,
-          decorationColor: accent.withValues(alpha: hovered ? .85 : 0),
-        ),
-        child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      child: AnimatedLinkLabel(
+        widget.label,
+        active: active,
+        pop: pop,
+        textStyle: widget.style,
       ),
     );
   }

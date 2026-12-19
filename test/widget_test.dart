@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:tunomize/ui/core/track_title_widget.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
+import 'package:tunomize/ui/core/song_row_content.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 import 'dart:async';
@@ -49,7 +51,43 @@ class _Storage extends Fake implements StorageService {
 class _Tracks extends Fake implements TracksRepository {}
 
 void main() {
-  testWidgets('playlist artist fits below the title in an 88 pixel row', (
+  testWidgets('song and playlist links open the named collection details', (
+    tester,
+  ) async {
+    final track = Track(
+      title: 'Song',
+      artist: 'Artist',
+      album: 'Album',
+      path: 'song',
+      duration: Duration.zero,
+    );
+    final destinations = <(int, String)>[];
+    for (final position in <int?>[null, 1]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Provider<OpenCollection>.value(
+              value: (tab, name) => destinations.add((tab, name)),
+              child: InkWell(
+                onTap: () => fail('Playback triggered'),
+                child: SongRowContent(
+                  track: track,
+                  position: position,
+                  showYear: position != null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.textContaining('Artist'));
+      await tester.tap(find.text('Album'));
+      expect(destinations, [(1, 'Artist'), (2, 'Album')]);
+      destinations.clear();
+    }
+  });
+
+  testWidgets('song rows center metadata and keep the index at the right', (
     tester,
   ) async {
     final song = Track(
@@ -57,32 +95,36 @@ void main() {
       artist: 'Artist',
       path: 'track',
       duration: Duration.zero,
+      playCount: 42,
     );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            height: 88,
-            child: Card(
-              child: ListTile(
-                title: Row(
-                  children: [Expanded(child: TrackTitleWidget(track: song))],
-                ),
-                subtitle: Text(song.artist),
+    for (final index in <int?>[null, 12]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 82,
+              width: 360,
+              child: SongRowContent(
+                track: song,
+                position: index,
+                trailing: const SizedBox(width: 96),
               ),
             ),
           ),
         ),
-      ),
-    );
-    final artist = tester.getRect(find.text('Artist'));
-    expect(artist.bottom, lessThanOrEqualTo(88));
-    expect(
-      artist.top,
-      greaterThanOrEqualTo(tester.getRect(find.text('Title')).bottom),
-    );
+      );
+      final artist = tester.getRect(find.text('Artist'));
+      final title = tester.getRect(find.text('Title'));
+      expect(artist.top, greaterThan(title.bottom));
+      expect((title.top + artist.bottom) / 2, closeTo(41, .1));
+      expect(find.textContaining('plays'), findsNothing);
+      if (index != null) {
+        final badge = tester.getRect(find.text('12'));
+        expect(badge.center.dy, closeTo(41, .1));
+        expect(badge.left, greaterThan(300));
+      }
+    }
   });
-
   test('playlist sorts preserve index order, with unknown years last', () {
     Track song(String name, int? year, int day) => Track(
       title: name,

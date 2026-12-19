@@ -3,7 +3,6 @@ import 'package:tunomize/ui/core/playback_motion.dart';
 import 'player_metadata.dart';
 import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 
-import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -39,6 +38,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
         final track = viewModel.selectedTrack.value;
         if (track == null) return const SizedBox.shrink();
         final artwork = PlayerCover(
+          popOnHover: isWindows,
           track: track,
           cover: viewModel.selectedAlbumCover.value,
           size: isWindows ? 80 : 52,
@@ -51,6 +51,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
             alignment: Alignment.centerLeft,
             child: PlayerLink(
               track.title,
+              popOnHover: isWindows,
               style: Theme.of(context).textTheme.titleMedium,
               onTap: () => editPlayerTrack(context, track),
             ),
@@ -65,33 +66,27 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                   if (playlist == null) {
                     return const SizedBox.shrink();
                   }
-                  return InkWell(
-                    mouseCursor: windowsClickCursor,
-                    onTap: widget.onPlaylistSelected == null
-                        ? null
-                        : () => widget.onPlaylistSelected!(playlist.id),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        'Playlist: ${playlist.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: PlayerLink(
+                      'Playlist: ${playlist.name}',
+                      popOnHover: isWindows,
+                      onTap: widget.onPlaylistSelected == null
+                          ? null
+                          : () => widget.onPlaylistSelected!(playlist.id),
                     ),
                   );
                 },
               ),
               PlayerLink(
                 'Artist: $artistName',
+                popOnHover: isWindows,
                 onTap: () => context.read<OpenCollection>()(1, artistName),
               ),
               if (albumName != null && albumName.trim().isNotEmpty)
                 PlayerLink(
                   'Album: $albumName',
+                  popOnHover: isWindows,
                   onTap: () => context.read<OpenCollection>()(2, albumName),
                 ),
             ],

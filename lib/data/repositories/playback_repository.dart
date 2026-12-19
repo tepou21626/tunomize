@@ -35,6 +35,8 @@ class PlaybackRepository {
       final index = _currentIndex.value;
       if (crossfadeSeconds > 0 &&
           !_loading &&
+          !_fading &&
+          !_fadeFailed &&
           _playWhenReady &&
           index != null &&
           _status.value == TrackStatus.PLAYING &&
@@ -292,6 +294,7 @@ class PlaybackRepository {
   void toggleShuffle() {
     final current = currentIndex.value;
     if (current == null) return;
+    _cancelFade();
     final order = _sourceOrder;
     if (order == null) {
       currentIndex.value = _shuffleFrom(current);
@@ -308,6 +311,7 @@ class PlaybackRepository {
   }
 
   void toggleRepeat() {
+    if (currentIndex.value == _queue.length - 1) _cancelFade();
     repeat.value = !repeat.value;
     savePlaybackState();
   }
@@ -315,6 +319,7 @@ class PlaybackRepository {
   void moveTrack(int from, int to) {
     final current = currentIndex.value;
     if (current == null || from == to) return;
+    _cancelFade();
     _queue.insert(to, _queue.removeAt(from));
     final order = _sourceOrder;
     if (order != null) order.insert(to, order.removeAt(from));
@@ -332,6 +337,7 @@ class PlaybackRepository {
   void removeTrack(int index) {
     final current = currentIndex.value;
     if (current == null) return;
+    _cancelFade();
     _queue.removeAt(index);
     _sourceOrder?.removeAt(index);
     if (_queue.isEmpty) {
@@ -351,50 +357,93 @@ class PlaybackRepository {
     savePlaybackState();
   }
 
+  bool _fading = false;
+  bool _fadeFailed = false;
+
+  void _cancelFade() {
+    if (!_fading) return;
+    _fading = false;
+    ++_selection;
+    _musicPlayerService.cancelBlend();
+  }
+
+  Future<void> _beginFade(int index, Duration overlap) async {
+    final selection = ++_selection;
+    _fading = true;
+    final track = _queue[index];
+    try {
+      await _musicPlayerService.blend(
+        track,
+        overlap,
+        onHandoff: (position, duration) {
+          if (selection != _selection || !_fading) return;
+          _fading = false;
+          _showTrack(index, position, duration ?? track.duration);
+          unawaited(_recordPlay(track, selection));
+        },
+      );
+      if (selection != _selection || !_fading) return;
+      await _musicPlayerService.play();
+    } catch (error) {
+      if (selection != _selection || !_fading) return;
+      _cancelFade();
+      _fadeFailed = true;
+      debugPrint('Could not crossfade: $error');
+      // Otherwise let the normal completion listener advance the queue.
+      if (_playWhenReady &&
+          _activeTrackPosition.value >= _activeTrackDuration.value) {
+        await playAtIndex(index);
+      }
+    }
+  }
+
+  void _showTrack(int index, Duration position, Duration duration) {
+    _fadeFailed = false;
+    _lastSavedPositionSeconds = position.inSeconds;
+    _currentIndex.value = index;
+    _activeTrackPosition.value = position;
+    _activeTrackDuration.value = duration;
+    _currentTrack.value = _queue[index];
+    savePlaybackState();
+    unawaited(_loadCover(_queue[index]));
+  }
+
+  Future<void> _recordPlay(Track track, int selection) async {
+    try {
+      await _tracksRepository.recordTrackPlayed(track);
+      if (selection == _selection) _currentTrack.value = track.clone();
+      await _playlistsRepository.refreshMostPlayed();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Could not update play count for ${track.path}: $error\n$stackTrace',
+      );
+    }
+  }
+
   Future<void> playAtIndex(
     int index, {
     bool autoplay = true,
     Duration? overlap,
   }) async {
     if (index < 0 || index >= _queue.length) return;
-
+    // Position listeners can request the same overlap on consecutive ticks.
+    if (autoplay && overlap != null && overlap > Duration.zero) {
+      if (_loading || _fading || _fadeFailed || !_playWhenReady) return;
+      return _beginFade(index, overlap);
+    }
+    _cancelFade();
     final selection = ++_selection;
     _loading = true;
     _playWhenReady = autoplay;
-    _lastSavedPositionSeconds = 0;
-    // Update current index.
-    _currentIndex.value = index;
-    _activeTrackPosition.value = Duration.zero;
-    _activeTrackDuration.value = Duration.zero;
-
-    // Update current track.
     final track = _queue[index];
-    _currentTrack.value = track;
-    savePlaybackState();
-
-    // Album art is optional; a malformed or unsupported tag must not prevent
-    // the audio file itself from loading.
-    unawaited(_loadCover(_currentTrack.value!));
-
+    _showTrack(index, Duration.zero, Duration.zero);
     try {
-      if (overlap == null) {
-        await _musicPlayerService.selectTrack(track);
-      } else {
-        await _musicPlayerService.blend(track, overlap);
-      }
+      await _musicPlayerService.selectTrack(track);
       if (selection != _selection) return;
       _loading = false;
       if (!_playWhenReady) return;
       play();
-      try {
-        await _tracksRepository.recordTrackPlayed(track);
-        if (selection == _selection) _currentTrack.value = track.clone();
-        await _playlistsRepository.refreshMostPlayed();
-      } catch (error, stackTrace) {
-        debugPrint(
-          'Could not update play count for ${track.path}: $error\n$stackTrace',
-        );
-      }
+      await _recordPlay(track, selection);
     } catch (error, stackTrace) {
       if (selection != _selection) return;
       _loading = false;
@@ -473,12 +522,14 @@ class PlaybackRepository {
   }
 
   void pause() {
+    _cancelFade();
     _playWhenReady = false;
     unawaited(_musicPlayerService.pause());
     savePlaybackState();
   }
 
   void seek(Duration position) {
+    _cancelFade();
     _musicPlayerService.adjustPosition(position);
     _activeTrackPosition.value = position;
     _lastSavedPositionSeconds = position.inSeconds;

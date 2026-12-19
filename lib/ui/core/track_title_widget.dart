@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/hover_text.dart';
+import 'desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
@@ -32,17 +34,24 @@ class _TrackTitleWidgetState extends State<TrackTitleWidget> {
         alignment: Alignment.centerLeft,
         widthFactor: 1,
         heightFactor: 1,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _isHovering = true),
-          onExit: (_) => setState(() => _isHovering = false),
-          cursor: SystemMouseCursors.click,
-          child: Text(
-            widget.track.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _isHovering ? hoverStyle : defaultStyle,
-          ),
-        ),
+        child: windowsClickCursor != null
+            ? HoverText(
+                widget.track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: defaultStyle,
+              )
+            : MouseRegion(
+                onEnter: (_) => setState(() => _isHovering = true),
+                onExit: (_) => setState(() => _isHovering = false),
+                cursor: SystemMouseCursors.click,
+                child: Text(
+                  widget.track.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _isHovering ? hoverStyle : defaultStyle,
+                ),
+              ),
       ),
     );
   }

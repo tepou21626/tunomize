@@ -17,9 +17,19 @@ import 'package:tunomize/ui/player/player_view_model.dart';
 class _Player extends Fake implements MusicPlayerService {
   final positions = StreamController<Duration>.broadcast(sync: true);
   Duration? blended;
+  bool failBlend = false;
+  late void Function(Duration, Duration?) handoff;
   @override
-  Future<Duration?> blend(Track track, Duration overlap) async {
+  void cancelBlend() {}
+  @override
+  Future<Duration?> blend(
+    Track track,
+    Duration overlap, {
+    required void Function(Duration, Duration?) onHandoff,
+  }) async {
+    handoff = onHandoff;
     blended = overlap;
+    if (failBlend) throw StateError('Unavailable second player');
     return track.duration;
   }
 
@@ -178,7 +188,7 @@ void main() {
     expect(player.starts, 0);
   });
 
-  test('crossfade advances only inside the configured window', () async {
+  test('crossfade keeps outgoing metadata until playback hands off', () async {
     await repo.setQueue([track, track.clone()..path = 'b']);
     repo.activeTrackDuration.value = track.duration;
     player.events.add(PlayerState(true, ProcessingState.ready));
@@ -190,8 +200,41 @@ void main() {
     player.positions.add(const Duration(seconds: 57));
     await Future<void>.delayed(Duration.zero);
     expect(player.blended, const Duration(seconds: 3));
+    await repo.playAtIndex(1, overlap: const Duration(seconds: 2));
+    expect(player.blended, const Duration(seconds: 3));
+    player.positions.add(const Duration(seconds: 59));
+    expect(repo.currentIndex.value, 0);
+    expect(repo.currentTrack.value?.path, 'a');
+    expect(repo.activeTrackPosition.value, const Duration(seconds: 59));
+    player.handoff(const Duration(seconds: 3), const Duration(seconds: 90));
+    expect(repo.currentTrack.value?.path, 'b');
+    expect(repo.activeTrackPosition.value, const Duration(seconds: 3));
+    expect(repo.activeTrackDuration.value, const Duration(seconds: 90));
     expect(repo.currentIndex.value, 1);
     expect(player.starts, 2);
+  });
+  test('seeking during overlap invalidates the pending handoff', () async {
+    await repo.setQueue([track, track.clone()..path = 'b']);
+    repo.activeTrackDuration.value = track.duration;
+    repo.crossfadeSeconds = 3;
+    player.positions.add(const Duration(seconds: 58));
+    await Future<void>.delayed(Duration.zero);
+    repo.seek(const Duration(seconds: 10));
+    player.handoff(const Duration(seconds: 2), track.duration);
+    expect(repo.currentIndex.value, 0);
+    expect(repo.activeTrackPosition.value, const Duration(seconds: 10));
+  });
+  test('failed overlap waits for natural completion', () async {
+    await repo.setQueue([track, track.clone()..path = 'b']);
+    repo.activeTrackDuration.value = track.duration;
+    repo.crossfadeSeconds = 3;
+    player.failBlend = true;
+    player.positions.add(const Duration(seconds: 58));
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.currentIndex.value, 0);
+    player.events.add(PlayerState(true, ProcessingState.completed));
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.currentIndex.value, 1);
   });
   test('repeat wraps after natural completion', () async {
     await repo.setQueue([track, track.clone()..path = 'b'], startIndex: 1);

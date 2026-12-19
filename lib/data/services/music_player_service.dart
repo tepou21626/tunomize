@@ -6,11 +6,14 @@ import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/domain/models/track.dart';
 
 class MusicPlayerService {
-  // Avoid ExoPlayer's encoded offload path on devices that fail on resume.
-  MusicPlayerService() {
-    _listen();
+  MusicPlayerService({AudioPlayer Function() createPlayer = _create})
+    : _createPlayer = createPlayer,
+      _player = createPlayer() {
+    _listen(_player);
   }
-  AudioPlayer _player = _create();
+  final AudioPlayer Function() _createPlayer;
+  AudioPlayer _player;
+  // Avoid ExoPlayer's encoded offload path on devices that fail on resume.
   static AudioPlayer _create() => AudioPlayer(
     androidAudioOffloadPreferences: const AndroidAudioOffloadPreferences(
       audioOffloadMode: AndroidAudioOffloadMode.disabled,
@@ -23,21 +26,48 @@ class MusicPlayerService {
   Stream<Duration?> get durationStream => _durations.stream;
   Stream<PlayerState> get playerStateStream => _states.stream;
   AudioPlayer? _outgoing;
+  // MPV can still send wakeups after media_kit closes its native callback.
+  // Keep the two Windows players alive for the lifetime of this service.
+  AudioPlayer? _standby;
+  Future<void> _parked = Future.value();
   Timer? _timer;
   double _volume = 1, _mix = 1;
-  void _listen() {
-    final source = _player;
+  AudioPlayer get _visible => _outgoing ?? _player;
+  void Function(Duration, Duration?)? _handoff;
+  void _listen(AudioPlayer source) {
     source.positionStream.listen((p) {
-      if (source == _player) _positions.add(p);
+      if (source == _visible) _positions.add(p);
     });
     source.durationStream.listen((d) {
-      if (source == _player) _durations.add(d);
+      if (source == _visible) _durations.add(d);
     });
     source.playerStateStream.listen((state) {
-      if (source != _player) return;
-      if (!state.playing && _timer != null) _finish();
+      if (source != _visible) return;
+      if (source == _outgoing &&
+          state.processingState == ProcessingState.completed) {
+        if (_timer != null) _finish();
+        return;
+      }
       _states.add(state);
     });
+  }
+
+  Future<void> _park(AudioPlayer player) async {
+    try {
+      await Future.wait([player.setVolume(0), player.pause()]);
+    } catch (error) {
+      debugPrint('Could not pause outgoing player: $error');
+    }
+  }
+
+  void cancelBlend() {
+    final old = _outgoing;
+    if (old == null) return;
+    ++_generation;
+    _handoff = null;
+    _outgoing = _player;
+    _player = old;
+    _finish();
   }
 
   void _finish() {
@@ -46,29 +76,46 @@ class MusicPlayerService {
     final old = _outgoing;
     _outgoing = null;
     if (old != null) {
-      unawaited(old.dispose());
+      if (Platform.isWindows) {
+        _standby = old;
+        _parked = _park(old);
+      } else {
+        unawaited(old.dispose());
+      }
       _mix = 1;
       unawaited(_player.setVolume(_volume));
+      final handoff = _handoff;
+      _handoff = null;
+      handoff?.call(_player.position, _player.duration);
     }
   }
 
   int _generation = 0;
   Duration _overlap = Duration.zero;
-  Future<Duration?> blend(Track track, Duration overlap) async {
-    _finish();
+  Future<Duration?> blend(
+    Track track,
+    Duration overlap, {
+    required void Function(Duration position, Duration? duration) onHandoff,
+  }) async {
+    cancelBlend();
+    _handoff = onHandoff;
     final generation = ++_generation;
     final old = _outgoing = _player;
-    _player = _create();
-    final incoming = _player;
+    final reuse = _standby;
+    _standby = null;
+    final incoming = _player = reuse ?? _createPlayer();
     _mix = 0;
     _overlap = overlap;
-    _listen();
+    if (reuse == null) _listen(incoming);
     try {
-      await incoming.setVolume(0);
+      if (reuse != null) await _parked;
+      if (generation != _generation) return null;
+      // A pause during handoff may already have ended the overlap.
+      await incoming.setVolume(_volume * _mix);
       if (incoming != _player || generation != _generation) return null;
       return await incoming.setFilePath(track.path);
     } catch (_) {
-      if (old == _outgoing) _finish();
+      if (generation == _generation && old == _outgoing) cancelBlend();
       rethrow;
     }
   }
@@ -77,18 +124,17 @@ class MusicPlayerService {
   Future<void> play() {
     final old = _outgoing;
     if (old != null && _timer == null) {
-      final remaining = (old.duration ?? _overlap) - old.position;
-      final ms = remaining.inMilliseconds.clamp(
-        1,
-        _overlap.inMilliseconds.clamp(1, 12000),
-      );
-      final clock = Stopwatch()..start();
+      final start = old.position;
+      final end = old.duration ?? (start + _overlap);
+      final span = (end - start).inMicroseconds;
       _timer = Timer.periodic(const Duration(milliseconds: 35), (_) {
-        _mix = (clock.elapsedMilliseconds / ms).clamp(0.0, 1.0);
-        if (_mix >= 1) {
+        final position = old.position;
+        if (position >= end ||
+            old.processingState == ProcessingState.completed) {
           _finish();
           return;
         }
+        _mix = ((position - start).inMicroseconds / span).clamp(0.0, 1.0);
         unawaited(setVolume(_volume));
       });
     }
@@ -97,7 +143,7 @@ class MusicPlayerService {
 
   /// Pause track that is currently playing.
   Future<void> pause() {
-    _finish();
+    cancelBlend();
     return _player.pause();
   }
 
@@ -111,7 +157,7 @@ class MusicPlayerService {
   }
 
   Future<Duration?> selectTrack(Track track) {
-    _finish();
+    cancelBlend();
     _generation++;
     final file = File(track.path);
     if (!file.existsSync()) {
@@ -126,7 +172,7 @@ class MusicPlayerService {
   }
 
   Future<void> adjustPosition(Duration? targetPosition) {
-    _finish();
+    cancelBlend();
     return _player.seek(targetPosition);
   }
 }

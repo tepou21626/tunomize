@@ -6,6 +6,41 @@ import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 
+import 'player_hover.dart';
+
+/// The parent row handles playback so it keeps its source queue and order.
+class SongRowArtwork extends StatefulWidget {
+  const SongRowArtwork({
+    super.key,
+    required this.track,
+    required this.colorIndex,
+  });
+  final Track track;
+  final int colorIndex;
+
+  @override
+  State<SongRowArtwork> createState() => _SongRowArtworkState();
+}
+
+class _SongRowArtworkState extends State<SongRowArtwork> {
+  bool hovered = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    onEnter: (_) => setState(() => hovered = true),
+    onExit: (_) => setState(() => hovered = false),
+    child: CoverPop(
+      hovered: hovered,
+      child: TrackArtworkWidget(
+        track: widget.track,
+        colorIndex: widget.colorIndex,
+        size: 68,
+      ),
+    ),
+  );
+}
+
 class TrackArtworkWidget extends StatefulWidget {
   const TrackArtworkWidget({
     super.key,

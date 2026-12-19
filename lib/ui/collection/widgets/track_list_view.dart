@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/song_row_content.dart';
 import 'dart:async';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:tunomize/ui/core/track_artwork_widget.dart';
@@ -111,6 +112,7 @@ class _TrackListViewState extends State<TrackListView> {
                   return TrackListItemWidget(trackIndex: index);
                 }
                 return SongRowContent(
+                  preview: true,
                   track: viewModel.tracks[index],
                   leading: SizedBox.square(
                     dimension: 68,
