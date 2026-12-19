@@ -103,13 +103,13 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                 return ValueListenableBuilder(
                   valueListenable: viewModel.activeTrackDuration,
                   builder: (context, duration, child) {
-                    final maxSeconds = duration.inSeconds > 0
-                        ? duration.inSeconds.toDouble()
+                    final maxSeconds = duration.inMilliseconds > 0
+                        ? duration.inMilliseconds / 1000
                         : 1.0;
 
                     final currentSeconds =
                         _dragValue ??
-                        position.inSeconds.toDouble().clamp(0.0, maxSeconds);
+                        (position.inMilliseconds / 1000).clamp(0.0, maxSeconds);
 
                     final previewing = _dragValue != null;
 
@@ -148,18 +148,20 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                               // A zero duration means the source has not
                               // loaded, so seeking cannot work yet.
                               // Slider has no enabled flag; use null callbacks.
-                              onChanged: duration.inSeconds <= 0
+                              onChanged: duration.inMilliseconds <= 0
                                   ? null
                                   : (value) {
                                       setState(() {
                                         _dragValue = value;
                                       });
                                     },
-                              onChangeEnd: duration.inSeconds <= 0
+                              onChangeEnd: duration.inMilliseconds <= 0
                                   ? null
                                   : (value) {
                                       viewModel.seekTo(
-                                        Duration(seconds: value.toInt()),
+                                        Duration(
+                                          milliseconds: (value * 1000).round(),
+                                        ),
                                       );
                                       setState(() {
                                         _dragValue = null;

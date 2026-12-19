@@ -35,9 +35,12 @@ class MusicPlayerService {
   AudioPlayer get _visible => _outgoing ?? _player;
   void Function(Duration, Duration?)? _handoff;
   void _listen(AudioPlayer source) {
-    source.positionStream.listen((p) {
-      if (source == _visible) _positions.add(p);
-    });
+    const interval = Duration(milliseconds: 100);
+    source
+        .createPositionStream(minPeriod: interval, maxPeriod: interval)
+        .listen((p) {
+          if (source == _visible) _positions.add(p);
+        });
     source.durationStream.listen((d) {
       if (source == _visible) _durations.add(d);
     });

@@ -83,7 +83,12 @@ class HomeLanding extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
       children: [
-        _Spotlight(library: library, openSettings: () => onNavigate(2)),
+        _SoftEdges(
+          child: _Spotlight(
+            library: library,
+            openSettings: () => onNavigate(2),
+          ),
+        ),
         if (lastPlayed != null) ...[
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 10),
@@ -256,6 +261,7 @@ class _Spotlight extends StatelessWidget {
                         child: Material(
                           type: MaterialType.transparency,
                           child: InkWell(
+                            mouseCursor: SystemMouseCursors.click,
                             hoverColor: colors.onPrimary.withValues(alpha: .10),
                             highlightColor: colors.onPrimary.withValues(
                               alpha: .18,
@@ -482,5 +488,39 @@ class _Spotlight extends StatelessWidget {
         },
       ),
     );
+  }
+}
+
+class _SoftEdges extends StatelessWidget {
+  const _SoftEdges({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fade(Axis axis, Widget content) => ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) {
+        final horizontal = axis == Axis.horizontal;
+        final edge = math.min(
+          .5,
+          16 / (horizontal ? bounds.width : bounds.height),
+        );
+        return LinearGradient(
+          begin: horizontal ? Alignment.centerLeft : Alignment.topCenter,
+          end: horizontal ? Alignment.centerRight : Alignment.bottomCenter,
+          colors: const [
+            Colors.transparent,
+            Colors.white,
+            Colors.white,
+            Colors.transparent,
+          ],
+          stops: [0, edge, 1 - edge, 1],
+        ).createShader(bounds);
+      },
+      child: content,
+    );
+
+    return fade(Axis.vertical, fade(Axis.horizontal, child));
   }
 }

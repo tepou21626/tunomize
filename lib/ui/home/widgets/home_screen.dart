@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/tunomize_brand.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
 import 'package:tunomize/ui/studio/studio_screen.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
@@ -144,8 +145,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 68,
+        leadingWidth: 68,
+        titleSpacing: 4,
+        backgroundColor: colors.surfaceContainerLow,
+        shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
         title: DesktopHover(
           radius: 10,
           overlay: false,
@@ -156,17 +163,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             onTap: () => _onItemClicked(0),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(widget.title),
+              child: TunomizeBrand(widget.title),
             ),
           ),
         ),
         leading: Builder(
           builder: (context) {
-            return IconButton(
-              icon: const Icon(Icons.menu),
-              onPressed: () {
-                Scaffold.of(context).openDrawer();
-              },
+            return Center(
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.primaryContainer,
+                  foregroundColor: colors.onPrimaryContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.menu),
+                onPressed: () {
+                  Scaffold.of(context).openDrawer();
+                },
+              ),
             );
           },
         ),
