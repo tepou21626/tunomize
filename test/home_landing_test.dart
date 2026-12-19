@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:tunomize/data/services/studio_preview.dart';
 import 'cover_fixture.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 
@@ -18,6 +19,16 @@ import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
+class _Preview extends Fake with ChangeNotifier implements StudioPreview {
+  @override
+  bool active = false;
+
+  void toggle() {
+    active = !active;
+    notifyListeners();
+  }
+}
+
 class _Playback extends Fake implements PlaybackRepository {
   @override
   final shuffle = ValueNotifier(false);
@@ -28,11 +39,19 @@ class _Playback extends Fake implements PlaybackRepository {
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
   @override
   final tracks = <Track>[];
+  late List<Track> queue;
+  @override
+  Future<void> selectTrack(int index, {List<Track>? source}) async {
+    queue = source!;
+  }
+
   @override
   Future<Uint8List?> loadTrackArtwork(Track track) async => null;
 }
 
 class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
+  @override
+  Playlist? lastPlayedPlaylist;
   @override
   Playlist? get activePlaylist => null;
   @override
@@ -64,16 +83,58 @@ class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
 }
 
 void main() {
+  testWidgets('daily previews open longer queues scoped to their section', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final library = _Library();
+    for (var i = 0; i < 12; i++) {
+      library.tracks.add(
+        Track(
+          title: 'Song $i',
+          artist: 'Singer',
+          path: '$i',
+          duration: Duration.zero,
+          genres: i < 8 ? [' Jazz ', 'jazz'] : [' '],
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<PlayerViewModel>.value(value: _Player()),
+          ChangeNotifierProvider<CollectionViewModel>.value(value: library),
+          ChangeNotifierProvider<PlaylistViewModel>.value(value: _Lists()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: HomeLanding(onNavigate: (_) {}, onPlaylist: (_) {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Genre of the day · Jazz'), findsOneWidget);
+    final rows = find.byType(ListTile);
+    expect(rows, findsNWidgets(12));
+    await tester.tap(rows.first);
+    expect(library.queue, unorderedEquals(library.tracks));
+    await tester.tap(rows.at(6));
+    expect(library.queue, unorderedEquals(library.tracks.take(8)));
+  });
+
   testWidgets(
     'background runs only during playback and respects reduced motion',
     (tester) async {
       final player = _Player();
+      final preview = _Preview();
       Widget app(bool reduced) => ChangeNotifierProvider<PlayerViewModel>.value(
         value: player,
         child: MaterialApp(
           home: MediaQuery(
             data: MediaQueryData(disableAnimations: reduced),
-            child: const MusicBackground(),
+            child: MusicBackground(preview: preview),
           ),
         ),
       );
@@ -100,11 +161,22 @@ void main() {
       final paused = ticks;
       await tester.pump(step);
       expect(ticks, paused);
+      preview.toggle();
+      await tester.pump();
+      await tester.pump(step);
+      await tester.pump(step);
+      expect(ticks, greaterThan(paused));
+      preview.toggle();
+      await tester.pump();
+      final stopped = ticks;
+      await tester.pump(step);
+      expect(ticks, stopped);
       await tester.pumpWidget(app(true));
+      preview.toggle();
       player.toggleTrackStatus();
       await tester.pump();
       await tester.pump(step);
-      expect(ticks, paused);
+      expect(ticks, stopped);
     },
   );
 
@@ -265,6 +337,7 @@ void main() {
     final player = _Player();
     final library = _Library();
     int? page, playlist;
+    final lists = _Lists();
     final destinations = <(int, String)>[];
     Widget app(bool reduced) => MultiProvider(
       providers: [
@@ -273,7 +346,7 @@ void main() {
         ),
         ChangeNotifierProvider<PlayerViewModel>.value(value: player),
         ChangeNotifierProvider<CollectionViewModel>.value(value: library),
-        ChangeNotifierProvider<PlaylistViewModel>.value(value: _Lists()),
+        ChangeNotifierProvider<PlaylistViewModel>.value(value: lists),
       ],
       child: MaterialApp(
         home: MediaQuery(
@@ -295,6 +368,14 @@ void main() {
     await tester.tap(find.text('Drive'));
     expect(page, 2);
     expect(playlist, 1);
+    expect(find.text('Last played playlist'), findsNothing);
+    lists.lastPlayedPlaylist = lists.playlists.first;
+    await tester.pumpWidget(app(false));
+    expect(find.text('Last played playlist'), findsOneWidget);
+    playlist = null;
+    await tester.tap(find.text('Drive').first);
+    expect(playlist, 1);
+    lists.lastPlayedPlaylist = null;
     library.tracks.add(
       Track(
         title: 'A very long song title for a small display',
@@ -308,6 +389,7 @@ void main() {
     await tester.pumpWidget(app(false));
     await tester.pumpAndSettle();
     expect(find.text('Daily picks'), findsOneWidget);
+    expect(find.textContaining('Genre of the day'), findsNothing);
     for (final i in [0, 1]) {
       await tester.tap(find.text('Singer').at(i));
       await tester.tap(find.text('Record').at(i));
@@ -348,12 +430,26 @@ void main() {
       await tester.pump();
     }
     expect(bannerColor(), const Color(0xff990022));
-    await tester.tap(find.text(library.tracks.first.title).first);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    Future<void> hoverAndClick(Finder target) async {
+      final center = tester.getCenter(target);
+      await mouse.moveTo(center);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(target).dy, lessThan(center.dy));
+      await mouse.down(center);
+      await tester.pump(const Duration(milliseconds: 120));
+      await mouse.up();
+      await mouse.moveTo(Offset.zero);
+    }
+
+    await hoverAndClick(find.text(library.tracks.first.title).first);
     await tester.pumpAndSettle();
     expect(find.text('NOW PLAYING'), findsOneWidget);
     await tester.tap(find.text('Pause'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(ObjectKey(bytes)));
+    await hoverAndClick(find.byKey(ObjectKey(bytes)));
     await tester.pumpAndSettle();
     expect(find.text('NOW PLAYING'), findsOneWidget);
   });

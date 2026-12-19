@@ -27,18 +27,41 @@ class HomeLanding extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final library = context.watch<CollectionViewModel>();
-    final playlists = context.watch<PlaylistViewModel>().playlists;
+    final model = context.watch<PlaylistViewModel>();
+    final playlists = model.playlists;
+    final lastPlayed = model.lastPlayedPlaylist;
     final songs = library.tracks;
     final colors = Theme.of(context).colorScheme;
     final now = DateTime.now();
     final day =
         DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/
         Duration.millisecondsPerDay;
-    final count = math.min(6, songs.length);
-    final picks = List.generate(
-      count,
-      (i) => songs[(day + i * songs.length ~/ count) % songs.length],
-    );
+    final genres = <String, String>{};
+    for (final track in songs) {
+      for (final raw in track.genres ?? const <String>[]) {
+        final name = raw.trim();
+        if (name.isNotEmpty) genres[name.toLowerCase()] ??= name;
+      }
+    }
+    final keys = genres.keys.toList()..sort();
+    final random = math.Random(day);
+    final genre = keys.isEmpty ? null : keys[random.nextInt(keys.length)];
+    List<Track> queue(Iterable<Track> tracks) =>
+        (tracks.toList()..shuffle(random)).take(30).toList();
+    final sections = [
+      if (songs.isNotEmpty) ('Daily picks', queue(songs)),
+      if (genre != null)
+        (
+          'Genre of the day · ${genres[genre]}',
+          queue(
+            songs.where(
+              (track) =>
+                  track.genres?.any((g) => g.trim().toLowerCase() == genre) ??
+                  false,
+            ),
+          ),
+        ),
+    ];
 
     Widget heading(String label, String action, int page) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 6),
@@ -61,8 +84,39 @@ class HomeLanding extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
       children: [
         _Spotlight(library: library, openSettings: () => onNavigate(2)),
-        if (songs.isNotEmpty) ...[
-          heading('Daily picks', 'Your library', 1),
+        if (lastPlayed != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 10),
+            child: Text(
+              'Last played playlist',
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          DesktopHover.item(
+            child: Material(
+              color: colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: lastPlayed.isSystemPlaylist
+                    ? SystemPlaylistIcon(lastPlayed)
+                    : PlaylistArtwork(lastPlayed),
+                title: Text(
+                  lastPlayed.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => onPlaylist(lastPlayed.id),
+              ),
+            ),
+          ),
+        ],
+        for (final (label, picks) in sections) ...[
+          heading(label, 'Your library', 1),
           LayoutBuilder(
             builder: (context, constraints) {
               final columns = (constraints.maxWidth ~/ 290).clamp(1, 3);
@@ -70,7 +124,7 @@ class HomeLanding extends StatelessWidget {
                 spacing: 10,
                 runSpacing: 10,
                 children: [
-                  for (var i = 0; i < count; i++)
+                  for (var i = 0; i < math.min(6, picks.length); i++)
                     Builder(
                       builder: (context) {
                         final track = picks[i];
@@ -191,17 +245,36 @@ class _Spotlight extends StatelessWidget {
           final end = tint == null
               ? (playing ? colors.tertiary : colors.secondary)
               : Color.lerp(tint, light ? Colors.white : Colors.black, .36)!;
-          Widget playTarget(Widget child) => track == null
+          Widget playTarget(Widget child, {double radius = 12}) => track == null
               ? child
-              : InkWell(
-                  onTap: () {
-                    if (player.selectedTrackStatus.value ==
-                        TrackStatus.PAUSED) {
-                      player.toggleTrackStatus();
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: child,
+              : DesktopHover(
+                  overlay: false,
+                  child: Stack(
+                    children: [
+                      child,
+                      Positioned.fill(
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            hoverColor: colors.onPrimary.withValues(alpha: .10),
+                            highlightColor: colors.onPrimary.withValues(
+                              alpha: .18,
+                            ),
+                            splashColor: colors.onPrimary.withValues(
+                              alpha: .24,
+                            ),
+                            onTap: () {
+                              if (player.selectedTrackStatus.value ==
+                                  TrackStatus.PAUSED) {
+                                player.toggleTrackStatus();
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(radius),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 );
           return AnimatedContainer(
             duration: motionDuration(context, 500),
@@ -352,12 +425,12 @@ class _Spotlight extends StatelessWidget {
                           ),
                           if (track != null && constraints.maxWidth >= 270) ...[
                             const SizedBox(width: 14),
-                            playTarget(
-                              AnimatedScale(
-                                duration: motionDuration(context, 420),
-                                curve: Curves.easeOutCubic,
-                                scale: playing ? 1 : .9,
-                                child: Container(
+                            AnimatedScale(
+                              duration: motionDuration(context, 420),
+                              curve: Curves.easeOutCubic,
+                              scale: playing ? 1 : .9,
+                              child: playTarget(
+                                Container(
                                   width: side,
                                   height: side,
                                   decoration: BoxDecoration(
@@ -394,6 +467,7 @@ class _Spotlight extends StatelessWidget {
                                           ),
                                   ),
                                 ),
+                                radius: 18,
                               ),
                             ),
                           ],

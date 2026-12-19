@@ -136,34 +136,48 @@ class _ArtworkPickerState extends State<ArtworkPicker> {
       mainAxisSpacing: 8,
     ),
     itemCount: items.length,
-    itemBuilder: (context, i) {
-      final t = items[i];
-      return FutureBuilder<Uint8List?>(
-        future: t.load(),
-        builder: (_, s) {
-          final bytes = s.data;
-          if (bytes == null) return const SizedBox.shrink();
-          return Tooltip(
-            message: t.label,
-            child: InkWell(
-              hoverColor: Colors.transparent,
-              mouseCursor: windowsClickCursor,
-              onTap: () => Navigator.pop(context, bytes),
-              child: DesktopHover(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.memory(
-                    bytes,
-                    cacheWidth: 240,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.broken_image_outlined),
-                  ),
-                ),
+
+    itemBuilder: (context, i) => _ArtworkTile(cover: items[i]),
+  );
+}
+
+class _ArtworkTile extends StatefulWidget {
+  const _ArtworkTile({required this.cover});
+  final _Cover cover;
+
+  @override
+  State<_ArtworkTile> createState() => _ArtworkTileState();
+}
+
+class _ArtworkTileState extends State<_ArtworkTile> {
+  // The scan only appends covers. Reuse the load until this tile scrolls away.
+  late final _image = widget.cover.load();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
+    future: _image,
+    builder: (_, s) {
+      final bytes = s.data;
+      if (bytes == null) return const SizedBox.shrink();
+      return Tooltip(
+        message: widget.cover.label,
+        child: InkWell(
+          hoverColor: Colors.transparent,
+          mouseCursor: windowsClickCursor,
+          onTap: () => Navigator.pop(context, bytes),
+          child: DesktopHover(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(
+                bytes,
+                cacheWidth: 240,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    const Icon(Icons.broken_image_outlined),
               ),
             ),
-          );
-        },
+          ),
+        ),
       );
     },
   );

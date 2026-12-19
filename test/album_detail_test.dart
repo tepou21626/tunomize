@@ -36,8 +36,13 @@ class _Collection extends Fake
   final images = <String, Uint8List>{};
   @override
   Album? albumByName(String name) => null;
+  int artworkReads = 0;
   @override
-  Future<Uint8List?> loadTrackArtwork(Track track) async => images[track.path];
+  Future<Uint8List?> loadTrackArtwork(Track track) async {
+    artworkReads++;
+    return images[track.path];
+  }
+
   @override
   void closeAlbum() {}
   @override
@@ -154,6 +159,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final reads = library.artworkReads;
+    tester.element(find.byType(ArtworkPicker)).markNeedsBuild();
+    await tester.pumpAndSettle();
+    expect(library.artworkReads, reads);
     final divider = tester.getTopLeft(find.text('Other artwork')).dy;
     expect(find.text('Related'), findsOneWidget);
     expect(find.byTooltip('Duplicate'), findsNothing);

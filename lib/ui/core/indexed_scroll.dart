@@ -49,11 +49,7 @@ class _IndexedScrollState extends State<IndexedScroll> {
           child: widget.builder(controller),
         ),
       ),
-      Positioned(
-        top: 0,
-        bottom: 0,
-        left: 0,
-        right: 7,
+      Positioned.fill(
         child: IgnorePointer(
           child: ListenableBuilder(
             listenable: controller,
@@ -65,79 +61,97 @@ class _IndexedScrollState extends State<IndexedScroll> {
               if (!pos.hasContentDimensions || pos.maxScrollExtent <= 0) {
                 return const SizedBox.shrink();
               }
-              final fraction = (pos.pixels / pos.maxScrollExtent).clamp(
-                0.0,
-                1.0,
+              // RawScrollbar insets its track by the system padding.
+              final padding = MediaQuery.paddingOf(context);
+              final height = pos.viewportDimension - padding.vertical;
+              if (height <= 0) return const SizedBox.shrink();
+              final range = pos.maxScrollExtent - pos.minScrollExtent;
+              final fraction = ((pos.pixels - pos.minScrollExtent) / range)
+                  .clamp(0.0, 1.0);
+              final visible =
+                  (pos.extentInside - padding.vertical) / (height + range);
+              final thumb = (height * visible).clamp(
+                height < 36 ? height : 36.0,
+                height,
               );
-              final height = pos.viewportDimension;
-              final thumb = (height * height / (height + pos.maxScrollExtent))
-                  .clamp(36.0, height < 36 ? 36.0 : height);
               final center = thumb / 2 + fraction * (height - thumb);
               const markerSize = 56.0;
+              final markerCenter = height <= markerSize
+                  ? height / 2
+                  : center.clamp(markerSize / 2, height - markerSize / 2);
+              final rtl = Directionality.of(context) == TextDirection.rtl;
               final colors = Theme.of(context).colorScheme;
-              return Align(
-                alignment: Alignment(
-                  1,
-                  height <= markerSize
-                      ? 0
-                      : ((2 * center - height) / (height - markerSize)).clamp(
-                          -1.0,
-                          1.0,
-                        ),
-                ),
-                child: SizedBox(
-                  height: markerSize,
-                  child: ValueListenableBuilder(
-                    valueListenable: pos.isScrollingNotifier,
-                    builder: (_, active, _) => AnimatedOpacity(
-                      duration: motionDuration(context, 140),
-                      opacity: active ? 1 : 0,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Material(
-                              elevation: 4,
-                              color: colors.primary,
-                              shape: const StadiumBorder(),
-                              child: Container(
-                                constraints: const BoxConstraints(
-                                  minWidth: markerSize,
-                                ),
-                                height: markerSize,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                                child: Center(
-                                  widthFactor: 1,
-                                  child: Text(
-                                    widget.label(
-                                      ((pos.pixels -
-                                                  (widget.leadingExtent
-                                                          ?.call() ??
-                                                      0)) /
-                                              widget.extent)
-                                          .floor()
-                                          .clamp(0, widget.count - 1),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.onPrimary,
+              return Padding(
+                padding: padding,
+                child: Align(
+                  alignment: AlignmentDirectional(
+                    1,
+                    height <= markerSize
+                        ? 0
+                        : (2 * markerCenter - height) / (height - markerSize),
+                  ),
+                  child: SizedBox(
+                    height: markerSize,
+                    child: ValueListenableBuilder(
+                      valueListenable: pos.isScrollingNotifier,
+                      builder: (_, active, _) => AnimatedOpacity(
+                        duration: motionDuration(context, 140),
+                        opacity: active ? 1 : 0,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Material(
+                                elevation: 4,
+                                color: colors.primary,
+                                shape: const StadiumBorder(),
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: markerSize,
+                                  ),
+                                  height: markerSize,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  child: Center(
+                                    widthFactor: 1,
+                                    child: Text(
+                                      widget.label(
+                                        ((pos.pixels -
+                                                    (widget.leadingExtent
+                                                            ?.call() ??
+                                                        0)) /
+                                                widget.extent)
+                                            .floor()
+                                            .clamp(0, widget.count - 1),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.onPrimary,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          Container(
-                            width: 28,
-                            height: 4,
-                            color: colors.primary,
-                          ),
-                        ],
+                            // Overlap the rounded marker and meet the thumb
+                            // even when the marker stops at a viewport edge.
+                            Transform.translate(
+                              offset: Offset(
+                                rtl ? 4 : -4,
+                                center - markerCenter,
+                              ),
+                              child: Container(
+                                width: 35,
+                                height: 4,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

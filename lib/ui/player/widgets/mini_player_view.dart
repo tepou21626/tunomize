@@ -278,6 +278,8 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
               ],
             ),
             if (isWindows) const SizedBox(height: 4),
+            if (Theme.of(context).platform == TargetPlatform.android)
+              const SizedBox(height: 16),
           ],
         );
       },

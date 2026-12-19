@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/data/repositories/playlists_repository.dart';
 import 'package:tunomize/domain/models/playlist.dart';
@@ -6,12 +7,35 @@ import 'package:tunomize/domain/models/track.dart';
 
 class PlaylistViewModel extends ChangeNotifier {
   PlaylistViewModel({
+    required StorageService storage,
     required PlaylistsRepository repository,
     required PlaybackRepository playbackRepository,
-  }) : _repository = repository,
+  }) : _storage = storage,
+       _repository = repository,
        _playback = playbackRepository {
     _repository.addListener(notifyListeners);
     _playback.currentTrack.addListener(notifyListeners);
+    _restoreLastPlayed();
+  }
+  static const _lastPlayedKey = 'lastPlayedPlaylistId';
+  final StorageService _storage;
+  int? _lastPlayedId;
+  bool _disposed = false;
+
+  Playlist? get lastPlayedPlaylist =>
+      playlists.where((p) => p.id == _lastPlayedId).firstOrNull;
+
+  Future<void> _restoreLastPlayed() async {
+    final id = await _storage.preference(_lastPlayedKey, 0);
+    if (_disposed || _lastPlayedId != null || id == 0) return;
+    _lastPlayedId = id;
+    notifyListeners();
+  }
+
+  Future<void> _remember(int id) async {
+    _lastPlayedId = id;
+    if (!_disposed) notifyListeners();
+    await _storage.savePreference(_lastPlayedKey, id);
   }
   final PlaylistsRepository _repository;
   final PlaybackRepository _playback;
@@ -41,7 +65,12 @@ class PlaylistViewModel extends ChangeNotifier {
       _repository.rename(playlist, name);
   Future<void> saveArtwork(Playlist playlist, Uint8List image) =>
       _repository.saveArtwork(playlist, image);
-  Future<void> delete(Playlist playlist) => _repository.delete(playlist);
+  Future<void> delete(Playlist playlist) async {
+    await _repository.delete(playlist);
+    if (_lastPlayedId == playlist.id && lastPlayedPlaylist == null) {
+      await _remember(0);
+    }
+  }
   Future<void> addTrack(Playlist playlist, Track track) =>
       _repository.addTrack(playlist, track);
   Future<void> removeTrack(Playlist playlist, Track track) =>
@@ -56,11 +85,13 @@ class PlaylistViewModel extends ChangeNotifier {
     final tracks = displayed ?? tracksFor(playlist);
     if (tracks.isNotEmpty && index >= 0 && index < tracks.length) {
       await _playback.setQueue(tracks, startIndex: index);
+      if (playlist.id != _lastPlayedId) await _remember(playlist.id);
     }
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _repository.removeListener(notifyListeners);
     _playback.currentTrack.removeListener(notifyListeners);
     super.dispose();

@@ -14,6 +14,7 @@ import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/data/services/music_player_service.dart';
 import 'package:tunomize/data/services/playback_handler.dart';
 import 'package:tunomize/data/services/storage_service.dart';
+import 'package:tunomize/data/services/studio_preview.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/settings/settings_view_model.dart';
@@ -113,6 +114,10 @@ Future<void> main() async {
 
         // ---------- VIEW MODELS ----------
         ChangeNotifierProvider(
+          create: (context) =>
+              StudioPreview(context.read<PlaybackRepository>()),
+        ),
+        ChangeNotifierProvider(
           create: (context) => CollectionViewModel(
             tracksRepository: context.read<TracksRepository>(),
             playbackRepository: context.read<PlaybackRepository>(),
@@ -127,6 +132,7 @@ Future<void> main() async {
         ),
         ChangeNotifierProvider(
           create: (context) => PlaylistViewModel(
+            storage: context.read<StorageService>(),
             repository: context.read<PlaylistsRepository>(),
             playbackRepository: context.read<PlaybackRepository>(),
           ),

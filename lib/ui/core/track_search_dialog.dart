@@ -1,0 +1,236 @@
+import 'package:tunomize/ui/core/hover_text.dart';
+import 'package:tunomize/ui/core/desktop_hover.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
+import 'package:tunomize/ui/core/track_artwork_widget.dart';
+
+enum _TrackSearchField { title, artist, album, genre, year }
+
+extension on _TrackSearchField {
+  String get label => switch (this) {
+    _TrackSearchField.title => 'Song',
+    _TrackSearchField.artist => 'Artist',
+    _TrackSearchField.album => 'Album',
+    _TrackSearchField.genre => 'Genre',
+    _TrackSearchField.year => 'Year',
+  };
+}
+
+class TrackSearchDialog extends StatefulWidget {
+  const TrackSearchDialog({
+    super.key,
+    this.excludedPaths = const {},
+    this.selectOnly = false,
+  });
+  final bool selectOnly;
+
+  final Set<String> excludedPaths;
+
+  @override
+  State<TrackSearchDialog> createState() => _TrackSearchDialogState();
+}
+
+class _TrackSearchDialogState extends State<TrackSearchDialog> {
+  final TextEditingController _queryController = TextEditingController();
+  final Set<_TrackSearchField> _selectedFields = {
+    _TrackSearchField.title,
+    _TrackSearchField.artist,
+  };
+
+  @override
+  void dispose() {
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  bool _matches(Track track, String query) {
+    if (query.isEmpty) return true;
+    final values = <_TrackSearchField, Iterable<String>>{
+      _TrackSearchField.title: [track.title],
+      _TrackSearchField.artist: [track.artist],
+      _TrackSearchField.album: [track.album ?? ''],
+      _TrackSearchField.genre: track.genres ?? const [],
+      _TrackSearchField.year: [track.year?.year.toString() ?? ''],
+    };
+    return _selectedFields.any(
+      (field) =>
+          values[field]!.any((value) => value.toLowerCase().contains(query)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final collection = context.watch<CollectionViewModel>();
+    final query = _queryController.text.trim().toLowerCase();
+    final suggestions =
+        collection.tracks
+            .where(
+              (track) =>
+                  !widget.excludedPaths.contains(track.path) &&
+                  _matches(track, query),
+            )
+            .toList()
+          ..sort((a, b) {
+            final aStarts = a.title.toLowerCase().startsWith(query);
+            final bStarts = b.title.toLowerCase().startsWith(query);
+            if (aStarts != bStarts) return aStarts ? -1 : 1;
+            return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+          });
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: 560,
+        height: MediaQuery.sizeOf(context).height * .78,
+        child: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.selectOnly ? 'Select a song' : 'Add a song',
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Cancel',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _queryController,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        hintText: 'Search your collection',
+                        filled: true,
+                        fillColor: colors.surfaceContainerHighest,
+                        border: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(28)),
+                          borderSide: BorderSide.none,
+                        ),
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _queryController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                onPressed: () =>
+                                    setState(_queryController.clear),
+                                icon: const Icon(Icons.clear_rounded),
+                              ),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Search in',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        for (final field in _TrackSearchField.values)
+                          FilterChip(
+                            mouseCursor: windowsClickCursor,
+                            label: Text(field.label),
+                            selected: _selectedFields.contains(field),
+                            onSelected: (selected) => setState(() {
+                              if (selected) {
+                                _selectedFields.add(field);
+                              } else if (_selectedFields.length > 1) {
+                                _selectedFields.remove(field);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (suggestions.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Text(
+                    collection.isInitialized
+                        ? 'No matching songs found.'
+                        : 'Loading your music collection...',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                sliver: SliverList.builder(
+                  itemCount: suggestions.length,
+                  itemBuilder: (context, index) {
+                    final track = suggestions[index];
+                    final details = [
+                      track.artist,
+                      if (track.album?.trim().isNotEmpty == true) track.album!,
+                      if (track.year != null) track.year!.year.toString(),
+                    ].join(' · ');
+                    return DesktopHover.item(
+                      child: Card(
+                        color: colors.surface,
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                          ),
+                          leading: TrackArtworkWidget(
+                            key: ValueKey(track.path),
+                            track: track,
+                            colorIndex: index,
+                          ),
+                          title: HoverText(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: HoverText(
+                            details,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: Icon(
+                            widget.selectOnly
+                                ? Icons.chevron_right_rounded
+                                : Icons.add_circle_outline_rounded,
+                            color: colors.primary,
+                          ),
+                          onTap: () => Navigator.pop(context, track),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

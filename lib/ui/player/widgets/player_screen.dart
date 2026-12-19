@@ -208,7 +208,11 @@ class _CollapsedPlayerBar extends StatelessWidget {
                       onTap: isWindows
                           ? () => editPlayerTrack(context, track)
                           : onExpand,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     PlayerLink(
@@ -218,7 +222,8 @@ class _CollapsedPlayerBar extends StatelessWidget {
                           context.read<OpenCollection>()(1, track.artist),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
+                        fontSize: 14,
+                        height: 1.2,
                       ),
                     ),
                     if (track.album != null && track.album!.trim().isNotEmpty)
@@ -230,7 +235,8 @@ class _CollapsedPlayerBar extends StatelessWidget {
                             context.read<OpenCollection>()(2, track.album!),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 10,
+                          fontSize: 12,
+                          height: 1.2,
                         ),
                       ),
                   ],

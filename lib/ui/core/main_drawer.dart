@@ -75,6 +75,12 @@ class MainDrawer extends StatelessWidget {
             onTap: () => _select(context, 3),
           ),
           _DrawerItem(
+            icon: Icons.graphic_eq_rounded,
+            label: 'Studio',
+            selected: selectedIndex == 5,
+            onTap: () => _select(context, 5),
+          ),
+          _DrawerItem(
             icon: Icons.tune_rounded,
             label: 'Settings',
             selected: selectedIndex == 2,

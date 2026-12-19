@@ -1,3 +1,5 @@
+import 'package:tunomize/data/services/studio_preview.dart';
+import 'package:tunomize/ui/studio/studio_screen.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
@@ -172,7 +174,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const MusicBackground(),
+          MusicBackground(
+            preview: _selectedIndex == 5 ? context.read<StudioPreview>() : null,
+          ),
           Provider<OpenCollection>.value(
             value: _openCollection,
             child: Column(
@@ -182,6 +186,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     duration: motionDuration(context),
                     switchInCurve: Curves.easeOut,
                     child: switch (_selectedIndex) {
+                      5 => const StudioScreen(),
                       4 => const QueueScreen(),
                       1 => CollectionScreen(key: ValueKey(_jump), tab: _tab),
                       2 => const SettingsScreen(),
