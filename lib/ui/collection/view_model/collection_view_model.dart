@@ -140,6 +140,14 @@ class CollectionViewModel extends ChangeNotifier {
   void _onArtistsChanged() => notifyListeners();
   void _onAlbumsChanged() => notifyListeners();
 
+  Future<void> playCollection(
+    List<Track> songs, {
+    required bool shuffled,
+  }) async {
+    await _playbackRepository.setQueue(songs, shuffled: shuffled);
+    notifyListeners();
+  }
+
   Future<void> selectTrack(int index, {List<Track>? source}) async {
     await _playbackRepository.setQueue(source ?? tracks, startIndex: index);
     notifyListeners();

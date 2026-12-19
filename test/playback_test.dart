@@ -138,6 +138,28 @@ void main() {
   });
 
   test(
+    'collection playback explicitly selects shuffled or ordered playback',
+    () async {
+      final songs = [
+        track,
+        track.clone()..path = 'b',
+        track.clone()..path = 'c',
+      ];
+      await repo.setQueue(songs, shuffled: true);
+      expect(repo.shuffle.value, isTrue);
+      expect(repo.queue, unorderedEquals(songs));
+      expect(repo.currentTrack.value?.path, repo.queue.first.path);
+      repo.toggleShuffle();
+      expect(repo.queue, orderedEquals(songs));
+      repo.toggleShuffle();
+      await repo.setQueue(songs, shuffled: false);
+      expect(repo.shuffle.value, isFalse);
+      expect(repo.currentTrack.value?.path, songs.first.path);
+      expect(repo.queue, orderedEquals(songs));
+    },
+  );
+
+  test(
     'queue edits preserve playback and shuffle restores source order',
     () async {
       final b = track.clone()..path = 'b';

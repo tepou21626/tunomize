@@ -86,6 +86,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
               if (albumName != null && albumName.trim().isNotEmpty)
                 PlayerLink(
                   'Album: $albumName',
+                  albumTrack: track,
                   popOnHover: isWindows,
                   onTap: () => context.read<OpenCollection>()(2, albumName),
                 ),

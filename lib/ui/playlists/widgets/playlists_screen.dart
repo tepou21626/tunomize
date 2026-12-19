@@ -158,18 +158,21 @@ class _Overview extends StatelessWidget {
   }
 
   Widget _playlistCard(BuildContext context, Playlist playlist, int tabIndex) =>
-      Card(
-        child: ListTile(
-          leading: CircleAvatar(
-            child: Icon(
-              playlist.isSystemPlaylist
-                  ? Icons.auto_awesome_rounded
-                  : Icons.queue_music,
+      DesktopHover.item(
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            leading: CircleAvatar(
+              child: Icon(
+                playlist.isSystemPlaylist
+                    ? Icons.auto_awesome_rounded
+                    : Icons.queue_music,
+              ),
             ),
+            title: HoverText(playlist.name),
+            subtitle: HoverText('${playlist.trackPaths.length} tracks'),
+            onTap: () => DefaultTabController.of(context).animateTo(tabIndex),
           ),
-          title: HoverText(playlist.name),
-          subtitle: HoverText('${playlist.trackPaths.length} tracks'),
-          onTap: () => DefaultTabController.of(context).animateTo(tabIndex),
         ),
       );
 }
@@ -228,49 +231,57 @@ class _PlaylistPageState extends State<_PlaylistPage>
       final theme = Theme.of(context);
       void play() => vm.play(playlist, index, displayed: tracks);
       void edit() => editPlayerTrack(context, track);
-      return Card(
+      return DesktopHover.item(
         key: ValueKey(track.path),
-        margin: const EdgeInsets.symmetric(vertical: 5),
-        color: theme.colorScheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          mouseCursor: windowsClickCursor,
-          onTap: play,
-          child: SongRowContent(
-            track: track,
-            position: index + 1,
-            reorderable: manual,
-            leading: SongRowArtwork(track: track, colorIndex: index),
-            title: desktop
-                ? PlayerLink(
-                    track.title,
-                    popOnHover: true,
-                    style: theme.textTheme.titleMedium,
-                    onTap: edit,
-                  )
-                : TrackTitleWidget(track: track),
-            showYear: sort == PlaylistSort.year,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
-                  onPressed: () => vm.toggleLiked(track),
-                  icon: Icon(
-                    vm.isLiked(track) ? Icons.favorite : Icons.favorite_border,
-                    color: vm.isLiked(track)
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                if (!playlist.isSystemPlaylist)
+        child: Card(
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          color: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+
+          child: InkWell(
+            hoverDuration: hoverDuration(context),
+            borderRadius: BorderRadius.circular(18),
+            mouseCursor: windowsClickCursor,
+            onTap: play,
+            child: SongRowContent(
+              track: track,
+              position: index + 1,
+              reorderable: manual,
+              leading: SongRowArtwork(track: track, colorIndex: index),
+              title: desktop
+                  ? PlayerLink(
+                      track.title,
+                      popOnHover: true,
+                      style: theme.textTheme.titleMedium,
+                      onTap: edit,
+                    )
+                  : TrackTitleWidget(track: track),
+              showYear: sort == PlaylistSort.year,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
-                    tooltip: 'Remove from playlist',
-                    onPressed: () => vm.removeTrack(playlist, track),
+                    tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
+                    onPressed: () => vm.toggleLiked(track),
+                    icon: Icon(
+                      vm.isLiked(track)
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      color: vm.isLiked(track)
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-              ],
+                  if (!playlist.isSystemPlaylist)
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      tooltip: 'Remove from playlist',
+                      onPressed: () => vm.removeTrack(playlist, track),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

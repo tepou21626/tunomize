@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/album_accent.dart';
 import 'package:tunomize/ui/core/player_hover.dart';
 import 'dart:typed_data';
 import 'package:tunomize/ui/core/playback_motion.dart';
@@ -64,6 +65,7 @@ class PlayerCover extends StatelessWidget {
     return Tooltip(
       message: 'Edit track',
       child: InkWell(
+        hoverColor: Colors.transparent,
         mouseCursor: windowsClickCursor,
         borderRadius: BorderRadius.circular(14),
         onTap: edit,
@@ -108,9 +110,11 @@ class PlayerLink extends StatefulWidget {
     super.key,
     required this.onTap,
     this.style,
+    this.albumTrack,
     this.popOnHover = false,
   });
   final bool popOnHover;
+  final Track? albumTrack;
   final String label;
   final VoidCallback? onTap;
   final TextStyle? style;
@@ -126,18 +130,21 @@ class _PlayerLinkState extends State<PlayerLink> {
   Widget build(BuildContext context) {
     final active = hovered && widget.onTap != null;
     final pop = widget.popOnHover && widget.onTap != null;
+    final label = AnimatedLinkLabel(
+      widget.label,
+      active: active,
+      pop: pop,
+      textStyle: widget.style,
+    );
     return InkWell(
       mouseCursor: pop ? SystemMouseCursors.click : windowsClickCursor,
       onTap: widget.onTap,
       hoverColor: Colors.transparent,
       borderRadius: BorderRadius.circular(5),
       onHover: (value) => setState(() => hovered = value),
-      child: AnimatedLinkLabel(
-        widget.label,
-        active: active,
-        pop: pop,
-        textStyle: widget.style,
-      ),
+      child: widget.albumTrack == null
+          ? label
+          : AlbumAccent(track: widget.albumTrack, active: active, child: label),
     );
   }
 }

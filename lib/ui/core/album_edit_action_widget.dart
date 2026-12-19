@@ -30,6 +30,7 @@ class AlbumEditActionWidget extends StatelessWidget {
         return Tooltip(
           message: 'Edit ${album.name}',
           child: InkWell(
+            hoverColor: Colors.transparent,
             mouseCursor: windowsClickCursor,
             borderRadius: BorderRadius.circular(4),
             onTap: () => showAlbumEditDialog(context, album),

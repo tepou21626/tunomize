@@ -1,3 +1,6 @@
+import 'package:tunomize/ui/core/album_accent.dart';
+import 'package:tunomize/ui/core/album_edit_action_widget.dart';
+import 'track_list_view.dart';
 import 'collection_detail_header.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'dart:typed_data';
@@ -80,52 +83,74 @@ class AlbumTabView extends StatelessWidget {
   }
 }
 
-class _AlbumCard extends StatelessWidget {
+class _AlbumCard extends StatefulWidget {
   const _AlbumCard({required this.album, required this.onTap});
 
   final Album album;
   final VoidCallback onTap;
 
   @override
+  State<_AlbumCard> createState() => _AlbumCardState();
+}
+
+class _AlbumCardState extends State<_AlbumCard> {
+  bool hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return DesktopHover(
-      radius: 20,
-      child: Material(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          mouseCursor: windowsClickCursor,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(15),
-                    child: _AlbumArtwork(data: album),
+    final album = widget.album;
+    return AlbumAccent(
+      album: album,
+      active: hovered,
+      child: DesktopHover(
+        radius: 20,
+        child: Material(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            hoverColor: Colors.transparent,
+            mouseCursor: windowsClickCursor,
+            onTap: widget.onTap,
+            onHover: (value) => setState(() => hovered = value),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: _AlbumArtwork(data: album),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  album.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${album.songs.length} ${album.songs.length == 1 ? 'song' : 'songs'}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+                  const SizedBox(height: 10),
+                  Builder(
+                    builder: (context) => AnimatedDefaultTextStyle(
+                      duration: hoverDuration(context),
+                      style: Theme.of(context).textTheme.titleSmall!.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: hovered
+                            ? Theme.of(context).colorScheme.primary
+                            : colors.onSurface,
+                      ),
+                      child: Text(
+                        album.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    '${album.songs.length} ${album.songs.length == 1 ? 'song' : 'songs'}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -208,25 +233,33 @@ class AlbumDetailView extends StatelessWidget {
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, _) => CustomScrollView(
         slivers: [
-          CollectionDetailHeader(
-            name: album.name,
-            isArtist: false,
-            artwork: _AlbumArtwork(data: album),
-            songs: album.songs,
-            onBack: viewModel.closeAlbum,
+          AlbumAccent(
+            album: album,
+            child: CollectionDetailHeader(
+              onEdit: () => showAlbumEditDialog(context, album),
+              name: album.name,
+              isArtist: false,
+              artwork: _AlbumArtwork(data: album),
+              songs: album.songs,
+              onBack: viewModel.closeAlbum,
+            ),
           ),
-          SliverList.builder(
-            itemCount: album.songs.length,
-            itemBuilder: (context, index) {
-              final trackIndex = viewModel.tracks.indexWhere(
-                (track) => track.path == album.songs[index].path,
-              );
-              if (trackIndex < 0) return const SizedBox.shrink();
-              return TrackListItemWidget(
-                trackIndex: trackIndex,
-                onPlay: () => viewModel.selectTrack(index, source: album.songs),
-              );
-            },
+          SliverPadding(
+            padding: TrackListView.listPadding,
+            sliver: SliverList.builder(
+              itemCount: album.songs.length,
+              itemBuilder: (context, index) {
+                final trackIndex = viewModel.tracks.indexWhere(
+                  (track) => track.path == album.songs[index].path,
+                );
+                if (trackIndex < 0) return const SizedBox.shrink();
+                return TrackListItemWidget(
+                  trackIndex: trackIndex,
+                  onPlay: () =>
+                      viewModel.selectTrack(index, source: album.songs),
+                );
+              },
+            ),
           ),
         ],
       ),

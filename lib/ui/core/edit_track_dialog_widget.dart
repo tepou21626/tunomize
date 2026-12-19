@@ -1,9 +1,6 @@
-import 'player_hover.dart';
+import 'artwork_editor.dart';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'artwork_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -23,7 +20,6 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
   final _formKey = GlobalKey<FormState>();
   late final Track _draft;
   bool _isSaving = false;
-  bool _artworkHovered = false;
   Uint8List? _image;
   late final Future<Uint8List?> _original = context
       .read<CollectionViewModel>()
@@ -33,50 +29,6 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
       for (final g in t.genres ?? <String>[])
         if (g.trim().isNotEmpty) g.trim().toLowerCase(): g.trim(),
   }.values.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-
-  Future<void> _pick() async {
-    final fromFile = await showDialog<bool>(
-      context: context,
-      builder: (c) => SimpleDialog(
-        title: const Text('Edit artwork'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('From file'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, false),
-            child: const Text('From existing artwork'),
-          ),
-        ],
-      ),
-    );
-    if (fromFile == null || !mounted) return;
-    try {
-      final bytes = fromFile
-          ? await (await FilePicker.pickFile(
-              type: FileType.image,
-            ))?.readAsBytes()
-          : await showDialog<Uint8List>(
-              context: context,
-              builder: (_) => const ArtworkPicker(),
-            );
-      if (bytes == null || !mounted) return;
-      if (bytes.length > 8 * 1024 * 1024) throw const FormatException();
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 96);
-      try {
-        (await codec.getNextFrame()).image.dispose();
-      } finally {
-        codec.dispose();
-      }
-      if (mounted) setState(() => _image = bytes);
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Choose a readable image up to 8 MB.')),
-      );
-    }
-  }
 
   Future<void> _delete(CollectionViewModel model) async {
     final ok = await confirmFileDeletion(context, widget.track);
@@ -216,63 +168,12 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                   padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
                   child: Column(
                     children: [
-                      TextButton(
-                        onHover: (value) =>
-                            setState(() => _artworkHovered = value),
-                        style: TextButton.styleFrom(
-                          overlayColor: Colors.transparent,
-                          foregroundColor: Theme.of(
-                            context,
-                          ).colorScheme.onSurfaceVariant,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ).copyWith(foregroundBuilder: (_, _, child) => child!),
-                        onPressed: _isSaving ? null : _pick,
-                        child: Column(
-                          children: [
-                            CoverPop(
-                              hovered: _artworkHovered && !_isSaving,
-                              child: SizedBox.square(
-                                dimension: 124,
-                                child: FutureBuilder<Uint8List?>(
-                                  future: _original,
-                                  builder: (_, snap) {
-                                    final bytes = _image ?? snap.data;
-                                    const placeholder = Icon(
-                                      Icons.album_rounded,
-                                      size: 84,
-                                    );
-                                    return bytes == null
-                                        ? placeholder
-                                        : Image.memory(
-                                            bytes,
-                                            cacheWidth: 360,
-                                            fit: BoxFit.contain,
-                                            errorBuilder: (_, _, _) =>
-                                                placeholder,
-                                          );
-                                  },
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.edit_outlined, size: 16),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: AnimatedLinkLabel(
-                                    'Edit artwork',
-                                    active: _artworkHovered && !_isSaving,
-                                    pop: true,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      ArtworkEditor(
+                        relatedTracks: [widget.track],
+                        enabled: !_isSaving,
+                        original: _original,
+                        image: _image,
+                        onChanged: (image) => setState(() => _image = image),
                       ),
                       const SizedBox(height: 12),
                       TrackInfoWidget(

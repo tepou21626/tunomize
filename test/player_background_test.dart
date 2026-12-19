@@ -1,19 +1,8 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
+import 'cover_fixture.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/player/widgets/player_background.dart';
-
-Future<Uint8List> cover(Color color) async {
-  final recorder = ui.PictureRecorder();
-  ui.Canvas(recorder).drawColor(color, ui.BlendMode.src);
-  final picture = recorder.endRecording();
-  final image = await picture.toImage(8, 8);
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  picture.dispose();
-  return data!.buffer.asUint8List();
-}
 
 void main() {
   testWidgets(

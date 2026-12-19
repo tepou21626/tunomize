@@ -266,11 +266,20 @@ class PlaybackRepository {
     Duration.zero,
   );
 
-  Future<void> setQueue(List<Track> tracks, {int startIndex = 0}) async {
+  Future<void> setQueue(
+    List<Track> tracks, {
+    int startIndex = 0,
+    bool? shuffled,
+  }) async {
     if (startIndex < 0 || startIndex >= tracks.length) return;
     _queue.clear();
     _queue.addAll(tracks);
-    if (shuffle.value) startIndex = _shuffleFrom(startIndex);
+    final useShuffle = shuffled ?? shuffle.value;
+    _sourceOrder = null;
+    if (useShuffle) {
+      startIndex = _shuffleFrom(shuffled == true ? null : startIndex);
+    }
+    shuffle.value = useShuffle;
     queueChanged.value++;
     await playAtIndex(startIndex);
   }
@@ -281,11 +290,11 @@ class PlaybackRepository {
   // Original slot per queued occurrence, including duplicate tracks.
   List<int>? _sourceOrder;
 
-  int _shuffleFrom(int current) {
-    final slots = List.generate(_queue.length, (i) => i)
-      ..removeAt(current)
-      ..shuffle()
-      ..insert(0, current);
+  int _shuffleFrom(int? current) {
+    final slots = List.generate(_queue.length, (i) => i);
+    if (current != null) slots.removeAt(current);
+    slots.shuffle();
+    if (current != null) slots.insert(0, current);
     _queue.setAll(0, [for (final slot in slots) _queue[slot]]);
     _sourceOrder = slots;
     return 0;

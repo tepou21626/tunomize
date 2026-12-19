@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
+import 'artwork_editor.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/artist.dart';
@@ -19,7 +19,6 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   Uint8List? _selectedImage;
-  bool _isPickingImage = false;
   bool _isSaving = false;
 
   @override
@@ -32,28 +31,6 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
   void dispose() {
     _nameController.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickImage() async {
-    setState(() => _isPickingImage = true);
-    try {
-      final file = await FilePicker.pickFile(type: FileType.image);
-      if (file == null || !mounted) return;
-
-      final image = await file.readAsBytes();
-      if (!mounted) return;
-      if (image.isEmpty) {
-        _showError('Could not read the selected image.');
-      } else if (image.length > 8 * 1024 * 1024) {
-        _showError('Choose an image smaller than 8 MB.');
-      } else {
-        setState(() => _selectedImage = image);
-      }
-    } catch (error) {
-      if (mounted) _showError('Could not open the image picker: $error');
-    } finally {
-      if (mounted) setState(() => _isPickingImage = false);
-    }
   }
 
   Future<void> _save(CollectionViewModel viewModel) async {
@@ -81,9 +58,9 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -114,7 +91,11 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.person_rounded, color: Colors.white, size: 28),
+                    const Icon(
+                      Icons.person_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
@@ -128,8 +109,13 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
                     ),
                     IconButton(
                       tooltip: 'Close',
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      onPressed: _isSaving
+                          ? null
+                          : () => Navigator.pop(context),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
                 ),
@@ -141,43 +127,30 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
                     key: _formKey,
                     child: Column(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(20),
-                          child: SizedBox(
-                            width: 156,
-                            height: 156,
-                            child: image == null
-                                ? _ArtistImagePlaceholder(name: widget.artist.name)
-                                : Image.memory(
-                                    image,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) =>
-                                        _ArtistImagePlaceholder(name: widget.artist.name),
-                                  ),
+                        ArtworkEditor(
+                          relatedTracks: widget.artist.songs,
+                          enabled: !_isSaving,
+                          image: image,
+                          placeholder: _ArtistImagePlaceholder(
+                            name: widget.artist.name,
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        OutlinedButton.icon(
-                          onPressed: _isPickingImage || _isSaving ? null : _pickImage,
-                          icon: _isPickingImage
-                              ? const SizedBox.square(
-                                  dimension: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.image_outlined),
-                          label: Text(_selectedImage == null ? 'Change picture' : 'Choose another picture'),
+                          onChanged: (bytes) =>
+                              setState(() => _selectedImage = bytes),
                         ),
                         const SizedBox(height: 20),
                         TextFormField(
                           controller: _nameController,
                           enabled: !_isSaving,
                           textCapitalization: TextCapitalization.words,
-                          validator: (value) => value == null || value.trim().isEmpty
+                          validator: (value) =>
+                              value == null || value.trim().isEmpty
                               ? 'Add an artist name'
                               : null,
                           decoration: InputDecoration(
                             labelText: 'Artist name',
-                            prefixIcon: const Icon(Icons.person_outline_rounded),
+                            prefixIcon: const Icon(
+                              Icons.person_outline_rounded,
+                            ),
                             filled: true,
                             fillColor: colors.surfaceContainerHighest,
                             border: OutlineInputBorder(
@@ -197,11 +170,16 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
                     Expanded(
                       child: Text(
                         'Renaming updates every track by this artist.',
-                        style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
+                        style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                     TextButton(
-                      onPressed: _isSaving ? null : () => Navigator.pop(context),
+                      onPressed: _isSaving
+                          ? null
+                          : () => Navigator.pop(context),
                       child: const Text('Cancel'),
                     ),
                     const SizedBox(width: 8),

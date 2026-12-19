@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
+import 'track_list_view.dart';
 import 'collection_detail_header.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'dart:typed_data';
@@ -98,6 +100,7 @@ class _ArtistCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          hoverColor: Colors.transparent,
           mouseCursor: windowsClickCursor,
           onTap: onTap,
           child: Padding(
@@ -204,25 +207,29 @@ class ArtistDetailView extends StatelessWidget {
       builder: (context, viewModel, _) => CustomScrollView(
         slivers: [
           CollectionDetailHeader(
+            onEdit: () => showArtistEditDialog(context, artist),
             name: artist.name,
             isArtist: true,
             artwork: _ArtistArtwork(artist: artist.name, image: artist.image),
             songs: artist.songs,
             onBack: viewModel.closeArtist,
           ),
-          SliverList.builder(
-            itemCount: artist.songs.length,
-            itemBuilder: (context, index) {
-              final trackIndex = viewModel.tracks.indexWhere(
-                (track) => track.path == artist.songs[index].path,
-              );
-              if (trackIndex < 0) return const SizedBox.shrink();
-              return TrackListItemWidget(
-                trackIndex: trackIndex,
-                onPlay: () =>
-                    viewModel.selectTrack(index, source: artist.songs),
-              );
-            },
+          SliverPadding(
+            padding: TrackListView.listPadding,
+            sliver: SliverList.builder(
+              itemCount: artist.songs.length,
+              itemBuilder: (context, index) {
+                final trackIndex = viewModel.tracks.indexWhere(
+                  (track) => track.path == artist.songs[index].path,
+                );
+                if (trackIndex < 0) return const SizedBox.shrink();
+                return TrackListItemWidget(
+                  trackIndex: trackIndex,
+                  onPlay: () =>
+                      viewModel.selectTrack(index, source: artist.songs),
+                );
+              },
+            ),
           ),
         ],
       ),

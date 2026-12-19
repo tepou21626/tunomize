@@ -12,6 +12,8 @@ import 'package:tunomize/ui/core/track_list_item_widget.dart';
 class TrackListView extends StatefulWidget {
   const TrackListView({super.key});
 
+  static const listPadding = EdgeInsets.fromLTRB(16, 12, 16, 24);
+
   @override
   State<TrackListView> createState() => _TrackListViewState();
 }
@@ -104,7 +106,7 @@ class _TrackListViewState extends State<TrackListView> {
               controller: controller,
               // Let the sliver calculate the destination without laying out skipped rows.
               itemExtent: 92 + extraHeight * 1.6,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: TrackListView.listPadding,
               physics: const AlwaysScrollableScrollPhysics(),
               itemCount: viewModel.tracks.length,
               itemBuilder: (context, index) {

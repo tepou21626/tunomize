@@ -27,45 +27,6 @@ class SongRowContent extends StatelessWidget {
   final int? position;
   final bool reorderable;
 
-  Widget _metadata(BuildContext context) {
-    final theme = Theme.of(context);
-    final style = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    final album = track.album;
-    final artist = showYear
-        ? '${track.year?.year ?? "Unknown"} \u00b7 ${track.artist}'
-        : track.artist;
-    Widget link(String label, int tab, String name) {
-      if (preview) {
-        // Keep fast-scroll previews lightweight.
-        return Text(
-          label,
-          style: style,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        );
-      }
-      return PlayerLink(
-        label,
-        style: style,
-        popOnHover: theme.platform == TargetPlatform.windows,
-        onTap: () => context.read<OpenCollection>()(tab, name),
-      );
-    }
-
-    if (album == null || album.trim().isEmpty) {
-      return link(artist, 1, track.artist);
-    }
-    return Row(
-      children: [
-        Flexible(child: link(artist, 1, track.artist)),
-        Text(' \u00b7 ', style: style),
-        Flexible(child: link(album, 2, album)),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -95,7 +56,11 @@ class SongRowContent extends StatelessWidget {
                       style: theme.textTheme.titleMedium,
                     ),
                 const SizedBox(height: 4),
-                _metadata(context),
+                SongMetadata(
+                  track: track,
+                  preview: preview,
+                  showYear: showYear,
+                ),
               ],
             ),
           ),
@@ -139,6 +104,61 @@ class SongRowContent extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class SongMetadata extends StatelessWidget {
+  const SongMetadata({
+    super.key,
+    required this.track,
+    this.preview = false,
+    this.showYear = false,
+    this.textStyle,
+  });
+  final Track track;
+  final bool preview, showYear;
+  final TextStyle? textStyle;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style =
+        textStyle ??
+        theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        );
+    final album = track.album;
+    final artist = showYear
+        ? '${track.year?.year ?? "Unknown"} \u00b7 ${track.artist}'
+        : track.artist;
+    Widget link(String label, int tab, String name) {
+      if (preview) {
+        // Keep fast-scroll previews lightweight.
+        return Text(
+          label,
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
+      }
+      return PlayerLink(
+        label,
+        style: style,
+        albumTrack: tab == 2 ? track : null,
+        popOnHover: theme.platform == TargetPlatform.windows,
+        onTap: () => context.read<OpenCollection>()(tab, name),
+      );
+    }
+
+    if (album == null || album.trim().isEmpty) {
+      return link(artist, 1, track.artist);
+    }
+    return Row(
+      children: [
+        Flexible(child: link(artist, 1, track.artist)),
+        Text(' \u00b7 ', style: style),
+        Flexible(child: link(album, 2, album)),
+      ],
     );
   }
 }

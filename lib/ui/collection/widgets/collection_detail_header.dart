@@ -1,3 +1,6 @@
+import 'package:provider/provider.dart';
+import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/album_edit_action_widget.dart';
@@ -11,6 +14,7 @@ class CollectionDetailHeader extends StatelessWidget {
     required this.artwork,
     required this.songs,
     required this.onBack,
+    required this.onEdit,
   });
 
   final String name;
@@ -18,6 +22,7 @@ class CollectionDetailHeader extends StatelessWidget {
   final Widget artwork;
   final List<Track> songs;
   final VoidCallback onBack;
+  final VoidCallback onEdit;
 
   Widget _editable(Widget child) => isArtist
       ? ArtistEditActionWidget(artistName: name, child: child)
@@ -116,19 +121,17 @@ class CollectionDetailHeader extends StatelessWidget {
                         ),
                       ),
                       SizedBox(height: compact ? 2 : 6),
-                      _editable(
-                        Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.headlineLarge?.copyWith(
-                            fontSize: compact
-                                ? 26
-                                : (width * .052).clamp(24.0, 60.0),
-                            height: 1.08,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -.8,
-                          ),
+                      _EditableName(
+                        name: name,
+                        accent: accent,
+                        onEdit: onEdit,
+                        style: theme.textTheme.headlineLarge!.copyWith(
+                          fontSize: compact
+                              ? 26
+                              : (width * .052).clamp(24.0, 60.0),
+                          height: 1.08,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -.8,
                         ),
                       ),
                       SizedBox(height: compact ? 4 : 10),
@@ -137,6 +140,33 @@ class CollectionDetailHeader extends StatelessWidget {
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
+                      ),
+                      SizedBox(height: compact ? 4 : 10),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          IconButton.filled(
+                            tooltip: 'Play',
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 28,
+                            ),
+                            onPressed: songs.isEmpty
+                                ? null
+                                : () => context
+                                      .read<CollectionViewModel>()
+                                      .playCollection(songs, shuffled: false),
+                          ),
+                          IconButton.filledTonal(
+                            tooltip: 'Play shuffled',
+                            icon: const Icon(Icons.shuffle_rounded),
+                            onPressed: songs.isEmpty
+                                ? null
+                                : () => context
+                                      .read<CollectionViewModel>()
+                                      .playCollection(songs, shuffled: true),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -147,6 +177,59 @@ class CollectionDetailHeader extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _EditableName extends StatefulWidget {
+  const _EditableName({
+    required this.name,
+    required this.style,
+    required this.accent,
+    required this.onEdit,
+  });
+  final String name;
+  final TextStyle style;
+  final Color accent;
+  final VoidCallback onEdit;
+
+  @override
+  State<_EditableName> createState() => _EditableNameState();
+}
+
+class _EditableNameState extends State<_EditableName> {
+  bool hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = hoverDuration(context);
+    return Tooltip(
+      message: 'Edit ${widget.name}',
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: widget.onEdit,
+        onHover: (value) => setState(() => hovered = value),
+        hoverColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: HoverPop(
+          active: hovered,
+          scale: 1.02,
+          child: AnimatedDefaultTextStyle(
+            duration: duration,
+            curve: Curves.easeOut,
+            style: widget.style.copyWith(
+              color: hovered
+                  ? widget.accent
+                  : Theme.of(context).colorScheme.onSurface,
+            ),
+            child: Text(
+              widget.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

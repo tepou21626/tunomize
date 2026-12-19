@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:tunomize/ui/core/song_row_content.dart';
 
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,37 +74,35 @@ class HomeLanding extends StatelessWidget {
                           width:
                               (constraints.maxWidth - 10 * (columns - 1)) /
                               columns,
-                          child: Material(
-                            color: colors.surfaceContainer,
-                            borderRadius: BorderRadius.circular(18),
-                            clipBehavior: Clip.antiAlias,
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              leading: TrackArtworkWidget(
-                                track: track,
-                                colorIndex: i,
-                              ),
-                              title: Text(
-                                track.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
+                          child: DesktopHover.item(
+                            child: Material(
+                              color: colors.surfaceContainer,
+                              borderRadius: BorderRadius.circular(18),
+                              clipBehavior: Clip.antiAlias,
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
                                 ),
+                                leading: TrackArtworkWidget(
+                                  track: track,
+                                  colorIndex: i,
+                                ),
+                                title: Text(
+                                  track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: SongMetadata(track: track),
+                                trailing: Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: colors.primary,
+                                ),
+                                onTap: () =>
+                                    library.selectTrack(i, source: picks),
                               ),
-                              subtitle: Text(
-                                track.artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: Icon(
-                                Icons.play_arrow_rounded,
-                                color: colors.primary,
-                              ),
-                              onTap: () =>
-                                  library.selectTrack(i, source: picks),
                             ),
                           ),
                         );
@@ -120,20 +119,22 @@ class HomeLanding extends StatelessWidget {
           runSpacing: 6,
           children: [
             for (final list in playlists.take(9))
-              ActionChip(
-                mouseCursor: windowsClickCursor,
-                avatar: Icon(
-                  list.isLikedSongs
-                      ? Icons.favorite_rounded
-                      : list.isMostPlayed
-                      ? Icons.local_fire_department_rounded
-                      : list.isMostRecent
-                      ? Icons.history_rounded
-                      : Icons.queue_music_rounded,
-                  color: colors.primary,
+              DesktopHover.item(
+                child: ActionChip(
+                  mouseCursor: windowsClickCursor,
+                  avatar: Icon(
+                    list.isLikedSongs
+                        ? Icons.favorite_rounded
+                        : list.isMostPlayed
+                        ? Icons.local_fire_department_rounded
+                        : list.isMostRecent
+                        ? Icons.history_rounded
+                        : Icons.queue_music_rounded,
+                    color: colors.primary,
+                  ),
+                  label: Text(list.name, overflow: TextOverflow.ellipsis),
+                  onPressed: () => onPlaylist(list.id),
                 ),
-                label: Text(list.name, overflow: TextOverflow.ellipsis),
-                onPressed: () => onPlaylist(list.id),
               ),
           ],
         ),
@@ -245,18 +246,41 @@ class _Spotlight extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(height: 6),
-                                      Text(
-                                        track?.artist ??
-                                            (empty
-                                                ? 'Choose a music folder in settings.'
-                                                : '${songs.length} ${songs.length == 1 ? "song" : "songs"} in your library'),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 15,
+                                      if (track != null)
+                                        Theme(
+                                          data: Theme.of(context).copyWith(
+                                            colorScheme: Theme.of(context)
+                                                .colorScheme
+                                                .copyWith(
+                                                  primary: const Color(
+                                                    0xffffd6ee,
+                                                  ),
+                                                  tertiary: Colors.white,
+                                                  surface: const Color(
+                                                    0xff30175f,
+                                                  ),
+                                                ),
+                                          ),
+                                          child: SongMetadata(
+                                            track: track,
+                                            textStyle: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Text(
+                                          (empty
+                                              ? 'Choose a music folder in settings.'
+                                              : '${songs.length} ${songs.length == 1 ? "song" : "songs"} in your library'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 15,
+                                          ),
                                         ),
-                                      ),
                                     ],
                                   ),
                                 ),

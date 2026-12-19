@@ -22,7 +22,6 @@ Widget _pressMotion(
 ) {
   final down = states.contains(WidgetState.pressed);
   final hover =
-      windowsClickCursor != null &&
       states.contains(WidgetState.hovered) &&
       !states.contains(WidgetState.disabled);
   final duration = motionDuration(
@@ -144,13 +143,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: InkWell(
-          mouseCursor: windowsClickCursor,
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => _onItemClicked(0),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(widget.title),
+        title: DesktopHover(
+          radius: 10,
+          overlay: false,
+          child: InkWell(
+            hoverDuration: hoverDuration(context),
+            mouseCursor: windowsClickCursor,
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _onItemClicked(0),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(widget.title),
+            ),
           ),
         ),
         leading: Builder(

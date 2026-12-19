@@ -1,5 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
+import 'package:tunomize/ui/core/artwork_picker.dart';
+import 'package:tunomize/ui/core/album_accent.dart';
+import 'cover_fixture.dart';
+import 'package:tunomize/ui/core/artwork_editor.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -13,12 +18,22 @@ import 'package:tunomize/ui/collection/widgets/album_views.dart';
 class _Collection extends Fake
     with ChangeNotifier
     implements CollectionViewModel {
+  final requests = <(List<Track>, bool)>[];
   @override
-  List<Track> get tracks => [];
+  Future<void> playCollection(
+    List<Track> songs, {
+    required bool shuffled,
+  }) async {
+    requests.add((songs, shuffled));
+  }
+
+  @override
+  final tracks = <Track>[];
+  final images = <String, Uint8List>{};
   @override
   Album? albumByName(String name) => null;
   @override
-  Future<Uint8List?> loadTrackArtwork(Track track) async => null;
+  Future<Uint8List?> loadTrackArtwork(Track track) async => images[track.path];
   @override
   void closeAlbum() {}
   @override
@@ -28,6 +43,134 @@ class _Collection extends Fake
 }
 
 void main() {
+  testWidgets(
+    'cover accent keeps its hue and contrasts on light and dark surfaces',
+    (tester) async {
+      final sampled = await tester.runAsync(
+        () async => coverColor(await cover(const Color(0xff00cc66))),
+      );
+      expect(sampled, const Color(0xff00cc66));
+      for (final background in [Colors.white, Colors.black]) {
+        final accent = readableAccent(sampled!, background);
+        expect(accent.g, greaterThan(accent.r));
+        final ratio =
+            (accent.computeLuminance() + .05) /
+            (background.computeLuminance() + .05);
+        expect(ratio >= 4.5 || ratio <= 1 / 4.5, isTrue);
+      }
+    },
+  );
+
+  testWidgets('related artwork wins duplicates and matches artist or album', (
+    tester,
+  ) async {
+    final library = _Collection();
+    Track song(String artist, String album) => Track(
+      title: album,
+      artist: artist,
+      album: album,
+      path: album,
+      duration: Duration.zero,
+    );
+    library.tracks.addAll([
+      song('Other', 'Duplicate'),
+      song('Other', 'Unrelated'),
+      song(' singer ', 'Another record'),
+      song('Guest', 'Record'),
+    ]);
+    await tester.runAsync(() async {
+      final green = await cover(Colors.green);
+      library.images.addAll({
+        'Duplicate': green,
+        'Unrelated': await cover(Colors.blue),
+        'Another record': green,
+        'Record': await cover(Colors.orange),
+      });
+    });
+    await tester.pumpWidget(
+      ListenableProvider<CollectionViewModel>.value(
+        value: library,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ArtworkPicker(relatedTracks: [song('Singer', 'record')]),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final divider = tester.getTopLeft(find.text('Other artwork')).dy;
+    expect(find.text('Related'), findsOneWidget);
+    expect(find.byTooltip('Duplicate'), findsNothing);
+    for (final name in ['Another record', 'Record']) {
+      expect(tester.getTopLeft(find.byTooltip(name)).dy, lessThan(divider));
+    }
+    expect(
+      tester.getTopLeft(find.byTooltip('Unrelated')).dy,
+      greaterThan(divider),
+    );
+  });
+
+  for (final artist in [true, false]) {
+    final kind = artist ? 'Artist' : 'Album';
+    testWidgets('$kind header opens the shared artwork editor', (tester) async {
+      final songs = [
+        Track(
+          title: 'Song',
+          artist: 'Singer',
+          path: 'song',
+          duration: Duration.zero,
+        ),
+      ];
+      final library = _Collection();
+      await tester.pumpWidget(
+        ListenableProvider<CollectionViewModel>.value(
+          value: library,
+          child: MaterialApp(
+            home: Scaffold(
+              body: artist
+                  ? ArtistDetailView(
+                      artist: Artist(name: 'Example', songs: songs),
+                    )
+                  : AlbumDetailView(
+                      album: Album(name: 'Example', songs: songs),
+                    ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Play'));
+      await tester.tap(find.byTooltip('Play shuffled'));
+      expect(library.requests, [(songs, false), (songs, true)]);
+      final name = find.text('Example');
+      final rest = tester.getRect(name);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(rest.center);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(name).width, greaterThan(rest.width));
+      expect(
+        tester.binding.mouseTracker.debugDeviceActiveCursor(1),
+        SystemMouseCursors.click,
+      );
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      await tester.tap(name);
+      await tester.pumpAndSettle();
+      expect(find.text('$kind details'), findsOneWidget);
+      expect(find.byType(ArtworkEditor), findsOneWidget);
+      await tester.tap(find.text('Edit artwork'));
+      await tester.pumpAndSettle();
+      expect(find.text('From file'), findsOneWidget);
+      await tester.tap(find.text('From existing artwork'));
+      await tester.pumpAndSettle();
+      expect(find.text('Existing artwork'), findsOneWidget);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(find.text('$kind details'), findsOneWidget);
+    });
+  }
+
   testWidgets('artist header adapts to narrow and wide layouts', (
     tester,
   ) async {

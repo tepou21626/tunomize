@@ -30,6 +30,7 @@ class ArtistEditActionWidget extends StatelessWidget {
         return Tooltip(
           message: 'Edit ${artist.name}',
           child: InkWell(
+            hoverColor: Colors.transparent,
             mouseCursor: windowsClickCursor,
             borderRadius: BorderRadius.circular(4),
             onTap: () => showArtistEditDialog(context, artist),

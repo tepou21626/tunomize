@@ -32,106 +32,127 @@ class PlayerScreen extends StatelessWidget {
             if (track == null) return const SizedBox.shrink();
             return Align(
               alignment: Alignment.bottomCenter,
-              child: AnimatedSize(
-                duration: motionDuration(context, 220),
-                curve: Curves.easeInOut,
-                alignment: Alignment.bottomCenter,
-                child: PlayerBackground(
-                  cover: viewModel.selectedAlbumCover.value,
-                  child: isExpanded
-                      ? Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                left: 22,
-                                top: 8,
-                                right: 12,
-                                bottom: 0,
-                              ),
-                              child: Row(
-                                children: [
-                                  SizedBox.square(
-                                    dimension: 19,
-                                    child: ValueListenableBuilder(
-                                      valueListenable:
-                                          viewModel.selectedTrackStatus,
-                                      builder: (context, status, _) =>
-                                          PlaybackWave(
-                                            playing:
-                                                status == TrackStatus.PLAYING,
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.primary,
-                                          ),
+              child: PlayerBackground(
+                collapsed: !isExpanded,
+                cover: viewModel.selectedAlbumCover.value,
+                child: AnimatedSize(
+                  duration: motionDuration(context, isExpanded ? 360 : 280),
+                  curve: Curves.easeInOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: motionDuration(context, 200),
+                    switchInCurve: Curves.easeOut,
+                    // Only the incoming controls determine the target height.
+                    layoutBuilder: (current, previous) => Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (final old in previous)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: IgnorePointer(child: old),
+                          ),
+                        ?current,
+                      ],
+                    ),
+                    child: isExpanded
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 22,
+                                  top: 8,
+                                  right: 12,
+                                  bottom: 0,
+                                ),
+                                child: Row(
+                                  children: [
+                                    SizedBox.square(
+                                      dimension: 19,
+                                      child: ValueListenableBuilder(
+                                        valueListenable:
+                                            viewModel.selectedTrackStatus,
+                                        builder: (context, status, _) =>
+                                            PlaybackWave(
+                                              playing:
+                                                  status == TrackStatus.PLAYING,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.primary,
+                                            ),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'NOW PLAYING',
-                                    style: TextStyle(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.2,
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'NOW PLAYING',
+                                      style: TextStyle(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.2,
+                                      ),
                                     ),
-                                  ),
-                                  const Spacer(),
-                                  if (Theme.of(context).platform ==
-                                      TargetPlatform.android)
-                                    IconButton(
-                                      tooltip: 'Volume',
-                                      icon: const Icon(Icons.volume_up_rounded),
-                                      onPressed: () => showModalBottomSheet<void>(
-                                        context: context,
-                                        builder: (_) => SafeArea(
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(20),
-                                            child: Row(
-                                              children: [
-                                                const Icon(
-                                                  Icons.volume_up_rounded,
-                                                ),
-                                                Expanded(
-                                                  child: ValueListenableBuilder(
-                                                    valueListenable:
-                                                        viewModel.currentVolume,
-                                                    builder: (_, volume, _) =>
-                                                        Slider(
-                                                          value: volume,
-                                                          onChanged: viewModel
-                                                              .adjustVolume,
-                                                        ),
+                                    const Spacer(),
+                                    if (Theme.of(context).platform ==
+                                        TargetPlatform.android)
+                                      IconButton(
+                                        tooltip: 'Volume',
+                                        icon: const Icon(
+                                          Icons.volume_up_rounded,
+                                        ),
+                                        onPressed: () => showModalBottomSheet<void>(
+                                          context: context,
+                                          builder: (_) => SafeArea(
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(20),
+                                              child: Row(
+                                                children: [
+                                                  const Icon(
+                                                    Icons.volume_up_rounded,
                                                   ),
-                                                ),
-                                              ],
+                                                  Expanded(
+                                                    child: ValueListenableBuilder(
+                                                      valueListenable: viewModel
+                                                          .currentVolume,
+                                                      builder: (_, volume, _) =>
+                                                          Slider(
+                                                            value: volume,
+                                                            onChanged: viewModel
+                                                                .adjustVolume,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
+                                    IconButton(
+                                      tooltip: 'Collapse player',
+                                      onPressed: onToggleExpanded,
+                                      icon: const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                      ),
                                     ),
-                                  IconButton(
-                                    tooltip: 'Collapse player',
-                                    onPressed: onToggleExpanded,
-                                    icon: const Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            MiniPlayerView(
-                              onPlaylistSelected: onPlaylistSelected,
-                            ),
-                          ],
-                        )
-                      : _CollapsedPlayerBar(
-                          track: track,
-                          viewModel: viewModel,
-                          onExpand: onToggleExpanded,
-                        ),
+                              MiniPlayerView(
+                                onPlaylistSelected: onPlaylistSelected,
+                              ),
+                            ],
+                          )
+                        : _CollapsedPlayerBar(
+                            track: track,
+                            viewModel: viewModel,
+                            onExpand: onToggleExpanded,
+                          ),
+                  ),
                 ),
               ),
             );
@@ -159,8 +180,9 @@ class _CollapsedPlayerBar extends StatelessWidget {
     final isWindows = Theme.of(context).platform == TargetPlatform.windows;
     return SizedBox(
       height: 76,
-      child: Tooltip(
-        message: 'Expand player',
+      child: Semantics(
+        button: true,
+        label: 'Expand player',
         child: InkWell(
           mouseCursor: windowsClickCursor,
           hoverColor: Colors.transparent,
@@ -202,6 +224,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
                     if (track.album != null && track.album!.trim().isNotEmpty)
                       PlayerLink(
                         track.album!,
+                        albumTrack: track,
                         popOnHover: isWindows,
                         onTap: () =>
                             context.read<OpenCollection>()(2, track.album!),
