@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/album_accent.dart';
 import 'package:tunomize/ui/core/album_edit_action_widget.dart';
 import 'track_list_view.dart';
@@ -17,68 +18,75 @@ class AlbumTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<CollectionViewModel>(
-      builder: (context, viewModel, _) {
-        final selectedAlbum = viewModel.selectedAlbum;
-        if (selectedAlbum != null) return AlbumDetailView(album: selectedAlbum);
+    return NavigationSwitcher(
+      child: _content(context, context.watch<CollectionViewModel>()),
+    );
+  }
 
-        if (viewModel.albums.isEmpty) {
-          return Center(
-            child: Text(
-              viewModel.isInitialized
-                  ? 'Albums will appear when tracks have album information.'
-                  : 'Loading albums…',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          );
-        }
+  Widget _content(BuildContext context, CollectionViewModel viewModel) {
+    final selectedAlbum = viewModel.selectedAlbum;
+    if (selectedAlbum != null) {
+      return AlbumDetailView(
+        key: ValueKey(selectedAlbum.name),
+        album: selectedAlbum,
+      );
+    }
 
-        return Column(
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final columns = (constraints.maxWidth / 176)
-                      .floor()
-                      .clamp(2, 6)
-                      .toInt();
-                  final items = viewModel.albums;
-                  return IndexedScroll(
-                    count: (items.length / columns).ceil(),
-                    extent:
-                        (constraints.maxWidth - 32 - 14 * (columns - 1)) /
-                            columns /
-                            0.76 +
-                        16,
-                    label: (i) => titleInitial(items[i * columns].name),
-                    builder: (controller) => GridView.builder(
-                      controller: controller,
-                      padding: const EdgeInsets.all(16),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        crossAxisSpacing: 14,
-                        mainAxisSpacing: 16,
-                        childAspectRatio: 0.76,
-                      ),
-                      itemCount: viewModel.albums.length,
-                      itemBuilder: (context, index) {
-                        final album = viewModel.albums[index];
-                        return _AlbumCard(
-                          album: album,
-                          onTap: () => viewModel.openAlbum(album.name),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
+    if (viewModel.albums.isEmpty) {
+      return Center(
+        child: Text(
+          viewModel.isInitialized
+              ? 'Albums will appear when tracks have album information.'
+              : 'Loading albums…',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = (constraints.maxWidth / 176)
+                  .floor()
+                  .clamp(2, 6)
+                  .toInt();
+              final items = viewModel.albums;
+              return IndexedScroll(
+                count: (items.length / columns).ceil(),
+                extent:
+                    (constraints.maxWidth - 32 - 14 * (columns - 1)) /
+                        columns /
+                        0.76 +
+                    16,
+                label: (i) => titleInitial(items[i * columns].name),
+                builder: (controller) => GridView.builder(
+                  controller: controller,
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 16,
+                    childAspectRatio: 0.76,
+                  ),
+                  itemCount: viewModel.albums.length,
+                  itemBuilder: (context, index) {
+                    final album = viewModel.albums[index];
+                    return _AlbumCard(
+                      album: album,
+                      onTap: () => viewModel.openAlbum(album.name),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

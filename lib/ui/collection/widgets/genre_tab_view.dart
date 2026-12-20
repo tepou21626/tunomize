@@ -6,7 +6,8 @@ import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'track_list_view.dart';
 
 class GenreTabView extends StatefulWidget {
-  const GenreTabView({super.key});
+  const GenreTabView({super.key, this.initialGenre});
+  final String? initialGenre;
 
   @override
   State<GenreTabView> createState() => _GenreTabViewState();
@@ -14,7 +15,9 @@ class GenreTabView extends StatefulWidget {
 
 class _GenreTabViewState extends State<GenreTabView>
     with AutomaticKeepAliveClientMixin {
-  final _selected = <String>{};
+  late final _selected = <String>{
+    if (widget.initialGenre case final name?) name.trim().toLowerCase(),
+  };
   bool _all = false;
   String _query = '';
   Future<void> _delete(CollectionViewModel library, String name) async {

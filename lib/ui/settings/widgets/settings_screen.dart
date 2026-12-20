@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'dart:io';
 import 'package:provider/provider.dart';
@@ -49,10 +50,19 @@ class SettingsScreen extends StatelessWidget {
           children: [
             const _GeneralSettings(),
             const _AppearanceSettings(),
-            const _SettingsPlaceholder(
-              icon: Icons.favorite_rounded,
-              title: 'Made for music lovers',
-              subtitle: 'Thanks for listening with Tunomize.\nVersion 1.2.0',
+            FutureBuilder<PackageInfo>(
+              future: PackageInfo.fromPlatform(),
+              builder: (context, snapshot) {
+                const message = 'Thanks for listening with Tunomize.';
+                final version = snapshot.data?.version;
+                return _SettingsPlaceholder(
+                  icon: Icons.favorite_rounded,
+                  title: 'Made for music lovers',
+                  subtitle: version == null
+                      ? message
+                      : '$message\nVersion $version',
+                );
+              },
             ),
           ],
         ),

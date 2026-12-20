@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
 import 'track_list_view.dart';
 import 'collection_detail_header.dart';
@@ -16,70 +17,75 @@ class ArtistTabView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<CollectionViewModel>(
-      builder: (context, viewModel, _) {
-        final selectedArtist = viewModel.selectedArtist;
-        if (selectedArtist != null) {
-          return ArtistDetailView(artist: selectedArtist);
-        }
+    return NavigationSwitcher(
+      child: _content(context, context.watch<CollectionViewModel>()),
+    );
+  }
 
-        if (viewModel.artists.isEmpty) {
-          return Center(
-            child: Text(
-              viewModel.isInitialized
-                  ? 'Artists will appear when music is added to your library.'
-                  : 'Loading artists…',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          );
-        }
+  Widget _content(BuildContext context, CollectionViewModel viewModel) {
+    final selectedArtist = viewModel.selectedArtist;
+    if (selectedArtist != null) {
+      return ArtistDetailView(
+        key: ValueKey(selectedArtist.name),
+        artist: selectedArtist,
+      );
+    }
 
-        return Column(
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final columns = (constraints.maxWidth / 176)
-                      .floor()
-                      .clamp(2, 6)
-                      .toInt();
-                  final items = viewModel.artists;
-                  return IndexedScroll(
-                    count: (items.length / columns).ceil(),
-                    extent:
-                        (constraints.maxWidth - 32 - 14 * (columns - 1)) /
-                            columns /
-                            0.76 +
-                        16,
-                    label: (i) => titleInitial(items[i * columns].name),
-                    builder: (controller) => GridView.builder(
-                      controller: controller,
-                      padding: const EdgeInsets.all(16),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        crossAxisSpacing: 14,
-                        mainAxisSpacing: 16,
-                        childAspectRatio: 0.76,
-                      ),
-                      itemCount: viewModel.artists.length,
-                      itemBuilder: (context, index) {
-                        final artist = viewModel.artists[index];
-                        return _ArtistCard(
-                          artist: artist,
-                          onTap: () => viewModel.openArtist(artist.name),
-                        );
-                      },
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
+    if (viewModel.artists.isEmpty) {
+      return Center(
+        child: Text(
+          viewModel.isInitialized
+              ? 'Artists will appear when music is added to your library.'
+              : 'Loading artists…',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = (constraints.maxWidth / 176)
+                  .floor()
+                  .clamp(2, 6)
+                  .toInt();
+              final items = viewModel.artists;
+              return IndexedScroll(
+                count: (items.length / columns).ceil(),
+                extent:
+                    (constraints.maxWidth - 32 - 14 * (columns - 1)) /
+                        columns /
+                        0.76 +
+                    16,
+                label: (i) => titleInitial(items[i * columns].name),
+                builder: (controller) => GridView.builder(
+                  controller: controller,
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 16,
+                    childAspectRatio: 0.76,
+                  ),
+                  itemCount: viewModel.artists.length,
+                  itemBuilder: (context, index) {
+                    final artist = viewModel.artists[index];
+                    return _ArtistCard(
+                      artist: artist,
+                      onTap: () => viewModel.openArtist(artist.name),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

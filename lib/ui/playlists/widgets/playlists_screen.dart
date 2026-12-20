@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/collection/widgets/collection_detail_header.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
 import 'package:tunomize/ui/player/widgets/player_metadata.dart';
@@ -38,6 +39,7 @@ class PlaylistsScreen extends StatelessWidget {
       return DefaultTabController(
         key: ValueKey(count),
         length: count + 2,
+        animationDuration: motionDuration(context, 320),
         initialIndex: selectedIndex < 0 ? 0 : selectedIndex + 1,
         child: Column(
           children: [
@@ -181,7 +183,7 @@ class _Overview extends StatelessWidget {
           child: ListTile(
             leading: playlist.isSystemPlaylist
                 ? SystemPlaylistIcon(playlist)
-                : EditablePlaylistArtwork(playlist),
+                : PlaylistArtwork(playlist),
             title: HoverText(playlist.name),
             subtitle: HoverText('${playlist.trackPaths.length} tracks'),
             onTap: () => DefaultTabController.of(context).animateTo(tabIndex),
@@ -386,7 +388,7 @@ class _PlaylistPageState extends State<_PlaylistPage>
       onBack: () => DefaultTabController.of(context).animateTo(0),
       onEdit: playlist.isSystemPlaylist
           ? null
-          : () => EditablePlaylistArtwork.edit(context, playlist),
+          : () => editPlaylistArtwork(context, playlist),
       artwork: playlist.isSystemPlaylist
           ? FittedBox(child: SystemPlaylistIcon(playlist))
           : playlist.image == null

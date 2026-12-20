@@ -1,4 +1,5 @@
 import 'package:tunomize/ui/core/hover_title.dart';
+import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:tunomize/ui/core/album_accent.dart';
@@ -50,10 +51,11 @@ class HomeLanding extends StatelessWidget {
     List<Track> queue(Iterable<Track> tracks) =>
         (tracks.toList()..shuffle(random)).take(30).toList();
     final sections = [
-      if (songs.isNotEmpty) ('Daily picks', queue(songs)),
+      if (songs.isNotEmpty) ('Daily picks', null, queue(songs)),
       if (genre != null)
         (
-          'Genre of the day · ${genres[genre]}',
+          'Genre of the day',
+          genres[genre],
           queue(
             songs.where(
               (track) =>
@@ -64,19 +66,40 @@ class HomeLanding extends StatelessWidget {
         ),
     ];
 
-    Widget heading(String label, String action, int page) => Padding(
+    Widget heading(
+      String label,
+      String action,
+      int page, {
+      String? genreName,
+    }) => Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 6),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            child: Wrap(
+              spacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                if (genreName != null)
+                  DesktopHover.item(
+                    child: ActionChip(
+                      mouseCursor: windowsClickCursor,
+                      label: Text(genreName, overflow: TextOverflow.ellipsis),
+                      onPressed: () =>
+                          context.read<OpenCollection>()(3, genreName),
+                    ),
+                  ),
+              ],
             ),
           ),
-          TextButton(onPressed: () => onNavigate(page), child: Text(action)),
+          if (genreName == null)
+            TextButton(onPressed: () => onNavigate(page), child: Text(action)),
         ],
       ),
     );
@@ -90,39 +113,8 @@ class HomeLanding extends StatelessWidget {
             openSettings: () => onNavigate(2),
           ),
         ),
-        if (lastPlayed != null) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 10),
-            child: Text(
-              'Last played playlist',
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
-          DesktopHover.item(
-            child: Material(
-              color: colors.surfaceContainer,
-              borderRadius: BorderRadius.circular(18),
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: lastPlayed.isSystemPlaylist
-                    ? SystemPlaylistIcon(lastPlayed)
-                    : PlaylistArtwork(lastPlayed),
-                title: Text(
-                  lastPlayed.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => onPlaylist(lastPlayed.id),
-              ),
-            ),
-          ),
-        ],
-        for (final (label, picks) in sections) ...[
-          heading(label, 'Your library', 1),
+        for (final (label, genreName, picks) in sections) ...[
+          heading(label, 'Your library', 1, genreName: genreName),
           LayoutBuilder(
             builder: (context, constraints) {
               final columns = (constraints.maxWidth ~/ 290).clamp(1, 3);
@@ -195,6 +187,37 @@ class HomeLanding extends StatelessWidget {
               ),
           ],
         ),
+        if (lastPlayed != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 10),
+            child: Text(
+              'Last played playlist',
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          DesktopHover.item(
+            child: Material(
+              color: colors.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: lastPlayed.isSystemPlaylist
+                    ? SystemPlaylistIcon(lastPlayed)
+                    : PlaylistArtwork(lastPlayed),
+                title: Text(
+                  lastPlayed.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => onPlaylist(lastPlayed.id),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

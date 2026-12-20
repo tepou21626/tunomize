@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/playlists/widgets/playlist_artwork.dart';
 import 'dart:typed_data';
 import 'package:tunomize/domain/models/album.dart';
 import 'package:tunomize/domain/models/artist.dart';
@@ -73,6 +74,21 @@ void main() {
       await tester.tap(find.byTooltip('All playlists'));
       await tester.pumpAndSettle();
       expect(find.text('Your playlists'), findsOneWidget);
+      expect(find.byTooltip('Edit playlist artwork'), findsNothing);
+      if (id == 2) {
+        final card = find.widgetWithText(ListTile, 'Drive');
+        expect(
+          find.descendant(of: card, matching: find.byIcon(Icons.edit_rounded)),
+          findsNothing,
+        );
+        await tester.tap(
+          find.descendant(of: card, matching: find.byType(PlaylistArtwork)),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('PLAYLIST'), findsOneWidget);
+        expect(find.byTooltip('Edit playlist artwork'), findsOneWidget);
+        expect(find.byType(Dialog), findsNothing);
+      }
     });
   }
   testWidgets('playlist header opens editor and saves related artwork', (

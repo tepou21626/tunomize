@@ -115,7 +115,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Genre of the day · Jazz'), findsOneWidget);
+    expect(find.text('Genre of the day'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'Jazz'), findsOneWidget);
     final rows = find.byType(ListTile);
     expect(rows, findsNWidgets(12));
     await tester.tap(rows.first);

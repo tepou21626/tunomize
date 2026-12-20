@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/tunomize_brand.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
 import 'package:tunomize/ui/studio/studio_screen.dart';
@@ -91,15 +92,17 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _tab = 0;
   int _jump = 0;
+  String? _initialGenre;
   void _openCollection(int tab, String name) {
     final library = context.read<CollectionViewModel>();
     if (tab == 1) {
       library.openArtist(name);
-    } else {
+    } else if (tab == 2) {
       library.openAlbum(name);
     }
     setState(() {
       _tab = tab;
+      _initialGenre = tab == 3 ? name : null;
       _jump++;
       _selectedIndex = 1;
     });
@@ -138,6 +141,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _onItemClicked(int index) {
     setState(() {
       _tab = 0;
+      _initialGenre = null;
       if (index == 3) _selectedPlaylistId = null;
       _selectedIndex = index;
     });
@@ -199,13 +203,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             child: Column(
               children: [
                 Expanded(
-                  child: AnimatedSwitcher(
-                    duration: motionDuration(context),
-                    switchInCurve: Curves.easeOut,
+                  child: NavigationSwitcher(
                     child: switch (_selectedIndex) {
                       5 => const StudioScreen(),
                       4 => const QueueScreen(),
-                      1 => CollectionScreen(key: ValueKey(_jump), tab: _tab),
+                      1 => CollectionScreen(
+                        key: ValueKey(_jump),
+                        tab: _tab,
+                        initialGenre: _initialGenre,
+                      ),
                       2 => const SettingsScreen(),
                       3 => PlaylistsScreen(
                         key: ValueKey(_selectedPlaylistId),

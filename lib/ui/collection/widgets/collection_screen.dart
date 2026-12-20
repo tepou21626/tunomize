@@ -5,7 +5,8 @@ import 'package:tunomize/ui/collection/widgets/album_views.dart';
 import 'package:tunomize/ui/collection/widgets/track_list_view.dart';
 
 class CollectionScreen extends StatelessWidget {
-  const CollectionScreen({super.key, this.tab = 0});
+  const CollectionScreen({super.key, this.tab = 0, this.initialGenre});
+  final String? initialGenre;
   final int tab;
 
   @override
@@ -32,7 +33,7 @@ class CollectionScreen extends StatelessWidget {
             TrackListView(),
             const ArtistTabView(),
             const AlbumTabView(),
-            const GenreTabView(),
+            GenreTabView(initialGenre: initialGenre),
           ],
         ),
       ),

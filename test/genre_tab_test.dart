@@ -1,3 +1,6 @@
+import 'package:tunomize/domain/models/playlist.dart';
+import 'package:tunomize/ui/home/widgets/home_landing.dart';
+import 'package:tunomize/ui/player/player_view_model.dart';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,9 +36,76 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
 class _Playlists extends Fake with ChangeNotifier implements PlaylistViewModel {
   @override
   bool isLiked(Track track) => false;
+  @override
+  final playlists = [const Playlist(id: 1, name: 'Mix', trackPaths: [])];
+  @override
+  Playlist get lastPlayedPlaylist => playlists.first;
+}
+
+class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
+  @override
+  final selectedTrack = ValueNotifier<Track?>(null);
+  @override
+  final selectedTrackStatus = ValueNotifier(TrackStatus.PAUSED);
+  @override
+  final selectedAlbumCover = ValueNotifier<Uint8List?>(null);
 }
 
 void main() {
+  testWidgets(
+    'daily genre opens filtered Library and last playlist follows shortcuts',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final library = _Library()
+        ..tracks.add(
+          Track(
+            title: 'Song',
+            path: 'song.mp3',
+            artist: 'Artist',
+            duration: Duration.zero,
+            genres: [' Jazz '],
+          ),
+        );
+      final destination = ValueNotifier<(int, String)?>(null);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ListenableProvider<CollectionViewModel>.value(value: library),
+            ListenableProvider<PlaylistViewModel>.value(value: _Playlists()),
+            ListenableProvider<PlayerViewModel>.value(value: _Player()),
+            Provider<OpenCollection>.value(
+              value: (tab, name) => destination.value = (tab, name),
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: ValueListenableBuilder(
+                valueListenable: destination,
+                builder: (context, target, _) => target == null
+                    ? HomeLanding(onNavigate: (_) {}, onPlaylist: (_) {})
+                    : CollectionScreen(tab: target.$1, initialGenre: target.$2),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Last played playlist')).dy,
+        greaterThan(tester.getTopLeft(find.text('Playlists')).dy),
+      );
+      expect(find.text('Your library'), findsOneWidget);
+      await tester.tap(find.text('Jazz'));
+      await tester.pumpAndSettle();
+      expect(destination.value, (3, 'Jazz'));
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isTrue,
+      );
+      expect(find.text('Song'), findsOneWidget);
+    },
+  );
   for (final width in [800.0, 360.0]) {
     testWidgets('Genre filtering and playback at width $width', (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 800));
