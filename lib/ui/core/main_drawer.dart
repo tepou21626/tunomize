@@ -35,7 +35,7 @@ class MainDrawer extends StatelessWidget {
             ),
             _DrawerItem(
               icon: Icons.library_music_rounded,
-              label: 'Collection',
+              label: 'Library',
               selected: selectedIndex == 1,
               onTap: () => _select(context, 1),
             ),

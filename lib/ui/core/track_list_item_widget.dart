@@ -13,10 +13,16 @@ import 'package:tunomize/ui/core/track_artwork_widget.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 class TrackListItemWidget extends StatefulWidget {
-  const TrackListItemWidget({super.key, this.onPlay, required this.trackIndex});
+  const TrackListItemWidget({
+    super.key,
+    this.onPlay,
+    this.source,
+    required this.trackIndex,
+  });
 
   final VoidCallback? onPlay;
   final int trackIndex;
+  final List<Track>? source;
 
   @override
   State<TrackListItemWidget> createState() => _TrackListItemWidgetState();
@@ -36,7 +42,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
   Widget build(BuildContext context) {
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, _) {
-        final track = viewModel.tracks[widget.trackIndex];
+        final track = (widget.source ?? viewModel.tracks)[widget.trackIndex];
         final colors = Theme.of(context).colorScheme;
         final desktop = windowsClickCursor != null;
         final highlighted = desktop && _isHovering;
@@ -62,7 +68,10 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                   borderRadius: BorderRadius.circular(18),
                   onTap:
                       widget.onPlay ??
-                      () => viewModel.selectTrack(widget.trackIndex),
+                      () => viewModel.selectTrack(
+                        widget.trackIndex,
+                        source: widget.source,
+                      ),
                   child: SongRowContent(
                     track: track,
                     leading: SongRowArtwork(

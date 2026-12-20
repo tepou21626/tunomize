@@ -115,7 +115,7 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                       controller: _queryController,
                       autofocus: true,
                       decoration: InputDecoration(
-                        hintText: 'Search your collection',
+                        hintText: 'Search your library',
                         filled: true,
                         fillColor: colors.surfaceContainerHighest,
                         border: const OutlineInputBorder(
@@ -170,7 +170,7 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                   child: Text(
                     collection.isInitialized
                         ? 'No matching songs found.'
-                        : 'Loading your music collection...',
+                        : 'Loading your music library...',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),

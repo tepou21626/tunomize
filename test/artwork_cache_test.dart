@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:io';
 import 'package:tunomize/data/repositories/playlists_repository.dart';
@@ -34,6 +35,80 @@ class _Folders extends Fake implements StorageService {
 
 void main() {
   sqfliteFfiInit();
+  test(
+    'deleting a genre updates SQLite and MP3 tags across the library',
+    () async {
+      final service = _TestDatabase();
+      final db = await service.database;
+      addTearDown(db.close);
+      await service.createTables(db, 11);
+      final files = FileService();
+      final dir = Directory('build/test-fixtures/genre-tags').absolute
+        ..createSync(recursive: true);
+      for (final name in ['one', 'two', 'three']) {
+        final file = File('${dir.path}/$name.mp3');
+        file.writeAsBytesSync([
+          ...'ID3'.codeUnits,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          for (var i = 0; i < 30; i++) ...[
+            0xff,
+            0xfb,
+            0x90,
+            0x00,
+            ...List.filled(413, 0),
+          ],
+        ]);
+        final track = files.loadTrackDataFromPath(file.path)
+          ..title = name
+          ..genres = switch (name) {
+            'one' => ['Jazz', 'Rock'],
+            'two' => ['JAZZ'],
+            _ => ['Pop'],
+          };
+        expect(files.editTrackMetadata(file.path, track), isTrue);
+      }
+      final repo = TracksRepository(
+        fileService: files,
+        databaseService: service,
+        storageService: _Folders()..paths = [dir.path],
+      );
+      await repo.initialized;
+      expect(repo.tracks, hasLength(3));
+      expect(await repo.deleteGenre('jazz'), isEmpty);
+      for (final track in repo.tracks) {
+        final expected = switch (track.title) {
+          'one' => ['Rock'],
+          'two' => <String>[],
+          _ => ['Pop'],
+        };
+        expect(track.genres, expected);
+        expect(files.loadTrackDataFromPath(track.path).genres, expected);
+        final row = (await db.rawQuery(
+          'SELECT genres FROM trackMetadata WHERE title = ?',
+          [track.title],
+        )).single;
+        expect(row['genres'], jsonEncode(expected));
+      }
+      final rock = repo.tracks.singleWhere((track) => track.title == 'one');
+      await db.execute(
+        "CREATE TRIGGER fail_write BEFORE UPDATE ON trackMetadata BEGIN SELECT RAISE(ABORT, 'test'); END",
+      );
+      expect(await repo.deleteGenre('Rock'), [rock]);
+      expect(rock.genres, ['Rock']);
+      expect(files.loadTrackDataFromPath(rock.path).genres, ['Rock']);
+      await db.execute('DROP TRIGGER fail_write');
+      final external = rock.clone()..genres = ['Rock', 'Folk'];
+      expect(files.editTrackMetadata(rock.path, external), isTrue);
+      expect(await repo.deleteGenre('Rock'), [rock]);
+      expect(files.loadTrackDataFromPath(rock.path).genres, external.genres);
+    },
+  );
   test('playlist artwork survives track changes, rename and reload', () async {
     final service = _TestDatabase();
     final db = await service.database;

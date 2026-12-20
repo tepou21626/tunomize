@@ -71,6 +71,18 @@ class CollectionViewModel extends ChangeNotifier {
 
   Future<bool> deleteFile(Track track) => _playbackRepository.deleteFile(track);
 
+  Future<int> deleteGenre(String name) async {
+    final failures = await _tracksRepository.deleteGenre(name);
+    final current = _playbackRepository.currentTrack.value;
+    if (current != null) {
+      final updated = tracks
+          .where((track) => track.path == current.path)
+          .firstOrNull;
+      if (updated != null) _playbackRepository.refreshTrackMetadata(updated);
+    }
+    return failures.length;
+  }
+
   Future<bool> editArtist({
     required Artist artist,
     required String newName,

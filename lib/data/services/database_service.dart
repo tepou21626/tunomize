@@ -683,6 +683,17 @@ class DatabaseService {
 
   // ---------------- TRACK EDITION ----------------
 
+  Future<void> updateTrackGenres(String path, List<String> genres) async {
+    final db = await database;
+    final count = await db.update(
+      'trackMetadata',
+      {'genres': jsonEncode(genres)},
+      where: 'trackId = (SELECT id FROM tracks WHERE path = ?)',
+      whereArgs: [path],
+    );
+    if (count != 1) throw StateError('Missing metadata for $path');
+  }
+
   Future<bool> editTrack(Track oldTrack, Track newTrack) async {
     try {
       final db = await database;

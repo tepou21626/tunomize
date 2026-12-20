@@ -146,6 +146,27 @@ class FileService {
     }
   });
 
+  Future<bool> replaceGenres(
+    String path,
+    List<String> expected,
+    List<String> replacement,
+  ) => Isolate.run(() {
+    try {
+      updateMetadata(File(path), (metadata) {
+        if (metadata is! Mp3Metadata ||
+            !listEquals(metadata.genres, expected)) {
+          throw StateError('Genre tags changed since the last scan.');
+        }
+        metadata.contentType = null;
+        metadata.setGenres(replacement);
+      });
+      return true;
+    } catch (error) {
+      debugPrint('Could not update genres for $path: $error');
+      return false;
+    }
+  });
+
   bool editTrackMetadata(String filePath, Track track) {
     try {
       File musicFile = File(filePath);
@@ -163,6 +184,8 @@ class FileService {
             metadata.setCD(track.discNumber, metadata.totalDics);
           }
         }
+        // The ID3 writer also emits the original TCON frame when present.
+        if (metadata is Mp3Metadata) metadata.contentType = null;
         metadata.setGenres(track.genres ?? const []);
       });
     } on Exception {

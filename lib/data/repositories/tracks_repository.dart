@@ -305,6 +305,39 @@ class TracksRepository {
     return res;
   }
 
+  Future<List<Track>> deleteGenre(String name) async {
+    await initialized;
+    final key = name.trim().toLowerCase();
+    final failed = <Track>[];
+    if (key.isEmpty) return failed;
+    for (final track in [..._tracks]) {
+      final before = track.genres;
+      if (before == null) continue;
+      final after = before
+          .where((tag) => tag.trim().toLowerCase() != key)
+          .toList();
+      if (after.length == before.length) continue;
+      try {
+        if (!await _fileService.replaceGenres(track.path, before, after)) {
+          failed.add(track);
+          continue;
+        }
+        try {
+          await _databaseService.updateTrackGenres(track.path, after);
+        } catch (_) {
+          await _fileService.replaceGenres(track.path, after, before);
+          rethrow;
+        }
+        track.genres = after;
+      } catch (error) {
+        debugPrint('Could not remove genre from ${track.path}: $error');
+        failed.add(track);
+      }
+    }
+    _publishBatch();
+    return failed;
+  }
+
   Future<bool> editTrackMetadata(Track oldTrack, Track newTrack) async {
     final fileSaved = _fileService.editTrackMetadata(oldTrack.path, newTrack);
     if (!fileSaved) return false;

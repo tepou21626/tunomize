@@ -1,3 +1,4 @@
+import 'genre_tab_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/collection/widgets/artist_views.dart';
 import 'package:tunomize/ui/collection/widgets/album_views.dart';
@@ -10,17 +11,19 @@ class CollectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       initialIndex: tab,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
-          title: const Text('Your library'),
+          toolbarHeight: 0,
           bottom: const TabBar(
+            labelPadding: EdgeInsets.symmetric(horizontal: 4),
             tabs: [
               Tab(icon: Icon(Icons.music_note_rounded), text: 'Songs'),
               Tab(icon: Icon(Icons.person_rounded), text: 'Artists'),
               Tab(icon: Icon(Icons.album_rounded), text: 'Albums'),
+              Tab(icon: Icon(Icons.category_rounded), text: 'Genres'),
             ],
           ),
         ),
@@ -29,6 +32,7 @@ class CollectionScreen extends StatelessWidget {
             TrackListView(),
             const ArtistTabView(),
             const AlbumTabView(),
+            const GenreTabView(),
           ],
         ),
       ),

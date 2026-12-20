@@ -1,3 +1,4 @@
+import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
 import 'dart:async';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
@@ -10,7 +11,8 @@ import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/core/track_list_item_widget.dart';
 
 class TrackListView extends StatefulWidget {
-  const TrackListView({super.key});
+  const TrackListView({super.key, this.source});
+  final List<Track>? source;
 
   static const listPadding = EdgeInsets.fromLTRB(16, 12, 16, 24);
 
@@ -47,7 +49,8 @@ class _TrackListViewState extends State<TrackListView> {
     final colors = Theme.of(context).colorScheme;
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, build) {
-        if (viewModel.tracks.isEmpty) {
+        final tracks = widget.source ?? viewModel.tracks;
+        if (tracks.isEmpty) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(32),
@@ -99,23 +102,26 @@ class _TrackListViewState extends State<TrackListView> {
         return NotificationListener<ScrollUpdateNotification>(
           onNotification: _onScroll,
           child: IndexedScroll(
-            count: viewModel.tracks.length,
+            count: tracks.length,
             extent: 92 + extraHeight * 1.6,
-            label: (i) => titleInitial(viewModel.tracks[i].title),
+            label: (i) => titleInitial(tracks[i].title),
             builder: (controller) => ListView.builder(
               controller: controller,
               // Let the sliver calculate the destination without laying out skipped rows.
               itemExtent: 92 + extraHeight * 1.6,
               padding: TrackListView.listPadding,
               physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: viewModel.tracks.length,
+              itemCount: tracks.length,
               itemBuilder: (context, index) {
                 if (_settle == null) {
-                  return TrackListItemWidget(trackIndex: index);
+                  return TrackListItemWidget(
+                    trackIndex: index,
+                    source: widget.source,
+                  );
                 }
                 return SongRowContent(
                   preview: true,
-                  track: viewModel.tracks[index],
+                  track: tracks[index],
                   leading: SizedBox.square(
                     dimension: 68,
                     child: TrackArtworkPlaceholder(colorIndex: index),

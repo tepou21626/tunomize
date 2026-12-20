@@ -430,7 +430,7 @@ class _PlaylistPageState extends State<_PlaylistPage>
                   padding: const EdgeInsets.all(28),
                   child: Text(
                     playlist.isLikedSongs
-                        ? 'No liked songs yet. Like tracks in your collection to add them here.'
+                        ? 'No liked songs yet. Like tracks in your library to add them here.'
                         : playlist.isMostRecent
                         ? 'No songs added within your recent window.'
                         : 'No tracks in ${playlist.name} yet.',

@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/library_panel.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,74 +52,80 @@ class QueueScreen extends StatelessWidget {
                 2.5;
         final tracks = player.queue;
         final current = player.currentIndex.value;
-        return Column(
-          children: [
-            ListTile(
-              title: Text(
-                'Play queue',
-                style: Theme.of(context).textTheme.titleLarge,
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            spacing: 12,
+            children: [
+              LibraryPanel(
+                child: ListTile(
+                  title: Text(
+                    'Play queue',
+                    style: Theme.of(context).appBarTheme.titleTextStyle,
+                  ),
+                  subtitle: current == null
+                      ? null
+                      : Text('Track ${current + 1} of ${tracks.length}'),
+                  trailing: tracks.isEmpty
+                      ? null
+                      : const QueueModes(spacing: 12),
+                ),
               ),
-              subtitle: current == null
-                  ? null
-                  : Text('Track ${current + 1} of ${tracks.length}'),
-              trailing: tracks.isEmpty ? null : const QueueModes(),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: tracks.isEmpty
-                  ? const Center(
-                      child: Text('Play a song to start your queue.'),
-                    )
-                  : IndexedScroll(
-                      count: tracks.length,
-                      extent: extent,
-                      label: (i) => '${i + 1} / ${tracks.length}',
-                      builder: (controller) => ReorderableListView.builder(
-                        scrollController: controller,
-                        itemExtent: extent,
-                        buildDefaultDragHandles: false,
-                        itemCount: tracks.length,
-                        onReorderItem: player.moveTrack,
-                        itemBuilder: (context, index) {
-                          final track = tracks[index];
-                          return ListTile(
-                            key: ValueKey((track.path, index)),
-                            selected: index == current,
-                            selectedTileColor: Theme.of(
-                              context,
-                            ).colorScheme.secondaryContainer,
-                            leading: ReorderableDragStartListener(
-                              index: index,
-                              child: const DesktopHover(
-                                child: SizedBox(
-                                  width: 36,
-                                  height: 48,
-                                  child: Icon(Icons.drag_handle),
+              Expanded(
+                child: LibraryPanel(
+                  child: tracks.isEmpty
+                      ? const Center(
+                          child: Text('Play a song to start your queue.'),
+                        )
+                      : IndexedScroll(
+                          count: tracks.length,
+                          extent: extent,
+                          label: (i) => '${i + 1} / ${tracks.length}',
+                          builder: (controller) => ReorderableListView.builder(
+                            scrollController: controller,
+                            itemExtent: extent,
+                            buildDefaultDragHandles: false,
+                            itemCount: tracks.length,
+                            onReorderItem: player.moveTrack,
+                            itemBuilder: (context, index) {
+                              final track = tracks[index];
+                              return ListTile(
+                                key: ValueKey((track.path, index)),
+                                selected: index == current,
+                                leading: ReorderableDragStartListener(
+                                  index: index,
+                                  child: const DesktopHover(
+                                    child: SizedBox(
+                                      width: 36,
+                                      height: 48,
+                                      child: Icon(Icons.drag_handle),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                            title: Text(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              track.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onTap: () => player.playAtIndex(index),
-                            trailing: IconButton(
-                              tooltip: 'Remove from queue',
-                              icon: const Icon(Icons.close),
-                              onPressed: () => player.removeTrack(index),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-            ),
-          ],
+                                title: Text(
+                                  track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  track.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onTap: () => player.playAtIndex(index),
+                                trailing: IconButton(
+                                  tooltip: 'Remove from queue',
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () => player.removeTrack(index),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
