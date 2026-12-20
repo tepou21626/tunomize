@@ -140,11 +140,19 @@ void main() {
     ]);
     expect((await service.getCachedTracks()).single['title'], 'Recovered');
     await service.cacheTrackMetadataBatch([
-      {...song, 'title': 'Edited', 'modifiedAt': 2},
+      {
+        ...song,
+        'title': 'Edited',
+        'modifiedAt': 2,
+        'trackNumber': 12,
+        'discNumber': 2,
+      },
     ]);
     final row = (await service.getCachedTracks()).single;
     expect(row['playCount'], 7);
     expect(row['title'], 'Edited');
+    expect(row['trackNumber'], 12);
+    expect(row['discNumber'], 2);
     expect(row['modifiedAt'], 2);
   });
   test(
@@ -179,6 +187,8 @@ void main() {
     );
     await db.execute('INSERT INTO tracks (id) VALUES (1), (3), (9)');
     await service.migrateLibraryDates(db);
+    await db.update('tracks', {'modifiedAt': 456});
+    await service.migrateTrackNumbers(db);
     await db.update('tracks', {'addedAt': 123}, where: 'id = 3');
     final before = DateTime.now().millisecondsSinceEpoch;
     await service.fillMissingAddedDates(db);
@@ -188,6 +198,7 @@ void main() {
       inInclusiveRange(before, DateTime.now().millisecondsSinceEpoch),
     );
     expect(first.last['addedAt'], 123);
+    expect(first.last['modifiedAt'], isNull);
     expect(first.first['inLibrary'], 1);
     expect(first.map((row) => row['id']), [1, 3]);
     final last = await service.getCachedTracks(afterId: 3, limit: 2);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
@@ -65,6 +66,12 @@ class PlaybackHandler extends BaseAudioHandler {
 
   void attach(PlaybackRepository repository, MusicPlayerService player) {
     _repository = repository;
+    repository.queueChanged.addListener(_publishQueue);
+    _publishQueue();
+    // The repository updates the index before the track, including duplicates.
+    repository.currentIndex.addListener(
+      () => scheduleMicrotask(_updateMetadata),
+    );
     repository.currentTrack.addListener(_updateMetadata);
     repository.activeTrackDuration.addListener(_updateMetadata);
     repository.activeTrackPosition.addListener(_checkPosition);
@@ -97,6 +104,7 @@ class PlaybackHandler extends BaseAudioHandler {
             ProcessingState.completed => AudioProcessingState.completed,
           },
           playing: playing,
+          queueIndex: repository.currentIndex.value,
           updatePosition: repository.activeTrackPosition.value,
         ),
       );
@@ -141,8 +149,34 @@ class PlaybackHandler extends BaseAudioHandler {
     }
   }
 
+  void _publishQueue() {
+    queue.add([
+      for (final track in _repository!.queue)
+        MediaItem(
+          id: track.path,
+          title: track.title,
+          artist: track.artist,
+          album: track.album,
+          duration: track.duration,
+        ),
+    ]);
+    _updateMetadata();
+  }
+
   void _updateMetadata() {
     final repository = _repository!;
+    final index = repository.currentIndex.value;
+    final count = queue.value.length;
+    if (index != null && index >= count) return;
+    final state = playbackState.value;
+    if (state.queueIndex != index) {
+      playbackState.add(
+        state.copyWith(
+          queueIndex: index,
+          updatePosition: repository.activeTrackPosition.value,
+        ),
+      );
+    }
     final track = repository.currentTrack.value;
     if (track == null) {
       mediaItem.add(null);
@@ -155,6 +189,12 @@ class PlaybackHandler extends BaseAudioHandler {
         title: track.title,
         artist: track.artist,
         album: track.album,
+        extras: index == null
+            ? null
+            : {
+                'android.media.metadata.TRACK_NUMBER': index + 1,
+                'android.media.metadata.NUM_TRACKS': count,
+              },
         artUri: track.path == _artworkTrack ? _artwork?.uri : null,
         duration: duration > Duration.zero ? duration : track.duration,
       ),
@@ -183,6 +223,9 @@ class PlaybackHandler extends BaseAudioHandler {
   Future<void> seek(Duration position) async => _repository?.seek(position);
   @override
   Future<void> skipToNext() async => _repository?.nextTrack();
+  @override
+  Future<void> skipToQueueItem(int index) async =>
+      _repository?.playAtIndex(index);
   @override
   Future<void> skipToPrevious() async => _repository?.previousTrack();
 

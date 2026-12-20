@@ -70,6 +70,8 @@ class FileService {
       artist: trackArtist,
       album: trackAlbum,
       year: trackYear,
+      trackNumber: _positive(metaData.trackNumber),
+      discNumber: _positive(metaData.discNumber),
       genres: trackGenres,
     );
 
@@ -152,6 +154,15 @@ class FileService {
         metadata.setArtist(track.artist);
         metadata.setAlbum(track.album);
         metadata.setYear(track.year);
+        metadata.setTrackNumber(track.trackNumber);
+        if (metadata is Mp3Metadata) {
+          // setCD(null, ...) leaves the original TPOS frame intact.
+          if (track.discNumber == null) {
+            metadata.partOfSet = null;
+          } else {
+            metadata.setCD(track.discNumber, metadata.totalDics);
+          }
+        }
         metadata.setGenres(track.genres ?? const []);
       });
     } on Exception {
@@ -176,6 +187,8 @@ bool _writeTrackTags(String filePath, Map<String, String> updates) {
   }
 }
 
+int? _positive(int? value) => value != null && value > 0 ? value : null;
+
 Map<String, Object?> _readTrackMetadata(String filePath) {
   try {
     final metadata = readMetadata(File(filePath), getImage: false);
@@ -186,6 +199,8 @@ Map<String, Object?> _readTrackMetadata(String filePath) {
       'artist': metadata.artist ?? 'Unknown Artist',
       'album': metadata.album,
       'year': metadata.year?.year,
+      'trackNumber': _positive(metadata.trackNumber),
+      'discNumber': _positive(metadata.discNumber),
       'genres': metadata.genres,
     };
   } catch (_) {

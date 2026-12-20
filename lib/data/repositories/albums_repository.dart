@@ -173,9 +173,9 @@ class AlbumsRepository extends ChangeNotifier {
       );
     _albumsByName = {
       for (final key in keys)
-        key: Album(
+        key: Album.ordered(
           name: names[key]!,
-          songs: List.unmodifiable(groups[key]!),
+          songs: groups[key]!,
           image: _images[key],
         ),
     };

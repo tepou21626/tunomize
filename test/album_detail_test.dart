@@ -15,6 +15,13 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/collection/widgets/album_views.dart';
 
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
+
+class _Playlists extends Fake with ChangeNotifier implements PlaylistViewModel {
+  @override
+  bool isLiked(Track track) => false;
+}
+
 class _Collection extends Fake
     with ChangeNotifier
     implements CollectionViewModel {
@@ -52,6 +59,52 @@ class _Collection extends Fake
 }
 
 void main() {
+  testWidgets('album plays in disc and numeric track order', (tester) async {
+    Track song(String path, int? number, [int? disc]) => Track(
+      title: path,
+      path: path,
+      artist: 'Artist',
+      duration: Duration.zero,
+      trackNumber: number,
+      discNumber: disc,
+    );
+    final album = Album.ordered(
+      name: 'Record',
+      songs: [
+        song('Finale', 1, 2),
+        song('Bonus', null),
+        song('Ten', 10, 1),
+        song('Two', 2),
+      ],
+    );
+    final library = _Collection()..tracks.addAll(album.songs);
+    await tester.pumpWidget(
+      ListenableProvider<CollectionViewModel>.value(
+        value: library,
+        child: MaterialApp(
+          home: ListenableProvider<PlaylistViewModel>.value(
+            value: _Playlists(),
+            child: Scaffold(body: AlbumDetailView(album: album)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Disc 1'), findsOneWidget);
+    await tester.tap(find.byTooltip('Play'));
+    await tester.scrollUntilVisible(
+      find.text('Disc 2'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Disc 2'), findsOneWidget);
+    expect(library.requests.single.$1.map((t) => t.path), [
+      'Two',
+      'Ten',
+      'Bonus',
+      'Finale',
+    ]);
+  });
   testWidgets(
     'cover accent keeps its hue and contrasts on light and dark surfaces',
     (tester) async {

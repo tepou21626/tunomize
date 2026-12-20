@@ -358,6 +358,29 @@ void main() {
     expect(platformCalls, contains('SystemNavigator.pop'));
   });
 
+  test(
+    'Android reports the position of duplicate tracks after queue edits',
+    () async {
+      final handler = PlaybackHandler()..attach(repo, player);
+      await repo.setQueue([track, track.clone()..path = 'b', track]);
+      expect(handler.queue.value.map((item) => item.id), ['a', 'b', 'a']);
+      await handler.skipToQueueItem(2);
+      void checkPosition(int index, int count) {
+        expect(handler.playbackState.value.queueIndex, index);
+        expect(handler.mediaItem.value?.extras, {
+          'android.media.metadata.TRACK_NUMBER': index + 1,
+          'android.media.metadata.NUM_TRACKS': count,
+        });
+      }
+
+      checkPosition(2, 3);
+      repo.moveTrack(2, 1);
+      checkPosition(1, 3);
+      repo.removeTrack(0);
+      checkPosition(0, 2);
+    },
+  );
+
   test('Android controls share the app queue and playback state', () async {
     final handler = PlaybackHandler()..attach(repo, player);
     await repo.setQueue([track, track.clone()..path = 'b']);
@@ -376,6 +399,7 @@ void main() {
     await handler.skipToNext();
     await Future<void>.delayed(Duration.zero);
     expect(handler.mediaItem.value?.id, 'b');
+    expect(handler.playbackState.value.queueIndex, 1);
     await handler.skipToPrevious();
     await Future<void>.delayed(Duration.zero);
     expect(handler.mediaItem.value?.id, 'a');

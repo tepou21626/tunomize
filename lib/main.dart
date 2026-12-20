@@ -32,6 +32,7 @@ Future<void> main() async {
           config: const AudioServiceConfig(
             androidNotificationChannelId: 'com.example.tunomize.playback',
             androidNotificationChannelName: 'Music playback',
+            androidNotificationIcon: 'drawable/ic_stat_tunomize',
             androidStopForegroundOnPause: false,
           ),
         )

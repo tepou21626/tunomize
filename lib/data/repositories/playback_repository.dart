@@ -199,6 +199,7 @@ class PlaybackRepository {
       _currentIndex.value = 0;
     }
 
+    queueChanged.value++;
     final track = libraryIndex >= 0 ? libraryTracks[libraryIndex] : savedTrack;
     try {
       final duration = await _musicPlayerService.selectTrack(track);

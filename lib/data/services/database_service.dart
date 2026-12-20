@@ -35,7 +35,7 @@ class DatabaseService {
     return factory.openDatabase(
       '$directory${Platform.pathSeparator}tunomize.db',
       options: OpenDatabaseOptions(
-        version: 10,
+        version: 11,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -74,9 +74,19 @@ class DatabaseService {
             await db.execute('ALTER TABLE playlists ADD COLUMN image BLOB');
           }
           if (oldVersion < 8) await fillMissingAddedDates(db);
+          if (oldVersion < 11) await migrateTrackNumbers(db);
         },
       ),
     );
+  }
+
+  Future<void> migrateTrackNumbers(Database db) async {
+    await db.execute(
+      'ALTER TABLE trackMetadata ADD COLUMN trackNumber INTEGER',
+    );
+    await db.execute('ALTER TABLE trackMetadata ADD COLUMN discNumber INTEGER');
+    // Re-read existing files once to populate the new tags.
+    await db.execute('UPDATE tracks SET modifiedAt = NULL');
   }
 
   Future<void> migrateLibraryDates(Database db) async {
@@ -287,6 +297,7 @@ class DatabaseService {
       SELECT tracks.id, tracks.path, tracks.modifiedAt, tracks.addedAt, tracks.inLibrary,
              trackMetadata.title, trackMetadata.artistName,
              trackMetadata.albumName, trackMetadata.year,
+             trackMetadata.trackNumber, trackMetadata.discNumber,
              trackMetadata.durationMicros, trackMetadata.genres,
              trackMetadata.playCount
       FROM tracks
@@ -554,8 +565,8 @@ class DatabaseService {
       batch.rawInsert(
         '''
         INSERT OR REPLACE INTO trackMetadata
-          (trackId, title, artistName, albumName, year, durationMicros, genres, playCount)
-        SELECT tracks.id, ?, ?, ?, ?, ?, ?, COALESCE(trackMetadata.playCount, 0)
+          (trackId, title, artistName, albumName, year, trackNumber, discNumber, durationMicros, genres, playCount)
+        SELECT tracks.id, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(trackMetadata.playCount, 0)
         FROM tracks LEFT JOIN trackMetadata ON trackMetadata.trackId = tracks.id
         WHERE tracks.path = ?
       ''',
@@ -564,6 +575,8 @@ class DatabaseService {
           artistName,
           albumName,
           track['year'],
+          track['trackNumber'],
+          track['discNumber'],
           track['durationMicros'],
           track['genres'] == null ? null : jsonEncode(track['genres']),
           path,
@@ -690,17 +703,19 @@ class DatabaseService {
       await db.execute(
         """
         INSERT INTO trackMetadata (
-          trackId, title, artistName, albumName, year, genres
+          trackId, title, artistName, albumName, year, trackNumber, discNumber, genres
         )
         VALUES (
           (SELECT id FROM tracks WHERE path = ?),
-          ?, ?, ?, ?, ?
+          ?, ?, ?, ?, ?, ?, ?
         )
         ON CONFLICT(trackId) DO UPDATE SET
             title      = excluded.title,
             artistName = excluded.artistName,
             albumName  = excluded.albumName,
             year       = excluded.year,
+            trackNumber = excluded.trackNumber,
+            discNumber = excluded.discNumber,
             genres     = excluded.genres;
         """,
         [
@@ -709,6 +724,8 @@ class DatabaseService {
           newTrack.artist,
           newTrack.album,
           newTrack.year?.year,
+          newTrack.trackNumber,
+          newTrack.discNumber,
           newTrack.genres == null ? null : jsonEncode(newTrack.genres),
         ],
       );

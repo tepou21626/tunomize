@@ -49,6 +49,8 @@ class SqlUtils {
       artistName TEXT,
       albumName TEXT,
       year INTEGER,
+      trackNumber INTEGER,
+      discNumber INTEGER,
       durationMicros INTEGER,
       genres TEXT,
       playCount INTEGER NOT NULL DEFAULT 0
@@ -90,6 +92,8 @@ class SqlUtils {
   static const String SQL_COMMAND_DROP_MUSIC_DIRECTORIES_TABLE = """
     DROP TABLE IF EXISTS music_directories;
   """;
-  static const String SQL_COMMAND_DROP_PLAYLIST_TRACKS_TABLE = "DROP TABLE IF EXISTS playlist_tracks;";
-  static const String SQL_COMMAND_DROP_PLAYLISTS_TABLE = "DROP TABLE IF EXISTS playlists;";
+  static const String SQL_COMMAND_DROP_PLAYLIST_TRACKS_TABLE =
+      "DROP TABLE IF EXISTS playlist_tracks;";
+  static const String SQL_COMMAND_DROP_PLAYLISTS_TABLE =
+      "DROP TABLE IF EXISTS playlists;";
 }

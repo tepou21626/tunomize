@@ -5,6 +5,10 @@ class Track {
   String path;
   String? album;
   DateTime? year;
+  int? trackNumber;
+  int? discNumber;
+
+  int get albumDisc => discNumber ?? 1;
   List<String>? genres;
   int artworkRevision;
   int playCount;
@@ -17,6 +21,8 @@ class Track {
     required this.path,
     this.album,
     this.year,
+    this.trackNumber,
+    this.discNumber,
     this.genres,
     this.playCount = 0,
     this.artworkRevision = 0,
@@ -31,6 +37,8 @@ class Track {
       path: path,
       album: album,
       year: year,
+      trackNumber: trackNumber,
+      discNumber: discNumber,
       genres: genres == null ? null : List<String>.from(genres!),
       playCount: playCount,
       artworkRevision: artworkRevision,
@@ -46,6 +54,8 @@ class Track {
     path = track.path;
     album = track.album;
     year = track.year;
+    trackNumber = track.trackNumber;
+    discNumber = track.discNumber;
     genres = track.genres;
     playCount = track.playCount;
   }

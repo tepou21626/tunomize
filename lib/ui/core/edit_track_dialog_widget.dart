@@ -68,6 +68,8 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
           original.artist != _draft.artist ||
           original.year?.year != _draft.year?.year ||
           original.album != _draft.album ||
+          original.trackNumber != _draft.trackNumber ||
+          original.discNumber != _draft.discNumber ||
           !listEquals(original.genres, _draft.genres);
       saved = !changed || await viewModel.editTrack(original, _draft);
       if (saved && _image != null) {

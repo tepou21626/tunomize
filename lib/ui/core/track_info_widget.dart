@@ -76,6 +76,27 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
           const SizedBox(height: 14),
           _albumField(),
           const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _numberField(
+                'Track #',
+                Icons.tag,
+                widget.originalTrack.trackNumber,
+                widget.track.trackNumber,
+                (n) => widget.track.trackNumber = n,
+              ),
+              const SizedBox(width: 12),
+              _numberField(
+                'Disc #',
+                Icons.album_outlined,
+                widget.originalTrack.discNumber,
+                widget.track.discNumber,
+                (n) => widget.track.discNumber = n,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           _field(
             controller: _yearController,
             label: 'Year',
@@ -175,6 +196,31 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
           child: Text(text, style: TextStyle(color: color, fontSize: 13)),
         ),
       ],
+    );
+  }
+
+  Widget _numberField(
+    String label,
+    IconData icon,
+    int? original,
+    int? value,
+    ValueChanged<int?> update,
+  ) {
+    return Expanded(
+      child: TextFormField(
+        initialValue: value?.toString() ?? '',
+        keyboardType: TextInputType.number,
+        decoration: _decoration(label, icon, isChanged: original != value),
+        onChanged: (text) =>
+            setState(() => update(int.tryParse(text.trim(), radix: 10))),
+        validator: (text) {
+          final input = text?.trim() ?? '';
+          if (input.isEmpty) return null;
+          return (int.tryParse(input, radix: 10) ?? 0) > 0
+              ? null
+              : 'Use 1 or higher';
+        },
+      ),
     );
   }
 

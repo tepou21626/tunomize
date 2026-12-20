@@ -240,6 +240,8 @@ class TracksRepository {
     artist: row['artistName'] as String? ?? 'Unknown Artist',
     path: row['path'] as String,
     album: row['albumName'] as String?,
+    trackNumber: row['trackNumber'] as int?,
+    discNumber: row['discNumber'] as int?,
     year: row['year'] == null ? null : DateTime((row['year'] as num).toInt()),
     genres: row['genres'] == null
         ? null
@@ -262,6 +264,8 @@ class TracksRepository {
     artist: metadata['artist'] as String? ?? 'Unknown Artist',
     path: metadata['path'] as String,
     album: metadata['album'] as String?,
+    trackNumber: metadata['trackNumber'] as int?,
+    discNumber: metadata['discNumber'] as int?,
     year: metadata['year'] == null
         ? null
         : DateTime((metadata['year'] as num).toInt()),

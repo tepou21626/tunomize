@@ -231,38 +231,68 @@ class AlbumDetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<CollectionViewModel>(
-      builder: (context, viewModel, _) => CustomScrollView(
-        slivers: [
-          AlbumAccent(
-            album: album,
-            child: CollectionDetailHeader(
-              onEdit: () => showAlbumEditDialog(context, album),
-              name: album.name,
-              isArtist: false,
-              artwork: _AlbumArtwork(data: album),
-              songs: album.songs,
-              onBack: viewModel.closeAlbum,
+      builder: (context, viewModel, _) {
+        final songs = album.songs;
+        final multipleDiscs =
+            songs.isNotEmpty && songs.first.albumDisc != songs.last.albumDisc;
+        return CustomScrollView(
+          slivers: [
+            AlbumAccent(
+              album: album,
+              child: CollectionDetailHeader(
+                onEdit: () => showAlbumEditDialog(context, album),
+                name: album.name,
+                isArtist: false,
+                artwork: _AlbumArtwork(data: album),
+                songs: album.songs,
+                onBack: viewModel.closeAlbum,
+              ),
             ),
-          ),
-          SliverPadding(
-            padding: TrackListView.listPadding,
-            sliver: SliverList.builder(
-              itemCount: album.songs.length,
-              itemBuilder: (context, index) {
-                final trackIndex = viewModel.tracks.indexWhere(
-                  (track) => track.path == album.songs[index].path,
-                );
-                if (trackIndex < 0) return const SizedBox.shrink();
-                return TrackListItemWidget(
-                  trackIndex: trackIndex,
-                  onPlay: () =>
-                      viewModel.selectTrack(index, source: album.songs),
-                );
-              },
+            SliverPadding(
+              padding: TrackListView.listPadding,
+              sliver: SliverList.builder(
+                itemCount: album.songs.length,
+                itemBuilder: (context, index) {
+                  final trackIndex = viewModel.tracks.indexWhere(
+                    (track) => track.path == album.songs[index].path,
+                  );
+                  if (trackIndex < 0) return const SizedBox.shrink();
+                  final row = TrackListItemWidget(
+                    trackIndex: trackIndex,
+                    onPlay: () =>
+                        viewModel.selectTrack(index, source: album.songs),
+                  );
+                  final disc = songs[index].albumDisc;
+                  if (!multipleDiscs ||
+                      (index > 0 && songs[index - 1].albumDisc == disc)) {
+                    return row;
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            'Disc $disc',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                        ),
+                      ),
+                      row,
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
