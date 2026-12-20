@@ -16,11 +16,13 @@ class TrackListItemWidget extends StatefulWidget {
   const TrackListItemWidget({
     super.key,
     this.onPlay,
+    this.showYear = false,
     this.source,
     required this.trackIndex,
   });
 
   final VoidCallback? onPlay;
+  final bool showYear;
   final int trackIndex;
   final List<Track>? source;
 
@@ -73,6 +75,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                         source: widget.source,
                       ),
                   child: SongRowContent(
+                    showYear: widget.showYear,
                     track: track,
                     leading: SongRowArtwork(
                       track: track,

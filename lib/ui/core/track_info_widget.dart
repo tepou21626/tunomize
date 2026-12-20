@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/domain/models/album.dart';
 
 class TrackInfoWidget extends StatefulWidget {
   const TrackInfoWidget({
@@ -10,6 +11,7 @@ class TrackInfoWidget extends StatefulWidget {
     required this.formKey,
     required this.artistSuggestions,
     required this.albumSuggestions,
+    this.albumByName,
     this.genreSuggestions = const [],
   });
 
@@ -18,6 +20,7 @@ class TrackInfoWidget extends StatefulWidget {
   final GlobalKey<FormState> formKey;
   final List<String> artistSuggestions;
   final List<String> albumSuggestions, genreSuggestions;
+  final Album? Function(String)? albumByName;
 
   @override
   State<TrackInfoWidget> createState() => _TrackInfoWidgetState();
@@ -53,6 +56,16 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   @override
   Widget build(BuildContext context) {
     final added = widget.track.addedAt.toLocal();
+    final name = widget.track.album;
+    final album = name == null ? null : widget.albumByName?.call(name);
+    final existing = {
+      for (final g in widget.track.genres ?? const <String>[])
+        g.trim().toLowerCase(),
+    };
+    final missing = [
+      for (final genre in album?.genres ?? const <String>[])
+        if (!existing.contains(genre.toLowerCase())) genre,
+    ];
     final date = MaterialLocalizations.of(context).formatShortDate(added);
     final time = TimeOfDay.fromDateTime(added).format(context);
     return Form(
@@ -137,6 +150,20 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
             }),
           ),
           const SizedBox(height: 14),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              icon: const Icon(Icons.album_outlined),
+              label: const Text('Inherit genres from album'),
+              onPressed: missing.isEmpty
+                  ? null
+                  : () => setState(() {
+                      final genres = [...?widget.track.genres, ...missing];
+                      widget.track.genres = genres;
+                      _genresController.text = genres.join(', ');
+                    }),
+            ),
+          ),
           if (widget.genreSuggestions.isNotEmpty)
             SizedBox(
               height: 120,

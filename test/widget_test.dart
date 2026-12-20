@@ -1,9 +1,9 @@
+import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
 import 'package:tunomize/domain/models/track.dart';
-import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 import 'dart:async';
 import 'dart:io';
 

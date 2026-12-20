@@ -190,6 +190,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                         formKey: _formKey,
                         artistSuggestions: viewModel.artistNames,
                         albumSuggestions: viewModel.albumNames,
+                        albumByName: _isSaving ? null : viewModel.albumByName,
                       ),
                       const SizedBox(height: 12),
                       const Text(

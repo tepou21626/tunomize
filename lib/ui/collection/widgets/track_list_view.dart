@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
 import 'dart:async';
@@ -22,6 +23,16 @@ class TrackListView extends StatefulWidget {
 
 class _TrackListViewState extends State<TrackListView> {
   Timer? _settle;
+  PlaylistSort _sort = PlaylistSort.title;
+  List<Track>? _input, _ordered;
+  List<Track> _songs(List<Track> input) {
+    if (_sort == PlaylistSort.title) return input;
+    if (!identical(input, _input) || _ordered == null) {
+      _input = input;
+      _ordered = sortedPlaylist(input, _sort);
+    }
+    return _ordered!;
+  }
 
   bool _onScroll(ScrollUpdateNotification update) {
     if (update.depth != 0) return false;
@@ -49,7 +60,7 @@ class _TrackListViewState extends State<TrackListView> {
     final colors = Theme.of(context).colorScheme;
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, build) {
-        final tracks = widget.source ?? viewModel.tracks;
+        final tracks = widget.source ?? _songs(viewModel.tracks);
         if (tracks.isEmpty) {
           return Center(
             child: Padding(
@@ -99,12 +110,19 @@ class _TrackListViewState extends State<TrackListView> {
           0.0,
           double.infinity,
         );
-        return NotificationListener<ScrollUpdateNotification>(
+        final list = NotificationListener<ScrollUpdateNotification>(
           onNotification: _onScroll,
           child: IndexedScroll(
+            key: ValueKey(_sort),
             count: tracks.length,
             extent: 92 + extraHeight * 1.6,
-            label: (i) => titleInitial(tracks[i].title),
+            label: (i) => switch (_sort) {
+              PlaylistSort.year => tracks[i].year?.year.toString() ?? '\u2014',
+              PlaylistSort.added => MaterialLocalizations.of(
+                context,
+              ).formatShortDate(tracks[i].addedAt),
+              _ => titleInitial(tracks[i].title),
+            },
             builder: (controller) => ListView.builder(
               controller: controller,
               // Let the sliver calculate the destination without laying out skipped rows.
@@ -116,11 +134,13 @@ class _TrackListViewState extends State<TrackListView> {
                 if (_settle == null) {
                   return TrackListItemWidget(
                     trackIndex: index,
-                    source: widget.source,
+                    source: tracks,
+                    showYear: _sort == PlaylistSort.year,
                   );
                 }
                 return SongRowContent(
                   preview: true,
+                  showYear: _sort == PlaylistSort.year,
                   track: tracks[index],
                   leading: SizedBox.square(
                     dimension: 68,
@@ -130,6 +150,38 @@ class _TrackListViewState extends State<TrackListView> {
               },
             ),
           ),
+        );
+        if (widget.source != null) return list;
+        const labels = {
+          PlaylistSort.title: 'Alphabetical',
+          PlaylistSort.year: 'Year',
+          PlaylistSort.added: 'Last added',
+        };
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${tracks.length} ${tracks.length == 1 ? 'song' : 'songs'}',
+                    ),
+                  ),
+                  TrackSortButton(
+                    labels: labels,
+                    sort: _sort,
+                    tooltip: 'Sort songs',
+                    onSelected: (value) => setState(() {
+                      _sort = value;
+                      _ordered = null;
+                    }),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: list),
+          ],
         );
       },
     );

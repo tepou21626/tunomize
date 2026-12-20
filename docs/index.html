@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tunomize — Local music for Android and Windows</title>
+<meta name="description" content="Browse your own tracks, combine genre filters and shape your playback queue with Tunomize for Android and Windows.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15121b;color:#fcf8ff;font:17px/1.6 system-ui,sans-serif}
+main,nav,footer{width:min(1100px,90%);margin:auto}
+nav,footer,.links{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+nav,footer{padding:24px 0;border-bottom:1px solid #ffffff25}
+nav strong{margin-right:auto;font-size:23px;letter-spacing:-1px}
+strong:before{content:"";display:inline-block;width:24px;height:24px;border-radius:50%;vertical-align:-4px;margin-right:10px;background:radial-gradient(#15121b 10%,#be9aff 12% 30%,#7047cf 31% 47%,#be9aff 49%)}
+a{color:inherit;text-underline-offset:5px}
+a:hover{color:#70e1bb}
+section{display:grid;grid-template-columns:1.2fr 1fr;gap:6vw;align-items:center;padding:72px 0}
+h1,h2{font-size:clamp(52px,7vw,96px);line-height:1;letter-spacing:-.065em;margin:20px 0}
+h2{font-size:clamp(38px,5vw,62px)}
+em,small{color:#c2a6ff;font-style:normal}
+small{font-weight:bold;text-transform:uppercase;letter-spacing:.15em}
+p{max-width:46ch;color:#cdc6d6;margin:20px 0 32px}
+.button{background:#c2a6ff;border-radius:40px;color:#201333;padding:13px 24px;font-weight:bold;text-decoration:none}
+.button:hover{background:#70e1bb;color:#15121b}
+figure{margin:0;display:grid;place-items:center;background:repeating-radial-gradient(circle,#9273d533 0 1px,transparent 2px 14px),radial-gradient(circle,#744abb,#15121b 67%)}
+img{display:block;width:min(100%,310px);height:auto;border:6px solid #37313f;border-radius:30px;box-shadow:0 24px 42px #0006}
+#filters{grid-template-columns:1fr 1.2fr;border-block:1px solid #ffffff25}
+#filters figure{background:radial-gradient(ellipse,#25715b,transparent 68%)}
+#filters small{color:#70e1bb}
+footer{font-size:14px;color:#cdc6d6;padding-bottom:48px}
+footer span{margin-right:auto}
+@media(max-width:740px){section,#filters{grid-template-columns:1fr;padding:44px 0;gap:42px}#filters figure{order:2}nav{gap:15px;font-size:15px}}
+</style>
+</head>
+<body>
+<nav><strong>Tunomize</strong><a href="#filters">Features</a><a href="https://github.com/tepou21626/tunomize">GitHub</a></nav>
+<main>
+<section>
+<div><small>Android &amp; Windows</small>
+<h1>Your music,<br><em>in your order.</em></h1>
+<p>Play the MP3 files you already own. Start with your newest additions, browse alphabetically or listen through the years from your earliest records onward.</p>
+<div class="links"><a class="button" href="https://github.com/tepou21626/tunomize/releases">View releases ↗</a><a href="https://github.com/tepou21626/tunomize/tree/develop#set-up-a-development-environment">Run from source</a></div>
+</div>
+<figure><a href="songs.png"><img src="songs.png" width="840" height="1536" alt="Library in light mode with songs sorted by year"></a></figure>
+</section>
+<section id="filters">
+<figure><a href="genres.png"><img src="genres.png" width="840" height="1536" alt="Dark mode showing four tracks tagged Ambient"></a></figure>
+<div><small>Explore your library</small>
+<h2>Find the overlap.</h2>
+<p>Pick Ambient and Electronic. Choose AND for tracks with both tags, or OR for a wider mix. Open an artist or album straight from a song.</p>
+<h3>Keep the mix going</h3>
+<p>Save favourites to playlists, rearrange the queue and adjust the crossfade between tracks. On Android, turn on Bluetooth autoplay to start listening when your audio device connects.</p>
+<a href="https://github.com/tepou21626/tunomize/issues/new">Suggest a feature ↗</a></div>
+</section>
+</main>
+<footer><span>Flutter screenshots with sample tracks</span><a href="https://github.com/tepou21626/tunomize/issues">Issues</a><a href="#">Back to top ↑</a></footer>
+</body>
+</html>

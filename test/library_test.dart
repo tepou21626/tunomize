@@ -1,0 +1,149 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
+import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
+import 'package:tunomize/ui/home/widgets/home_screen.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
+
+class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
+  @override
+  final tracks = [
+    for (final (i, title) in [
+      'After Hours',
+      'Blue Meridian',
+      'City Lights',
+      'Driftwood',
+      'Echo Park',
+      'First Light',
+      'Glass Lake',
+      'Horizon',
+    ].indexed)
+      Track(
+        title: title,
+        path: title,
+        artist: ['Avery Lane', 'The Inlets', 'June North'][i % 3],
+        album: ['Low Tide', 'Between Islands', 'In Transit'][i % 3],
+        duration: Duration(seconds: 192 + i * 7),
+        year: DateTime(2025 - i),
+        addedAt: DateTime(2024, i == 3 ? 12 : i + 1),
+        genres: [
+          i.isEven ? 'Ambient' : 'Indie',
+          ['Electronic', 'Pop', 'Acoustic'][i % 3],
+        ],
+      ),
+  ];
+  @override
+  Future<Uint8List?> loadTrackArtwork(Track track) async => null;
+}
+
+class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
+  @override
+  bool isLiked(Track track) =>
+      track.title.startsWith('B') || track.title.startsWith('E');
+}
+
+void main() {
+  testWidgets('Songs menu changes order and shows release years', (
+    tester,
+  ) async {
+    const capture = bool.fromEnvironment('CAPTURE');
+    if (capture) {
+      await tester.runAsync(() async {
+        for (final (name, path) in [
+          ('Segoe', 'C:/Windows/Fonts/segoeui.ttf'),
+          (
+            'MaterialIcons',
+            'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
+          ),
+        ]) {
+          await (FontLoader(name)
+                ..addFont(File(path).readAsBytes().then(ByteData.sublistView)))
+              .load();
+        }
+      });
+    }
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 768);
+    addTearDown(tester.view.reset);
+    final key = GlobalKey();
+    Future<void> show(int tab) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<CollectionViewModel>.value(
+              value: _Library(),
+            ),
+            ChangeNotifierProvider<PlaylistViewModel>.value(value: _Lists()),
+          ],
+          child: RepaintBoundary(
+            key: key,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              builder: (context, child) => ColoredBox(
+                color: Theme.of(context).colorScheme.surface,
+                child: child!,
+              ),
+              theme:
+                  appTheme(
+                    Colors.deepPurple,
+                    tab == 0 ? Brightness.light : Brightness.dark,
+                  ).copyWith(
+                    textTheme: ThemeData(
+                      brightness: tab == 0 ? Brightness.light : Brightness.dark,
+                    ).textTheme.apply(fontFamily: 'Segoe'),
+                  ),
+              home: CollectionScreen(
+                key: ValueKey(tab),
+                tab: tab,
+                initialGenre: 'Ambient',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> shot(String name) async {
+      if (capture) {
+        await tester.runAsync(() async {
+          final image =
+              await (key.currentContext!.findRenderObject()!
+                      as RenderRepaintBoundary)
+                  .toImage(pixelRatio: 2);
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          await File('docs/$name.png').writeAsBytes(data!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+    }
+
+    await show(0);
+    expect(find.text('After Hours'), findsOneWidget);
+    await tester.tap(find.text('Alphabetical'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.text('Year')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2018'), findsOneWidget);
+    await shot('songs');
+    await tester.tap(find.text('Year'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.text('Last added')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2018'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Driftwood')).dy,
+      lessThan(tester.getTopLeft(find.text('Horizon')).dy),
+    );
+    if (capture) {
+      await show(3);
+      await shot('genres');
+    }
+  });
+}

@@ -1,7 +1,5 @@
 package com.example.tunomize
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.provider.MediaStore
 import android.app.Activity
 import android.content.ContentUris
@@ -15,25 +13,6 @@ class MainActivity : AudioServiceActivity() {
     private var pendingDelete: MethodChannel.Result? = null
     private var retryUri: android.net.Uri? = null
     private val deleteRequest = 4187
-    private val bluetoothRequest = 4188
-
-    override fun onPostResume() {
-        super.onPostResume()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-
-        val prefs = getSharedPreferences("playback", MODE_PRIVATE)
-        val key = "bluetoothStartupPromptHandled"
-        if (prefs.getBoolean(key, false)) return
-
-        // The system dialog resumes this activity again, even after a denial.
-        prefs.edit().putBoolean(key, true).apply()
-        val permission = Manifest.permission.BLUETOOTH_CONNECT
-        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED &&
-            !shouldShowRequestPermissionRationale(permission)
-        ) {
-            requestPermissions(arrayOf(permission), bluetoothRequest)
-        }
-    }
 
     private fun requestDelete(path: String, result: MethodChannel.Result) {
         if (pendingDelete != null) {

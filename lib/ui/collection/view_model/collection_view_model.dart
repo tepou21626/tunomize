@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/repositories/albums_repository.dart';
 import 'package:tunomize/data/repositories/artists_repository.dart';
@@ -190,12 +191,5 @@ class CollectionViewModel extends ChangeNotifier {
   }
 }
 
-List<Track> sortedSongs(List<Track> songs) {
-  final titles = {
-    for (final song in songs) song.path: song.title.trim().toLowerCase(),
-  };
-  return [...songs]..sort((a, b) {
-    final order = titles[a.path]!.compareTo(titles[b.path]!);
-    return order != 0 ? order : a.path.compareTo(b.path);
-  });
-}
+List<Track> sortedSongs(List<Track> songs) =>
+    sortedPlaylist(songs, PlaylistSort.title);

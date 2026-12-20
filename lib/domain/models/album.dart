@@ -30,4 +30,14 @@ class Album {
   final String name;
   final List<Track> songs;
   final Uint8List? image;
+
+  List<String> get genres {
+    final seen = <String>{};
+    return [
+      for (final song in songs)
+        for (final genre in song.genres ?? const <String>[])
+          if (genre.trim().isNotEmpty && seen.add(genre.trim().toLowerCase()))
+            genre.trim(),
+    ];
+  }
 }

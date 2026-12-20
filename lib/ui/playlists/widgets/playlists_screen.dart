@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/collection/widgets/collection_detail_header.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
@@ -192,26 +193,6 @@ class _Overview extends StatelessWidget {
       );
 }
 
-enum PlaylistSort { original, title, year, added }
-
-List<Track> sortedPlaylist(List<Track> source, PlaylistSort sort) {
-  if (sort == PlaylistSort.original) return source;
-  return [...source]..sort((a, b) {
-    final result = switch (sort) {
-      PlaylistSort.year => (a.year?.year ?? 10000).compareTo(
-        b.year?.year ?? 10000,
-      ),
-      PlaylistSort.added => b.addedAt.compareTo(a.addedAt),
-      _ => 0,
-    };
-    if (result != 0) return result;
-    final title = a.title.trim().toLowerCase().compareTo(
-      b.title.trim().toLowerCase(),
-    );
-    return title == 0 ? a.path.compareTo(b.path) : title;
-  });
-}
-
 class _PlaylistPage extends StatefulWidget {
   const _PlaylistPage({required this.playlist});
   final Playlist playlist;
@@ -314,34 +295,11 @@ class _PlaylistPageState extends State<_PlaylistPage>
             Expanded(
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: MenuAnchor(
-                  menuChildren: [
-                    for (final entry in labels.entries)
-                      MenuItemButton(
-                        leadingIcon: Icon(
-                          entry.key == sort ? Icons.check : null,
-                        ),
-                        onPressed: () => setState(() => sort = entry.key),
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 16),
-                          child: Text(entry.value),
-                        ),
-                      ),
-                  ],
-                  builder: (context, controller, _) => Tooltip(
-                    message: 'Sort playlist',
-                    child: TextButton.icon(
-                      icon: const Icon(Icons.sort),
-                      label: Text(
-                        labels[sort]!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onPressed: () => controller.isOpen
-                          ? controller.close()
-                          : controller.open(),
-                    ),
-                  ),
+                child: TrackSortButton(
+                  labels: labels,
+                  sort: sort,
+                  tooltip: 'Sort playlist',
+                  onSelected: (value) => setState(() => sort = value),
                 ),
               ),
             ),
