@@ -5,7 +5,10 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'artwork_picker.dart';
+import 'online_artwork_dialog.dart';
 import 'player_hover.dart';
+
+enum _Source { file, existing, online }
 
 class ArtworkEditor extends StatefulWidget {
   const ArtworkEditor({
@@ -15,9 +18,11 @@ class ArtworkEditor extends StatefulWidget {
     required this.image,
     required this.onChanged,
     this.original,
+    this.search,
     this.placeholder = const Icon(Icons.album_rounded, size: 84),
   });
 
+  final ArtworkLookup? search;
   final List<Track> relatedTracks;
   final bool enabled;
   final Uint8List? image;
@@ -32,32 +37,38 @@ class ArtworkEditor extends StatefulWidget {
 class _ArtworkEditorState extends State<ArtworkEditor> {
   bool _artworkHovered = false;
   Future<void> _pick() async {
-    final fromFile = await showDialog<bool>(
+    final source = await showDialog<_Source>(
       context: context,
       builder: (c) => SimpleDialog(
         title: const Text('Edit artwork'),
         children: [
           SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, true),
+            onPressed: () => Navigator.pop(c, _Source.file),
             child: const Text('From file'),
           ),
           SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, false),
+            onPressed: () => Navigator.pop(c, _Source.existing),
             child: const Text('From existing artwork'),
           ),
+          if (widget.search != null)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, _Source.online),
+              child: const Text('Search online'),
+            ),
         ],
       ),
     );
-    if (fromFile == null || !mounted) return;
+    if (source == null || !mounted) return;
     try {
-      final bytes = fromFile
+      final bytes = source == _Source.file
           ? await (await FilePicker.pickFile(
               type: FileType.image,
             ))?.readAsBytes()
           : await showDialog<Uint8List>(
               context: context,
-              builder: (_) =>
-                  ArtworkPicker(relatedTracks: widget.relatedTracks),
+              builder: (_) => source == _Source.online
+                  ? OnlineArtworkDialog(search: widget.search!)
+                  : ArtworkPicker(relatedTracks: widget.relatedTracks),
             );
       if (bytes == null || !mounted) return;
       if (bytes.length > 8 * 1024 * 1024) throw const FormatException();

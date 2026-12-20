@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/hover_title.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:tunomize/ui/core/album_accent.dart';
@@ -269,12 +270,7 @@ class _Spotlight extends StatelessWidget {
                             splashColor: colors.onPrimary.withValues(
                               alpha: .24,
                             ),
-                            onTap: () {
-                              if (player.selectedTrackStatus.value ==
-                                  TrackStatus.PAUSED) {
-                                player.toggleTrackStatus();
-                              }
-                            },
+                            onTap: player.toggleTrackStatus,
                             borderRadius: BorderRadius.circular(radius),
                           ),
                         ),
@@ -347,20 +343,24 @@ class _Spotlight extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      playTarget(
-                                        Text(
-                                          track?.title ??
-                                              (empty
-                                                  ? 'Your music starts here'
-                                                  : 'Find your next song'),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: colors.onPrimary,
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: side < 100 ? 24 : 34,
-                                            height: 1.1,
-                                          ),
+                                      HoverTitle(
+                                        name:
+                                            track?.title ??
+                                            (empty
+                                                ? 'Your music starts here'
+                                                : 'Find your next song'),
+                                        tooltip: playing ? 'Pause' : 'Resume',
+                                        onTap: track == null
+                                            ? null
+                                            : player.toggleTrackStatus,
+                                        accent: colors.onPrimary.withValues(
+                                          alpha: .78,
+                                        ),
+                                        style: TextStyle(
+                                          color: colors.onPrimary,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: side < 100 ? 24 : 34,
+                                          height: 1.1,
                                         ),
                                       ),
                                       const SizedBox(height: 6),

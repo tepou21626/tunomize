@@ -128,6 +128,8 @@ class _EditArtistDialogWidgetState extends State<EditArtistDialogWidget> {
                     child: Column(
                       children: [
                         ArtworkEditor(
+                          search: (service) =>
+                              service.artist(_nameController.text),
                           relatedTracks: widget.artist.songs,
                           enabled: !_isSaving,
                           image: image,

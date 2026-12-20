@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/hover_title.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
@@ -152,11 +153,13 @@ class CollectionDetailHeader extends StatelessWidget {
                         ),
                       ),
                       SizedBox(height: compact ? 2 : 6),
-                      _EditableName(
+                      HoverTitle(
+                        tooltip: 'Edit $name',
                         name: name,
                         accent: accent,
-                        onEdit: onEdit,
+                        onTap: onEdit,
                         style: theme.textTheme.headlineLarge!.copyWith(
+                          color: theme.colorScheme.onSurface,
                           fontSize: compact
                               ? 26
                               : (width * .052).clamp(24.0, 60.0),
@@ -208,67 +211,6 @@ class CollectionDetailHeader extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _EditableName extends StatefulWidget {
-  const _EditableName({
-    required this.name,
-    required this.style,
-    required this.accent,
-    required this.onEdit,
-  });
-  final String name;
-  final TextStyle style;
-  final Color accent;
-  final VoidCallback? onEdit;
-
-  @override
-  State<_EditableName> createState() => _EditableNameState();
-}
-
-class _EditableNameState extends State<_EditableName> {
-  bool hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final duration = hoverDuration(context);
-    if (widget.onEdit == null) {
-      return Text(
-        widget.name,
-        style: widget.style,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-    return Tooltip(
-      message: 'Edit ${widget.name}',
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        onTap: widget.onEdit,
-        onHover: (value) => setState(() => hovered = value),
-        hoverColor: Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        child: HoverPop(
-          active: hovered,
-          scale: 1.02,
-          child: AnimatedDefaultTextStyle(
-            duration: duration,
-            curve: Curves.easeOut,
-            style: widget.style.copyWith(
-              color: hovered
-                  ? widget.accent
-                  : Theme.of(context).colorScheme.onSurface,
-            ),
-            child: Text(
-              widget.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

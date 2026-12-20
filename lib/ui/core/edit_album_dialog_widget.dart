@@ -137,6 +137,13 @@ class _EditAlbumDialogWidgetState extends State<EditAlbumDialogWidget> {
                     child: Column(
                       children: [
                         ArtworkEditor(
+                          search: (service) => service.cover(
+                            album: _nameController.text,
+                            artist: widget.album.songs
+                                .map((song) => song.artist)
+                                .toSet()
+                                .singleOrNull,
+                          ),
                           relatedTracks: widget.album.songs,
                           enabled: !_isSaving,
                           image: image,

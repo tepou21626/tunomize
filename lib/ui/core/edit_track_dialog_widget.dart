@@ -171,6 +171,11 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                   child: Column(
                     children: [
                       ArtworkEditor(
+                        search: (service) => service.cover(
+                          album: _draft.album,
+                          title: _draft.title,
+                          artist: _draft.artist,
+                        ),
                         relatedTracks: [widget.track],
                         enabled: !_isSaving,
                         original: _original,
