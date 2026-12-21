@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'equalizer.dart';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:just_audio/just_audio.dart';
@@ -35,6 +36,12 @@ class MusicPlayerService {
   AudioPlayer get _visible => _outgoing ?? _player;
   void Function(Duration, Duration?)? _handoff;
   void _listen(AudioPlayer source) {
+    if (Platform.isAndroid) {
+      source.androidAudioSessionIdStream.listen(
+        (id) => equalizer.session(source, id),
+        onDone: () => equalizer.session(source, null),
+      );
+    }
     const interval = Duration(milliseconds: 100);
     source
         .createPositionStream(minPeriod: interval, maxPeriod: interval)

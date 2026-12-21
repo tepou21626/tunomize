@@ -53,6 +53,7 @@ void main() {
         return player;
       },
     );
+    await JustAudioMediaKit.setAudioFilter('equalizer=f=60:t=q:w=0.7:g=3');
     await service.setVolume(.6);
 
     await service.selectTrack(songs.first);
@@ -80,6 +81,7 @@ void main() {
       expect(outgoing.volume, inExclusiveRange(0, .6));
       expect(incoming.volume + outgoing.volume, closeTo(.6, .001));
       if (i == 6) {
+        await JustAudioMediaKit.setAudioFilter('');
         await service.pause();
         expect(handoff, isNull);
         expect(incoming.playing, isFalse);

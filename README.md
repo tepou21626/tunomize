@@ -42,7 +42,10 @@ flutter run -d DEVICE_ID
 
 Open **Player and home** (the sliders icon in the top bar) to choose a view or reorder Home.
 
-- **Immersive player** shows the current cover and transport controls. Use the equalizer icon to choose Bars, Wave, Dots or Off. The display follows approximate MP3 frame gain at the playback position. It skips unsupported files and files over 96 MiB.
+- **Immersive player** shows the cover, seek bar and transport controls. The visualizer remembers Bars, Wave, Dots or Off. It follows approximate MP3 frame gain at the playback position and skips unsupported files and files over 96 MiB.
+- **Synced lyrics** replace the cover in the immersive player. Put a UTF-8 file such as `Song.lrc` beside `Song.mp3` with lines like `[00:12.50]First line`. Tap a line to seek. If the file is inaccessible, choose it manually for the current view. The limit is 1 MiB.
+- **Search online** in the lyrics view lets you edit the title and artist before sending a search to LRCLIB. Choose a synced version to load it for the current view. Local files stay unchanged. If LRCLIB limits requests, the dialog shows when you can retry.
+- **Equalizer** offers five presets and five adjustable bands from −10 to +10 dB. Use the switch to bypass the saved curve. Android maps gains to the device's available bands and range. Windows applies MPV filters to playback and Studio previews. These controls leave music files unchanged.
 - **Compact player** on Windows shrinks the window. Use the pin to keep it above other windows and the expand icon to restore its previous size and position.
 - **Customize home** lets you drag sections into position, hide sections or reset the layout. Keep at least one section enabled. Sections without content appear in their saved positions when content becomes available.
 - **Listening statistics** shows the last seven days or six calendar months of listening time and play starts. Lifetime rankings use the play counts of songs currently in your library. Dated history starts with this update and stays on your device.

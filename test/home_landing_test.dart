@@ -1,4 +1,5 @@
 import 'package:tunomize/domain/smart_shuffle.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tunomize/domain/models/smart_rule.dart';
 import 'package:tunomize/ui/playlists/widgets/smart_dialog.dart';
 import 'package:tunomize/ui/home/widgets/listening_stats.dart';
@@ -223,7 +224,14 @@ void main() {
         value: player,
         child: MaterialApp(home: child),
       );
+      SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(app(const ListeningScreen()));
+      expect(find.byTooltip('Synced lyrics'), findsOneWidget);
+      await tester.tap(find.byTooltip('Equalizer'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsNWidgets(5));
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Play'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Pause'), findsOneWidget);

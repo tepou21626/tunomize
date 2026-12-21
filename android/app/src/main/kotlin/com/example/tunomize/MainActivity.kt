@@ -69,6 +69,9 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (!flutterEngine.plugins.has(PlaybackEqualizer::class.java)) {
+            flutterEngine.plugins.add(PlaybackEqualizer())
+        }
         if (!flutterEngine.plugins.has(PlaybackWidgetPlugin::class.java)) {
             flutterEngine.plugins.add(PlaybackWidgetPlugin())
         }

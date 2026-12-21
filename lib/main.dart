@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:tunomize/data/services/equalizer.dart';
 import 'package:tunomize/data/services/listening_log.dart';
 
 import 'package:audio_service/audio_service.dart';
@@ -26,6 +27,7 @@ import 'ui/home/widgets/home_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   JustAudioMediaKit.ensureInitialized();
+  await equalizer.restore();
 
   final handler = Platform.isAndroid
       ? await AudioService.init(

@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'lyrics_view.dart';
+import 'equalizer_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/services/mp3_gain.dart';
@@ -22,6 +25,34 @@ class ListeningScreen extends StatefulWidget {
 
 class _ListeningScreenState extends State<ListeningScreen> {
   VisualStyle style = VisualStyle.off;
+  bool lyrics = false;
+  bool changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.onRestore == null) restoreStyle();
+  }
+
+  Future<void> restoreStyle() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted && !changed) {
+      setState(
+        () => style = VisualStyle.values.firstWhere(
+          (s) => s.name == prefs.getString('player.visualizer'),
+          orElse: () => VisualStyle.off,
+        ),
+      );
+    }
+  }
+
+  Future<void> selectStyle(VisualStyle value) async {
+    changed = true;
+    setState(() => style = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('player.visualizer', value.name);
+  }
+
   @override
   Widget build(BuildContext context) {
     final player = context.read<PlayerViewModel>();
@@ -176,7 +207,33 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       style: style,
                       player: player,
                     ),
-                  const SizedBox(height: 16),
+                  if (song != null)
+                    ListenableBuilder(
+                      listenable: Listenable.merge([
+                        player.activeTrackDuration,
+                        player.activeTrackPosition,
+                      ]),
+                      builder: (_, child) {
+                        final end =
+                            player.activeTrackDuration.value.inMilliseconds;
+                        if (end <= 0) return const SizedBox(height: 16);
+                        return ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 380),
+                          child: Slider(
+                            max: end.toDouble(),
+                            value: player
+                                .activeTrackPosition
+                                .value
+                                .inMilliseconds
+                                .clamp(0, end)
+                                .toDouble(),
+                            onChanged: (v) => player.seekTo(
+                              Duration(milliseconds: v.round()),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   controls,
                 ],
               );
@@ -190,10 +247,27 @@ class _ListeningScreenState extends State<ListeningScreen> {
                         icon: const Icon(Icons.keyboard_arrow_down_rounded),
                       ),
                       const Spacer(),
+                      IconButton(
+                        tooltip: 'Synced lyrics',
+                        isSelected: lyrics,
+                        icon: const Icon(Icons.lyrics_outlined),
+                        selectedIcon: const Icon(Icons.lyrics),
+                        onPressed: song == null
+                            ? null
+                            : () => setState(() => lyrics = !lyrics),
+                      ),
+                      IconButton(
+                        tooltip: 'Equalizer',
+                        icon: const Icon(Icons.tune),
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => const EqualizerDialog(),
+                        ),
+                      ),
                       PopupMenuButton<VisualStyle>(
                         tooltip: 'Visualizer',
                         initialValue: style,
-                        onSelected: (value) => setState(() => style = value),
+                        onSelected: selectStyle,
                         icon: const Icon(Icons.graphic_eq_rounded),
                         itemBuilder: (_) => [
                           for (final value in VisualStyle.values)
@@ -217,9 +291,18 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       child: LayoutBuilder(
                         builder: (_, box) {
                           final wide = box.maxWidth > box.maxHeight * 1.25;
-                          final image = Center(
-                            child: AspectRatio(aspectRatio: 1, child: art),
-                          );
+                          final image = lyrics && song != null
+                              ? LyricsView(
+                                  song.path,
+                                  player,
+                                  key: ValueKey(song.path),
+                                )
+                              : Center(
+                                  child: AspectRatio(
+                                    aspectRatio: 1,
+                                    child: art,
+                                  ),
+                                );
                           final info = Center(
                             heightFactor: wide ? null : 1,
                             child: SingleChildScrollView(child: details),
