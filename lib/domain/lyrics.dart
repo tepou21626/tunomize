@@ -2,6 +2,25 @@ import 'dart:convert';
 
 typedef Lyric = ({Duration time, String text});
 
+class LyricsDocument {
+  static const limit = 1024 * 1024;
+  final String source;
+  final List<Lyric> lines;
+  LyricsDocument._(this.source, this.lines);
+  factory LyricsDocument(String source) {
+    if (utf8.encode(source).length > limit) {
+      throw const FormatException('Lyrics must be at most 1 MiB.');
+    }
+    final lines = parseLyrics(source);
+    if (lines.isEmpty) {
+      throw const FormatException(
+        'Include a timestamp such as [00:12.50] before a line.',
+      );
+    }
+    return LyricsDocument._(source, lines);
+  }
+}
+
 List<Lyric> parseLyrics(String source) {
   final offset =
       int.tryParse(

@@ -30,7 +30,9 @@ void main() {
     );
     final result = await api.search('A & B');
     expect(result.single.id, 2);
-    expect((await api.fetch(result.single.id)).single.text, 'test');
+    final document = await api.fetch(result.single.id);
+    expect(document.lines.single.text, 'test');
+    expect(document.source, '[00:01]test');
   });
   test('429 without a retry header still explains the rate limit', () async {
     final api = LrcLib(client: MockClient((_) async => http.Response('', 429)));

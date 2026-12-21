@@ -107,25 +107,19 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(22, 20, 14, 20),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF7156E8), Color(0xFFA36CDE)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
+                color: colors.primary,
                 child: Row(
                   children: [
                     Container(
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
+                        color: colors.onPrimary.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(15),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.edit_note_rounded,
-                        color: Colors.white,
+                        color: colors.onPrimary,
                         size: 28,
                       ),
                     ),
@@ -134,10 +128,10 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Track details',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: colors.onPrimary,
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
                             ),
@@ -147,7 +141,9 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                             widget.track.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70),
+                            style: TextStyle(
+                              color: colors.onPrimary.withValues(alpha: 0.8),
+                            ),
                           ),
                         ],
                       ),
@@ -157,10 +153,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                       onPressed: _isSaving
                           ? null
                           : () => Navigator.pop(context),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: Colors.white,
-                      ),
+                      icon: Icon(Icons.close_rounded, color: colors.onPrimary),
                     ),
                   ],
                 ),

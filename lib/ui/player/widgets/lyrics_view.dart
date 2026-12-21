@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
-import 'dart:typed_data';
+import 'package:tunomize/data/services/lyrics_file.dart';
+import 'lyrics_editor.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/lyrics.dart';
@@ -18,7 +19,10 @@ class LyricsView extends StatefulWidget {
 
 class _LyricsViewState extends State<LyricsView> {
   final scroll = ScrollController();
-  List<Lyric>? lines;
+  late final files = LyricsFile(widget.path);
+  LyricsDocument? document;
+  List<Lyric>? get lines => document?.lines;
+  bool saving = false;
   String? error;
   int active = -1;
   static const extent = 76.0;
@@ -46,19 +50,9 @@ class _LyricsViewState extends State<LyricsView> {
         if (file == null) return;
         stream = file.readAsByteStream();
       } else {
-        final base = widget.path.replaceFirst(RegExp(r'\.[^./\\]+$'), '');
-        final file = File('$base.lrc');
-        stream = (await file.exists() ? file : File('$base.LRC')).openRead();
+        stream = (await files.target()).openRead();
       }
-      final bytes = BytesBuilder(copy: false);
-      await for (final chunk in stream) {
-        if (bytes.length + chunk.length > 1024 * 1024) {
-          throw const FormatException();
-        }
-        bytes.add(chunk);
-      }
-      final parsed = parseLyrics(utf8.decode(bytes.takeBytes()));
-      if (parsed.isEmpty) throw const FormatException();
+      final parsed = await LyricsFile.read(stream);
       if (mounted) display(parsed);
     } catch (e) {
       if (mounted) {
@@ -71,9 +65,9 @@ class _LyricsViewState extends State<LyricsView> {
     }
   }
 
-  void display(List<Lyric> parsed) {
+  void display(LyricsDocument parsed) {
     setState(() {
-      lines = parsed;
+      document = parsed;
       error = null;
       active = -1;
     });
@@ -84,12 +78,90 @@ class _LyricsViewState extends State<LyricsView> {
   Future<void> search() async {
     final song = widget.player.selectedTrack.value;
     if (song == null) return;
-    final parsed = await showDialog<List<Lyric>>(
+    final parsed = await showDialog<LyricsDocument>(
       context: context,
       builder: (_) =>
           LyricsSearch('${song.title} ${song.artist}', LrcLib.shared),
     );
     if (mounted && parsed != null) display(parsed);
+  }
+
+  Future<void> edit() async {
+    final result = await showDialog<LyricsDocument>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => LyricsEditor(document?.source ?? ''),
+    );
+    if (mounted && result != null) display(result);
+  }
+
+  void message(String text) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  Future<void> save({bool export = false}) async {
+    final current = document!;
+    setState(() => saving = true);
+    try {
+      if (export) {
+        final uri = await FilePicker.saveFile(
+          fileName: files.name,
+          dialogTitle: 'Save LRC as',
+          mimeType: 'application/octet-stream',
+          bytes: utf8.encode(current.source),
+        );
+        if (uri != null) message('Saved lyrics to $uri');
+        return;
+      }
+      final target = await files.target();
+      final replace = await target.exists();
+      if (!mounted) return;
+      if (replace) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Replace saved lyrics?'),
+            content: Text('This replaces the saved lyrics for ${files.name}.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Replace'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+      }
+      final local = Platform.isAndroid ? await files.privateCopy() : null;
+      try {
+        await LyricsFile.write(target, current, replace: replace);
+        message(
+          target.path == local?.path
+              ? 'Saved offline in Tunomize.'
+              : 'Saved ${files.name} beside the song.',
+        );
+      } on FileSystemException {
+        if (local == null || target.path == local.path) rethrow;
+        await LyricsFile.write(local, current, replace: false);
+        message(
+          'Music folder unavailable. Saved offline in Tunomize. Use Save as to export a copy.',
+        );
+      }
+    } catch (_) {
+      message(
+        export
+            ? 'Could not export lyrics. Check folder permissions and available space.'
+            : 'Could not save lyrics. Try Save as to choose another folder.',
+      );
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
   }
 
   void sync() {
@@ -111,7 +183,7 @@ class _LyricsViewState extends State<LyricsView> {
   @override
   Widget build(BuildContext context) {
     final online = TextButton.icon(
-      onPressed: search,
+      onPressed: saving ? null : search,
       icon: const Icon(Icons.search),
       label: const Text('Search online'),
     );
@@ -128,6 +200,11 @@ class _LyricsViewState extends State<LyricsView> {
                 label: const Text('Choose lyrics'),
               ),
               online,
+              TextButton.icon(
+                onPressed: edit,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Create lyrics'),
+              ),
             ],
           ),
         ),
@@ -137,7 +214,31 @@ class _LyricsViewState extends State<LyricsView> {
     final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
-        online,
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            IconButton(
+              tooltip: 'Search online',
+              onPressed: saving ? null : search,
+              icon: const Icon(Icons.search),
+            ),
+            IconButton(
+              tooltip: 'Edit LRC',
+              onPressed: saving ? null : edit,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: saving ? null : save,
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Save LRC'),
+            ),
+            IconButton(
+              tooltip: 'Save as',
+              onPressed: saving ? null : () => save(export: true),
+              icon: const Icon(Icons.save_as_outlined),
+            ),
+          ],
+        ),
         Expanded(
           child: LayoutBuilder(
             builder: (_, box) => ListView.builder(

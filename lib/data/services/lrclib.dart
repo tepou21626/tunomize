@@ -135,11 +135,14 @@ class LrcLib {
     return matches;
   }
 
-  Future<List<Lyric>> fetch(int id) async {
+  Future<LyricsDocument> fetch(int id) async {
     final data = await _get('/api/get/$id');
     if (data case {'syncedLyrics': String source}) {
-      final lines = parseLyrics(source);
-      if (lines.isNotEmpty) return lines;
+      try {
+        return LyricsDocument(source);
+      } on FormatException catch (e) {
+        throw LyricsError('Cannot load these lyrics. ${e.message}');
+      }
     }
     throw const LyricsError(
       'This result has no usable synced lyrics. Choose another version.',
