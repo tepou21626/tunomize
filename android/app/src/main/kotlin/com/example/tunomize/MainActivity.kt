@@ -10,9 +10,66 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
+    companion object {
+        const val OPEN_PLAYER = "com.example.tunomize.OPEN_PLAYER"
+        // audio_service uses this action for both notification and media session taps.
+        private const val NOTIFICATION_CLICK = "com.ryanheise.audioservice.NOTIFICATION_CLICK"
+    }
+
+    private var navigation: MethodChannel? = null
+
+    private fun handlePlayerTap(intent: Intent) {
+        if (intent.action != OPEN_PLAYER && intent.action != NOTIFICATION_CLICK) return
+        intent.action = null
+        navigation?.invokeMethod("openPlayer", null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handlePlayerTap(intent)
+    }
+
     private var pendingDelete: MethodChannel.Result? = null
     private var retryUri: android.net.Uri? = null
     private val deleteRequest = 4187
+    private val writeRequest = 4188
+    private var pendingWrite: MethodChannel.Result? = null
+
+    private fun audioUri(path: String): android.net.Uri {
+        val audio = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val id = contentResolver.query(audio, arrayOf(MediaStore.Audio.Media._ID),
+            "${MediaStore.Audio.Media.DATA} = ?", arrayOf(path), null)?.use {
+            if (it.moveToFirst()) it.getLong(0) else null
+        } ?: error("File not found in audio library")
+        return ContentUris.withAppendedId(audio, id)
+    }
+
+    private fun requestWrite(path: String, result: MethodChannel.Result) {
+        if (pendingWrite != null || Build.VERSION.SDK_INT < 29) {
+            result.success(false)
+            return
+        }
+        try {
+            val uri = audioUri(path)
+            val sender = if (Build.VERSION.SDK_INT >= 30) {
+                MediaStore.createWriteRequest(contentResolver, listOf(uri)).intentSender
+            } else {
+                try {
+                    // Android 10 supplies the consent dialog through the access exception.
+                    checkNotNull(contentResolver.openFileDescriptor(uri, "rw")).close()
+                    result.success(true)
+                    return
+                } catch (e: android.app.RecoverableSecurityException) {
+                    e.userAction.actionIntent.intentSender
+                }
+            }
+            pendingWrite = result
+            startIntentSenderForResult(sender, writeRequest, null, 0, 0, 0)
+        } catch (e: Exception) {
+            pendingWrite = null
+            result.error("write", e.message, null)
+        }
+    }
 
     private fun requestDelete(path: String, result: MethodChannel.Result) {
         if (pendingDelete != null) {
@@ -20,12 +77,7 @@ class MainActivity : AudioServiceActivity() {
             return
         }
         try {
-            val audio = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            val id = contentResolver.query(audio, arrayOf(MediaStore.Audio.Media._ID),
-                "${MediaStore.Audio.Media.DATA} = ?", arrayOf(path), null)?.use {
-                if (it.moveToFirst()) it.getLong(0) else null
-            } ?: error("File not found in audio library")
-            val uri = ContentUris.withAppendedId(audio, id)
+            val uri = audioUri(path)
             val sender = if (Build.VERSION.SDK_INT >= 30) {
                 MediaStore.createDeleteRequest(contentResolver, listOf(uri)).intentSender
             } else {
@@ -49,6 +101,12 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == writeRequest) {
+            val result = pendingWrite
+            pendingWrite = null
+            result?.success(resultCode == Activity.RESULT_OK)
+            return
+        }
         if (requestCode != deleteRequest) {
             super.onActivityResult(requestCode, resultCode, data)
             return
@@ -76,6 +134,13 @@ class MainActivity : AudioServiceActivity() {
             flutterEngine.plugins.add(PlaybackWidgetPlugin())
         }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        // A dedicated channel buffers a cold-start tap until HomePage is ready.
+        navigation = MethodChannel(messenger, "tunomize/navigation")
+        handlePlayerTap(intent)
+        MethodChannel(messenger, "tunomize/write").setMethodCallHandler { call, result ->
+            if (call.method == "requestWrite") requestWrite(call.arguments as String, result)
+            else result.notImplemented()
+        }
         MethodChannel(messenger, "tunomize/delete").setMethodCallHandler { call, result ->
             if (call.method == "delete") requestDelete(call.arguments as String, result)
             else result.notImplemented()

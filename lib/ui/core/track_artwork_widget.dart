@@ -58,7 +58,10 @@ class TrackArtworkWidget extends StatefulWidget {
 }
 
 class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
+  // Remember failed cache entries only while their bytes are still in use.
+  static final _failed = Expando<bool>();
   Future<Uint8List?>? _imageFuture;
+  Future<Uint8List?>? _fallback;
   Timer? _delay;
   String? _loadedPath;
   String? _loadedAlbum;
@@ -84,6 +87,7 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
 
   void _loadArtwork() {
     _delay?.cancel();
+    _fallback = null;
     _revision = widget.track.artworkRevision;
     _loadedPath = widget.track.path;
     _loadedAlbum = widget.track.album;
@@ -115,6 +119,35 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
     );
     if (_revision != widget.track.artworkRevision) _loadArtwork();
     final placeholder = TrackArtworkPlaceholder(colorIndex: widget.colorIndex);
+    final width = (widget.size * MediaQuery.devicePixelRatioOf(context))
+        .ceil()
+        .clamp(1, (widget.size * 3).ceil());
+    Widget thumbnail(Uint8List bytes, [Widget Function()? retry]) {
+      if (bytes.isEmpty || _failed[bytes] == true) {
+        return retry?.call() ?? placeholder;
+      }
+      return Image.memory(
+        bytes,
+        cacheWidth: width,
+        fit: BoxFit.cover,
+        frameBuilder: (_, child, frame, _) =>
+            frame == null ? placeholder : child,
+        errorBuilder: (_, _, _) {
+          _failed[bytes] = true;
+          return retry?.call() ?? placeholder;
+        },
+      );
+    }
+
+    Widget embedded() => FutureBuilder<Uint8List?>(
+      future: _fallback ??= context
+          .read<CollectionViewModel>()
+          .loadThumbnailFallback(widget.track),
+      builder: (_, snapshot) {
+        final bytes = snapshot.data;
+        return bytes == null ? placeholder : thumbnail(bytes);
+      },
+    );
     return SizedBox.square(
       dimension: widget.size,
       child: ClipRRect(
@@ -125,22 +158,14 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
                 future: _imageFuture,
                 builder: (context, snapshot) {
                   final image = snapshot.data;
-                  if (snapshot.connectionState != ConnectionState.done ||
-                      image == null ||
-                      image.isEmpty) {
+                  if (snapshot.connectionState != ConnectionState.done) {
                     return placeholder;
                   }
-                  return Image.memory(
-                    image,
-                    cacheWidth:
-                        (widget.size * MediaQuery.devicePixelRatioOf(context))
-                            .ceil()
-                            .clamp(1, (widget.size * 3).ceil()),
-                    fit: BoxFit.cover,
-                    frameBuilder: (_, child, frame, _) =>
-                        frame == null ? placeholder : child,
-                    errorBuilder: (_, _, _) => placeholder,
-                  );
+                  if (image != null) return thumbnail(image, embedded);
+                  // An ordinary cache miss already searches embedded covers.
+                  return widget.track.artworkRevision > 0 || snapshot.hasError
+                      ? embedded()
+                      : placeholder;
                 },
               ),
       ),

@@ -97,8 +97,12 @@ class _ListeningStatsState extends State<ListeningStats> {
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
-            onPressed: () =>
-                setState(() => days = context.read<ListeningLog>().days()),
+            onPressed: () {
+              final refreshedDays = context.read<ListeningLog>().days();
+              setState(() {
+                days = refreshedDays;
+              });
+            },
           ),
         ],
       ),

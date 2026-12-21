@@ -62,9 +62,18 @@ class CollectionViewModel extends ChangeNotifier {
   Artist? artistByName(String name) => _artistsRepository.artistByName(name);
   Album? albumByName(String name) => _albumsRepository.albumByName(name);
 
+  Future<Uint8List?> loadEditorArtwork(Track track) async {
+    final embedded = await _tracksRepository.embeddedArtwork(track.path);
+    if (embedded != null) return embedded;
+    return loadTrackArtwork(track);
+  }
+
   Future<Uint8List?> loadTrackArtwork(Track track) => track.artworkRevision > 0
       ? _tracksRepository.artwork(track.path)
       : _albumsRepository.artworkForTrack(track);
+
+  Future<Uint8List?> loadThumbnailFallback(Track track) =>
+      _albumsRepository.artworkForTrack(track, embeddedOnly: true);
 
   Future<void> saveArtwork(Track track, Uint8List bytes) async {
     await _tracksRepository.saveArtwork(track, bytes);
@@ -186,8 +195,16 @@ class CollectionViewModel extends ChangeNotifier {
     return failed;
   }
 
-  Future<bool> editTrack(Track oldTrack, Track newTrack) async {
-    bool res = await _tracksRepository.editTrackMetadata(oldTrack, newTrack);
+  Future<bool> editTrack(
+    Track oldTrack,
+    Track newTrack, {
+    Uint8List? artwork,
+  }) async {
+    bool res = await _tracksRepository.editTrackMetadata(
+      oldTrack,
+      newTrack,
+      artwork: artwork,
+    );
     if (res) {
       oldTrack.copyFrom(newTrack);
       _sorted = null;

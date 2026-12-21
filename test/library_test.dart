@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/core/track_list_item_widget.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 import 'package:tunomize/ui/home/widgets/home_screen.dart';
@@ -89,7 +90,7 @@ void main() {
       expect(find.text('Edit selected (3)'), findsOneWidget);
     },
   );
-  testWidgets('swiping songs likes or offers queue and playlist actions', (
+  testWidgets('song actions use buttons instead of horizontal swipes', (
     tester,
   ) async {
     final lists = _Lists();
@@ -99,15 +100,25 @@ void main() {
           ChangeNotifierProvider<CollectionViewModel>.value(value: _Library()),
           ChangeNotifierProvider<PlaylistViewModel>.value(value: lists),
         ],
-        child: const MaterialApp(home: CollectionScreen(tab: 0)),
+        child: const MaterialApp(
+          home: Scaffold(body: TrackListItemWidget(trackIndex: 0)),
+        ),
       ),
     );
     await tester.pumpAndSettle();
-    final row = find.byType(Dismissible).first;
+    final row = find.byType(TrackListItemWidget);
+    expect(find.byType(Dismissible), findsNothing);
     await tester.drag(row, const Offset(350, 0));
     await tester.pumpAndSettle();
-    expect(lists.toggled?.title, 'After Hours');
+    expect(lists.toggled, isNull);
     await tester.drag(row, const Offset(-350, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to queue'), findsNothing);
+    expect(find.text('Add to playlist'), findsNothing);
+    await tester.tap(find.byTooltip('Like song').first);
+    await tester.pumpAndSettle();
+    expect(lists.toggled?.title, 'After Hours');
+    await tester.tap(find.byTooltip('Track options').first);
     await tester.pumpAndSettle();
     expect(find.text('Add to queue'), findsOneWidget);
     expect(find.text('Add to playlist'), findsOneWidget);

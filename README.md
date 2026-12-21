@@ -55,7 +55,7 @@ Choose **Playlists → Overview → Create smart playlist** to combine an artist
 
 In the theme settings, enable **Match artwork** to use the playing song's cover colors. Your selected palette applies when the cover is unavailable.
 
-In Library, swipe a song right to like or unlike it. Swipe left to add it to the queue or a playlist. The row menu also offers both actions.
+In Library, tap the heart to like or unlike a song. Open **Track options** to add it to the queue or a playlist.
 
 On Android, open your launcher's widget picker and choose **Tunomize compact controls** (3 × 1) or **Tunomize playback** (4 × 2). Tap the widget to open Tunomize if playback is inactive.
 

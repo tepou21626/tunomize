@@ -55,10 +55,12 @@ class AlbumsRepository extends ChangeNotifier {
 
   void refresh() => _onTracksChanged();
 
-  Future<Uint8List?> artworkForTrack(Track track) {
+  Future<Uint8List?> artworkForTrack(Track track, {bool embeddedOnly = false}) {
     final name = track.album?.trim() ?? '';
-    final album = name.isEmpty ? null : albumByName(name);
-    final key = album == null ? track.path : name.toLowerCase();
+    final album = embeddedOnly || name.isEmpty ? null : albumByName(name);
+    final key = album == null
+        ? 'file:${track.artworkRevision}:${track.path}'
+        : name.toLowerCase();
     if (_covers.containsKey(key)) {
       final bytes = _covers.remove(key);
       _covers[key] = bytes;

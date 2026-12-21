@@ -106,12 +106,14 @@ class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
 }
 
 class _History extends Fake implements ListeningLog {
+  int plays = 5;
+
   @override
   Future<List<Map<String, Object?>>> days() async => [
     {
       'day': DatabaseService.dayKey(DateTime.now()),
       'millis': 123000,
-      'plays': 5,
+      'plays': plays,
     },
   ];
 }
@@ -173,9 +175,10 @@ void main() {
     expect(lists.savedRule?.genre, 'Jazz');
     expect(lists.savedRule?.maxPlays, 0);
   });
-  testWidgets('statistics switches periods and ranks library genres', (
+  testWidgets('statistics refreshes, switches periods and ranks genres', (
     tester,
   ) async {
+    final history = _History();
     final library = _Library();
     library.tracks.add(
       Track(
@@ -191,13 +194,17 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider<CollectionViewModel>.value(value: library),
-          Provider<ListeningLog>.value(value: _History()),
+          Provider<ListeningLog>.value(value: history),
         ],
         child: const MaterialApp(home: ListeningStats()),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('2m 3s · 5 plays'), findsOneWidget);
+    history.plays = 6;
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('2m 3s · 6 plays'), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
     await tester.tap(find.text('6 months'));
     await tester.pumpAndSettle();
@@ -379,6 +386,7 @@ void main() {
     );
     final lists = _Lists();
     final playback = _Playback();
+    var opens = 0;
     Widget app(bool expanded) => MultiProvider(
       providers: [
         ChangeNotifierProvider<PlayerViewModel>.value(value: player),
@@ -387,7 +395,11 @@ void main() {
       ],
       child: MaterialApp(
         home: Scaffold(
-          body: PlayerScreen(isExpanded: expanded, onToggleExpanded: () {}),
+          body: PlayerScreen(
+            isExpanded: expanded,
+            onToggleExpanded: () {},
+            onOpenPlayer: () => opens++,
+          ),
         ),
       ),
     );
@@ -416,9 +428,13 @@ void main() {
             as BoxDecoration;
     expect(decoration.border, isNull);
     expect(decoration.borderRadius, isNull);
+    await tester.tap(find.byTooltip('Immersive player'));
+    expect(opens, 1);
     await tester.pumpWidget(app(false));
     await tester.pumpAndSettle();
     expect(tester.getRect(panel), start);
+    await tester.tap(find.byTooltip('Immersive player'));
+    expect(opens, 2);
   });
 
   testWidgets('collapsed player grows on hover and still expands on tap', (
@@ -439,6 +455,7 @@ void main() {
           home: Scaffold(
             body: PlayerScreen(
               isExpanded: false,
+              onOpenPlayer: () {},
               onToggleExpanded: () => expanded = true,
             ),
           ),

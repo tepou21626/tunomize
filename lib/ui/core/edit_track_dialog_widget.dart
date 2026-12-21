@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'artwork_editor.dart';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -20,10 +21,11 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
   final _formKey = GlobalKey<FormState>();
   late final Track _draft;
   bool _isSaving = false;
+  String? _saveError;
   Uint8List? _image;
   late final Future<Uint8List?> _original = context
       .read<CollectionViewModel>()
-      .loadTrackArtwork(widget.track);
+      .loadEditorArtwork(widget.track);
   late final _genres = {
     for (final t in context.read<CollectionViewModel>().tracks)
       for (final g in t.genres ?? <String>[])
@@ -59,8 +61,12 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
 
   Future<void> _save(CollectionViewModel viewModel) async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
     var saved = false;
+    var message = 'Could not save all track changes.';
     try {
       final original = widget.track;
       final changed =
@@ -71,21 +77,29 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
           original.trackNumber != _draft.trackNumber ||
           original.discNumber != _draft.discNumber ||
           !listEquals(original.genres, _draft.genres);
-      saved = !changed || await viewModel.editTrack(original, _draft);
+      saved =
+          (!changed && _image == null) ||
+          await viewModel.editTrack(original, _draft, artwork: _image);
       if (saved && _image != null) {
         await viewModel.saveArtwork(original, _image!);
       }
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Could not save track changes: $error');
+      if (error is FileSystemException &&
+          (error.osError?.errorCode == 1 || error.osError?.errorCode == 13)) {
+        message =
+            'Write access required. Allow editing this audio file and try again.';
+      }
       saved = false;
     }
     if (!mounted) return;
-    setState(() => _isSaving = false);
     if (saved) {
       Navigator.of(context).pop(true);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save all track changes.')),
-      );
+      setState(() {
+        _isSaving = false;
+        _saveError = message;
+      });
     }
   }
 
@@ -187,7 +201,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                       ),
                       const SizedBox(height: 12),
                       const Text(
-                        'Tags are saved to the audio file. Artwork is saved in Tunomize.',
+                        'Tags and cover artwork are saved to the MP3 file.',
                         style: TextStyle(fontSize: 12),
                       ),
                       TextButton.icon(
@@ -202,6 +216,14 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                   ),
                 ),
               ),
+              if (_saveError != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: Text(
+                    _saveError!,
+                    style: TextStyle(color: colors.error),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 10, 22, 20),
                 child: OverflowBar(

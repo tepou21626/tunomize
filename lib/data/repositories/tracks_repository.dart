@@ -283,6 +283,9 @@ class TracksRepository {
   );
 
   Set<String> _artPaths = {};
+  Future<Uint8List?> embeddedArtwork(String path) =>
+      _fileService.loadEmbeddedAlbumCover(path);
+
   Future<Uint8List?> artwork(String path) => _databaseService.artwork(path);
   Future<void> saveArtwork(Track track, Uint8List bytes) async {
     await _databaseService.saveArtwork(track.path, bytes);
@@ -370,8 +373,16 @@ class TracksRepository {
     return failures;
   }
 
-  Future<bool> editTrackMetadata(Track oldTrack, Track newTrack) async {
-    final fileSaved = _fileService.editTrackMetadata(oldTrack.path, newTrack);
+  Future<bool> editTrackMetadata(
+    Track oldTrack,
+    Track newTrack, {
+    Uint8List? artwork,
+  }) async {
+    final fileSaved = await _fileService.saveTrackMetadata(
+      oldTrack.path,
+      newTrack,
+      artwork: artwork,
+    );
     if (!fileSaved) return false;
     return _databaseService.editTrack(oldTrack, newTrack);
   }

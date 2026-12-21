@@ -19,6 +19,8 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
   List<String> get albumNames => [];
   @override
   Future<Uint8List?> loadTrackArtwork(Track track) async => null;
+  @override
+  Future<Uint8List?> loadEditorArtwork(Track track) async => null;
 }
 
 void main() {

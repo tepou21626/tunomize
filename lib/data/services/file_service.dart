@@ -1,5 +1,8 @@
 import 'tag_file.dart';
+import 'package:file/memory.dart';
+import 'package:mime/mime.dart';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 import 'dart:isolate';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -150,7 +153,11 @@ class FileService {
         File(filePath),
         (source) => readMetadata(source, getImage: true),
       );
-      return metadata.pictures.isEmpty ? null : metadata.pictures.first.bytes;
+      final pictures = metadata.pictures.where((p) => p.bytes.isNotEmpty);
+      final front = pictures.where(
+        (p) => p.pictureType == PictureType.coverFront,
+      );
+      return (front.firstOrNull ?? pictures.firstOrNull)?.bytes;
     } catch (_) {
       return null;
     }
@@ -180,36 +187,110 @@ class FileService {
     }
   });
 
-  bool editTrackMetadata(String filePath, Track track) {
+  Future<bool> requestTrackWrite(String path) async {
+    if (!Platform.isAndroid) return false;
+    return await const MethodChannel(
+          'tunomize/write',
+        ).invokeMethod<bool>('requestWrite', path) ??
+        false;
+  }
+
+  Future<bool> saveTrackMetadata(
+    String path,
+    Track track, {
+    Uint8List? artwork,
+  }) async {
     try {
-      File musicFile = File(filePath);
-      withTagFile(
-        musicFile,
-        (source) => updateMetadata(source, (metadata) {
-          metadata.setTitle(track.title);
-          metadata.setArtist(track.artist);
-          metadata.setAlbum(track.album);
-          metadata.setYear(track.year);
-          metadata.setTrackNumber(track.trackNumber);
-          if (metadata is Mp3Metadata) {
-            // setCD(null, ...) leaves the original TPOS frame intact.
-            if (track.discNumber == null) {
-              metadata.partOfSet = null;
-            } else {
-              metadata.setCD(track.discNumber, metadata.totalDics);
-            }
+      return editTrackMetadata(path, track, artwork: artwork);
+    } on FileSystemException catch (error) {
+      // Android shared storage can reject a write with EPERM or EACCES.
+      if (error.osError?.errorCode != 1 && error.osError?.errorCode != 13) {
+        rethrow;
+      }
+      if (!await requestTrackWrite(path)) rethrow;
+      return editTrackMetadata(path, track, artwork: artwork);
+    }
+  }
+
+  bool editTrackMetadata(String filePath, Track track, {Uint8List? artwork}) {
+    try {
+      final musicFile = File(filePath);
+      final metadata = withTagFile(musicFile, (source) {
+        try {
+          return readAllMetadata(source);
+        } on MetadataParserException {
+          if (artwork == null) rethrow;
+          final header = source.openSync().readSync(2);
+          if (header.length != 2 ||
+              header.first != 0xff ||
+              (header.last & 0xe0) != 0xe0) {
+            rethrow;
           }
-          // The ID3 writer also emits the original TCON frame when present.
-          if (metadata is Mp3Metadata) metadata.contentType = null;
-          metadata.setGenres(track.genres ?? const []);
-        }),
-      );
-    } on Exception {
-      debugPrint("Error updating track file!");
+          return Mp3Metadata();
+        }
+      });
+      if (metadata is! Mp3Metadata) return false;
+      if (artwork != null) {
+        final mime = lookupMimeType('', headerBytes: artwork);
+        if (mime == null || !mime.startsWith('image/')) {
+          throw const FormatException('Unsupported cover image format');
+        }
+        metadata.pictures = [
+          Picture(artwork, mime, PictureType.coverFront),
+          ...metadata.pictures.where(
+            (p) => p.pictureType != PictureType.coverFront,
+          ),
+        ];
+      }
+      metadata.setTitle(track.title);
+      metadata.setArtist(track.artist);
+      metadata.setAlbum(track.album);
+      metadata.setYear(track.year);
+      metadata.setTrackNumber(track.trackNumber);
+      // setCD(null, ...) leaves the original TPOS frame intact.
+      if (track.discNumber == null) {
+        metadata.partOfSet = null;
+      } else {
+        metadata.setCD(track.discNumber, metadata.totalDics);
+      }
+      // The ID3 writer also emits the original TCON frame when present.
+      metadata.contentType = null;
+      metadata.setGenres(track.genres ?? const []);
+      _replaceMp3Tag(musicFile, metadata);
+    } on FileSystemException {
+      rethrow;
+    } on Exception catch (error) {
+      debugPrint('Could not update track tags: $error');
       return false;
     }
     return true;
   }
+}
+
+// Id3v4Writer prepends its output to the entire input. Encode the new tag
+// separately so repeated edits don't accumulate old covers before the audio.
+void _replaceMp3Tag(File file, Mp3Metadata metadata) {
+  final tag = MemoryFileSystem().file('tag.mp3')..createSync();
+  Id3v4Writer().write(tag, metadata);
+  final bytes = file.readAsBytesSync();
+  var start = 0;
+  while (bytes.length - start >= 10 &&
+      bytes[start] == 0x49 &&
+      bytes[start + 1] == 0x44 &&
+      bytes[start + 2] == 0x33) {
+    var size = 0;
+    for (var i = start + 6; i < start + 10; i++) {
+      if (bytes[i] > 127) throw const FormatException('Invalid ID3 size');
+      size = (size << 7) | bytes[i];
+    }
+    final footer = bytes[start + 3] == 4 && (bytes[start + 5] & 0x10) != 0;
+    start += 10 + size + (footer ? 10 : 0);
+  }
+  if (start >= bytes.length) throw const FormatException('Missing MP3 audio');
+  final output = BytesBuilder(copy: false)
+    ..add(tag.readAsBytesSync())
+    ..add(Uint8List.sublistView(bytes, start));
+  file.writeAsBytesSync(output.takeBytes(), flush: true);
 }
 
 bool _writeTrackTags(String filePath, Map<String, String> updates) {

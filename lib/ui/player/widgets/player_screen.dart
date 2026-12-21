@@ -15,11 +15,13 @@ class PlayerScreen extends StatelessWidget {
     super.key,
     required this.isExpanded,
     required this.onToggleExpanded,
+    required this.onOpenPlayer,
     this.onPlaylistSelected,
   });
 
   final bool isExpanded;
   final VoidCallback onToggleExpanded;
+  final VoidCallback onOpenPlayer;
   final ValueChanged<int>? onPlaylistSelected;
 
   @override
@@ -97,6 +99,7 @@ class PlayerScreen extends StatelessWidget {
                                       ),
                                     ),
                                     const Spacer(),
+                                    _ImmersiveButton(onOpenPlayer),
                                     if (Theme.of(context).platform ==
                                         TargetPlatform.android)
                                       IconButton(
@@ -151,6 +154,7 @@ class PlayerScreen extends StatelessWidget {
                             track: track,
                             viewModel: viewModel,
                             onExpand: onToggleExpanded,
+                            onOpenPlayer: onOpenPlayer,
                           ),
                   ),
                 ),
@@ -163,16 +167,30 @@ class PlayerScreen extends StatelessWidget {
   }
 }
 
+class _ImmersiveButton extends StatelessWidget {
+  const _ImmersiveButton(this.onPressed);
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Immersive player',
+    onPressed: onPressed,
+    icon: const Icon(Icons.fullscreen_rounded),
+  );
+}
+
 class _CollapsedPlayerBar extends StatelessWidget {
   const _CollapsedPlayerBar({
     required this.track,
     required this.viewModel,
     required this.onExpand,
+    required this.onOpenPlayer,
   });
 
   final Track track;
   final PlayerViewModel viewModel;
   final VoidCallback onExpand;
+  final VoidCallback onOpenPlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -260,6 +278,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
                 onPressed: viewModel.next,
                 icon: const Icon(Icons.skip_next),
               ),
+              _ImmersiveButton(onOpenPlayer),
             ],
           ),
         ),

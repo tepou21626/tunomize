@@ -43,38 +43,6 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
     }
   }
 
-  Future<bool> _swipe(DismissDirection direction, Track track) async {
-    if (direction == DismissDirection.startToEnd) {
-      await context.read<PlaylistViewModel>().toggleLiked(track);
-    } else {
-      final action = await showModalBottomSheet<String>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.queue_music),
-                title: const Text('Add to queue'),
-                onTap: () => Navigator.pop(context, 'queue'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.playlist_add),
-                title: const Text('Add to playlist'),
-                onTap: () => Navigator.pop(context, 'playlist'),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (!mounted) return false;
-      if (action == 'queue') await _enqueue(track);
-      if (action == 'playlist' && mounted) addToPlaylist(context, track);
-    }
-    return false;
-  }
-
   void _editTrack(BuildContext context, Track track) {
     showDialog<void>(
       context: context,
@@ -90,160 +58,138 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
         final colors = Theme.of(context).colorScheme;
         final desktop = windowsClickCursor != null;
         final highlighted = desktop && _isHovering;
-        return Dismissible(
+        return MouseRegion(
           key: ValueKey(track.path),
-          dismissThresholds: const {
-            DismissDirection.startToEnd: .25,
-            DismissDirection.endToStart: .25,
-          },
-          confirmDismiss: (direction) => _swipe(direction, track),
-          background: Container(
-            alignment: AlignmentDirectional.centerStart,
-            padding: const EdgeInsets.all(18),
-            color: colors.errorContainer,
-            child: Icon(Icons.favorite, color: colors.onErrorContainer),
-          ),
-          secondaryBackground: Container(
-            alignment: AlignmentDirectional.centerEnd,
-            padding: const EdgeInsets.all(18),
-            color: colors.primaryContainer,
-            child: Icon(Icons.playlist_add, color: colors.onPrimaryContainer),
-          ),
-          child: MouseRegion(
-            onEnter: (_) => setState(() => _isHovering = true),
-            onExit: (_) => setState(() => _isHovering = false),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: HoverPop(
-                active: _isHovering,
-                child: Material(
-                  color: colors.surface,
-                  animationDuration: hoverDuration(context),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  elevation: highlighted ? 3 : 1,
-                  shadowColor: const Color(0x0C30215F),
-                  child: InkWell(
-                    hoverDuration: hoverDuration(context),
-                    hoverColor: desktop ? null : colors.primaryContainer,
-                    mouseCursor: windowsClickCursor,
-                    borderRadius: BorderRadius.circular(18),
-                    onTap:
-                        widget.onPlay ??
-                        () => viewModel.selectTrack(
-                          widget.trackIndex,
-                          source: widget.source,
-                        ),
-                    child: SongRowContent(
-                      showYear: widget.showYear,
-                      track: track,
-                      leading: SongRowArtwork(
-                        track: track,
-                        colorIndex: widget.trackIndex,
+          onEnter: (_) => setState(() => _isHovering = true),
+          onExit: (_) => setState(() => _isHovering = false),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: HoverPop(
+              active: _isHovering,
+              child: Material(
+                color: colors.surface,
+                animationDuration: hoverDuration(context),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                elevation: highlighted ? 3 : 1,
+                shadowColor: const Color(0x0C30215F),
+                child: InkWell(
+                  hoverDuration: hoverDuration(context),
+                  hoverColor: desktop ? null : colors.primaryContainer,
+                  mouseCursor: windowsClickCursor,
+                  borderRadius: BorderRadius.circular(18),
+                  onTap:
+                      widget.onPlay ??
+                      () => viewModel.selectTrack(
+                        widget.trackIndex,
+                        source: widget.source,
                       ),
-                      title: TrackTitleWidget(track: track),
-                      trailing: Selector<PlaylistViewModel, bool>(
-                        selector: (_, playlists) => playlists.isLiked(track),
-                        builder: (context, liked, _) => Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: liked ? 'Unlike song' : 'Like song',
-                              onPressed: () => context
-                                  .read<PlaylistViewModel>()
-                                  .toggleLiked(track),
-                              icon: Icon(
-                                liked ? Icons.favorite : Icons.favorite_border,
-                                color: liked
-                                    ? Theme.of(context).colorScheme.error
-                                    : colors.onSurfaceVariant,
-                              ),
+                  child: SongRowContent(
+                    showYear: widget.showYear,
+                    track: track,
+                    leading: SongRowArtwork(
+                      track: track,
+                      colorIndex: widget.trackIndex,
+                    ),
+                    title: TrackTitleWidget(track: track),
+                    trailing: Selector<PlaylistViewModel, bool>(
+                      selector: (_, playlists) => playlists.isLiked(track),
+                      builder: (context, liked, _) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: liked ? 'Unlike song' : 'Like song',
+                            onPressed: () => context
+                                .read<PlaylistViewModel>()
+                                .toggleLiked(track),
+                            icon: Icon(
+                              liked ? Icons.favorite : Icons.favorite_border,
+                              color: liked
+                                  ? Theme.of(context).colorScheme.error
+                                  : colors.onSurfaceVariant,
                             ),
-                            PopupMenuButton<String>(
-                              tooltip: 'Track options',
-                              icon: Icon(
-                                Icons.more_horiz_rounded,
-                                color: _isHovering
-                                    ? Theme.of(context).colorScheme.primary
-                                    : colors.onSurfaceVariant,
-                              ),
-                              onSelected: (value) async {
-                                if (value == 'delete' &&
-                                    await confirmFileDeletion(context, track) ==
-                                        true &&
-                                    context.mounted) {
-                                  try {
-                                    await viewModel.deleteFile(track);
-                                  } catch (_) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Could not delete file. Check file permissions.',
-                                          ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Track options',
+                            icon: Icon(
+                              Icons.more_horiz_rounded,
+                              color: _isHovering
+                                  ? Theme.of(context).colorScheme.primary
+                                  : colors.onSurfaceVariant,
+                            ),
+                            onSelected: (value) async {
+                              if (value == 'delete' &&
+                                  await confirmFileDeletion(context, track) ==
+                                      true &&
+                                  context.mounted) {
+                                try {
+                                  await viewModel.deleteFile(track);
+                                } catch (_) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Could not delete file. Check file permissions.',
                                         ),
-                                      );
-                                    }
+                                      ),
+                                    );
                                   }
                                 }
-                                if (!context.mounted) return;
-                                if (value == 'edit') _editTrack(context, track);
-                                if (value == 'edit_artist') {
-                                  final artist = viewModel.artistByName(
-                                    track.artist,
-                                  );
-                                  if (artist != null) {
-                                    showArtistEditDialog(context, artist);
-                                  }
+                              }
+                              if (!context.mounted) return;
+                              if (value == 'edit') _editTrack(context, track);
+                              if (value == 'edit_artist') {
+                                final artist = viewModel.artistByName(
+                                  track.artist,
+                                );
+                                if (artist != null) {
+                                  showArtistEditDialog(context, artist);
                                 }
-                                if (value == 'edit_album' &&
-                                    track.album != null) {
-                                  final album = viewModel.albumByName(
-                                    track.album!,
-                                  );
-                                  if (album != null) {
-                                    showAlbumEditDialog(context, album);
-                                  }
+                              }
+                              if (value == 'edit_album' &&
+                                  track.album != null) {
+                                final album = viewModel.albumByName(
+                                  track.album!,
+                                );
+                                if (album != null) {
+                                  showAlbumEditDialog(context, album);
                                 }
-                                if (value == 'enqueue') await _enqueue(track);
-                                if (value == 'add_playlist' &&
-                                    context.mounted) {
-                                  addToPlaylist(context, track);
-                                }
-                              },
-                              itemBuilder: (context) => [
+                              }
+                              if (value == 'enqueue') await _enqueue(track);
+                              if (value == 'add_playlist' && context.mounted) {
+                                addToPlaylist(context, track);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Delete music file…'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Edit details'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'enqueue',
+                                child: Text('Add to queue'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'add_playlist',
+                                child: Text('Add to playlist'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'edit_artist',
+                                child: Text('Edit artist'),
+                              ),
+                              if (track.album?.trim().isNotEmpty == true)
                                 const PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text('Delete music file…'),
+                                  value: 'edit_album',
+                                  child: Text('Edit album'),
                                 ),
-                                const PopupMenuItem(
-                                  value: 'edit',
-                                  child: Text('Edit details'),
-                                ),
-                                const PopupMenuItem(
-                                  value: 'enqueue',
-                                  child: Text('Add to queue'),
-                                ),
-                                const PopupMenuItem(
-                                  value: 'add_playlist',
-                                  child: Text('Add to playlist'),
-                                ),
-                                const PopupMenuItem(
-                                  value: 'edit_artist',
-                                  child: Text('Edit artist'),
-                                ),
-                                if (track.album?.trim().isNotEmpty == true)
-                                  const PopupMenuItem(
-                                    value: 'edit_album',
-                                    child: Text('Edit album'),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),

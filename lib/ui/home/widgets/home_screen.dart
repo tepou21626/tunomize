@@ -113,6 +113,24 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const _window = MethodChannel('tunomize/window');
+  static const _navigation = MethodChannel('tunomize/navigation');
+  MaterialPageRoute<void>? _playerRoute;
+
+  Future<void> _openPlayer() async {
+    final navigator = Navigator.of(context);
+    final existing = _playerRoute;
+    if (existing != null && existing.isActive) {
+      navigator.popUntil((route) => route == existing);
+      return;
+    }
+    final route = MaterialPageRoute<void>(
+      builder: (_) => const ListeningScreen(),
+    );
+    _playerRoute = route;
+    await navigator.push(route);
+    if (_playerRoute == route) _playerRoute = null;
+  }
+
   bool _compact = false;
   bool _pinned = false;
   Future<void> _restore() async {
@@ -189,10 +207,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         },
       );
     } else {
-      await Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => const ListeningScreen()),
-      );
+      await _openPlayer();
     }
   }
 
@@ -222,6 +237,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.isAndroid) {
+      _navigation.setMethodCallHandler((call) async {
+        if (call.method == 'openPlayer' && mounted) _openPlayer();
+      });
+    }
   }
 
   @override
@@ -237,6 +257,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (Platform.isAndroid) _navigation.setMethodCallHandler(null);
     super.dispose();
   }
 
@@ -368,6 +389,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
                 ),
                 PlayerScreen(
+                  onOpenPlayer: _openPlayer,
                   isExpanded: _isPlayerPanelExpanded,
                   onPlaylistSelected: _openPlaylist,
                   onToggleExpanded: () => setState(() {

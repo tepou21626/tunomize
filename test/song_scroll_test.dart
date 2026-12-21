@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:tunomize/ui/core/track_list_item_widget.dart';
 import 'dart:typed_data';
+import 'cover_fixture.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,14 @@ class _Playlists extends Fake with ChangeNotifier implements PlaylistViewModel {
 
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
   final requests = <String>[];
+  final fallbacks = <String>[];
+  Uint8List? cached, embedded;
+  @override
+  Future<Uint8List?> loadThumbnailFallback(Track track) async {
+    fallbacks.add(track.path);
+    return embedded;
+  }
+
   @override
   late final tracks = List.generate(
     10000,
@@ -55,11 +64,34 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
   @override
   Future<Uint8List?> loadTrackArtwork(Track track) async {
     requests.add(track.path);
-    return null;
+    return cached;
   }
 }
 
 void main() {
+  testWidgets('unusable thumbnail retries once and resets for the next track', (
+    tester,
+  ) async {
+    final library = _Library()..cached = Uint8List(0);
+    library.embedded = await tester.runAsync(() => cover(Colors.red));
+    Widget row(int i) => ChangeNotifierProvider<CollectionViewModel>.value(
+      value: library,
+      child: MaterialApp(
+        home: TrackArtworkWidget(track: library.tracks[i], colorIndex: 0),
+      ),
+    );
+    await tester.pumpWidget(row(0));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    await tester.pumpWidget(row(0));
+    await tester.pumpAndSettle();
+    expect(library.fallbacks, ['0']);
+    library.cached = library.embedded;
+    await tester.pumpWidget(row(1));
+    await tester.pumpAndSettle();
+    expect(library.fallbacks, ['0']);
+  });
+
   testWidgets('song lifts and scales on hover without moving the next row', (
     tester,
   ) async {
@@ -121,6 +153,10 @@ void main() {
       await albums.artworkForTrack(track);
     }
     expect(await albums.artworkForTrack(tracks.first), same(first));
+    expect(
+      await albums.artworkForTrack(tracks.first, embeddedOnly: true),
+      same(first),
+    );
     expect(files.reads, 101);
   });
 
@@ -154,6 +190,7 @@ void main() {
     expect(playlists.checks, inInclusiveRange(1, 29));
     expect(library.requests, contains('302'));
     expect(library.requests.length, lessThan(30));
+    expect(library.fallbacks, isEmpty);
     final row = find.ancestor(
       of: title,
       matching: find.byType(TrackListItemWidget),

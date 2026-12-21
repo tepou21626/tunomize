@@ -129,6 +129,7 @@ open class PlaybackWidget : AppWidgetProvider() {
             views.setContentDescription(R.id.widget_play, context.getString(
                 if (playing) R.string.widget_pause else R.string.widget_play))
             val open = Intent(context, MainActivity::class.java)
+                .setAction(MainActivity.OPEN_PLAYER)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             views.setOnClickPendingIntent(R.id.widget_root,
                 PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE))
