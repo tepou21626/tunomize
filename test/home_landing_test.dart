@@ -1,4 +1,9 @@
 import 'package:tunomize/domain/smart_shuffle.dart';
+import 'package:tunomize/domain/models/smart_rule.dart';
+import 'package:tunomize/ui/playlists/widgets/smart_dialog.dart';
+import 'package:tunomize/ui/home/widgets/listening_stats.dart';
+import 'package:tunomize/data/services/listening_log.dart';
+import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'dart:typed_data';
 import 'package:tunomize/ui/player/widgets/listening_screen.dart';
@@ -57,6 +62,16 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
 }
 
 class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
+  SmartRule? savedRule;
+  @override
+  Future<void> saveSmart(
+    String name,
+    SmartRule rule, {
+    Playlist? editing,
+  }) async {
+    savedRule = rule;
+  }
+
   @override
   Playlist? lastPlayedPlaylist;
   @override
@@ -89,7 +104,111 @@ class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
       : TrackStatus.PLAYING;
 }
 
+class _History extends Fake implements ListeningLog {
+  @override
+  Future<List<Map<String, Object?>>> days() async => [
+    {
+      'day': DatabaseService.dayKey(DateTime.now()),
+      'millis': 123000,
+      'plays': 5,
+    },
+  ];
+}
+
 void main() {
+  testWidgets('smart editor previews rules and rejects reversed ranges', (
+    tester,
+  ) async {
+    final lists = _Lists();
+    final library = _Library();
+    library.tracks.add(
+      Track(
+        path: 'a',
+        title: 'Evening',
+        artist: 'Band',
+        genres: ['Jazz'],
+        duration: Duration.zero,
+      ),
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CollectionViewModel>.value(value: library),
+          ChangeNotifierProvider<PlaylistViewModel>.value(value: lists),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => smartDialog(context),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    Future<void> type(int field, String text) async {
+      await tester.enterText(find.byType(TextFormField).at(field), text);
+      await tester.pump();
+    }
+
+    await type(0, 'Mix');
+    await type(2, 'Pop');
+    expect(find.text('0 matching songs'), findsOneWidget);
+    await type(2, 'Jazz');
+    expect(find.text('1 matching song'), findsOneWidget);
+    await type(5, '3');
+    await type(6, '0');
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await type(5, '0');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(lists.savedRule?.genre, 'Jazz');
+    expect(lists.savedRule?.maxPlays, 0);
+  });
+  testWidgets('statistics switches periods and ranks library genres', (
+    tester,
+  ) async {
+    final library = _Library();
+    library.tracks.add(
+      Track(
+        path: 'a',
+        title: 'Evening',
+        artist: 'Band',
+        genres: ['Jazz'],
+        duration: Duration.zero,
+        playCount: 12,
+      ),
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CollectionViewModel>.value(value: library),
+          Provider<ListeningLog>.value(value: _History()),
+        ],
+        child: const MaterialApp(home: ListeningStats()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2m 3s · 5 plays'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    await tester.tap(find.text('6 months'));
+    await tester.pumpAndSettle();
+    expect(find.text('Today'), findsNothing);
+    await tester.ensureVisible(find.text('Genres'));
+    await tester.tap(find.text('Genres'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -350));
+    await tester.pumpAndSettle();
+    expect(find.text('Jazz'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
+  });
   testWidgets(
     'immersive and compact players share transport and expose controls',
     (tester) async {

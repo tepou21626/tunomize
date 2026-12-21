@@ -15,6 +15,8 @@ import 'package:tunomize/ui/core/track_artwork_widget.dart';
 import 'package:tunomize/ui/core/track_title_widget.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'system_playlist_icon.dart';
+import 'smart_dialog.dart';
+import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'playlist_artwork.dart';
 
 class PlaylistsScreen extends StatelessWidget {
@@ -26,6 +28,10 @@ class PlaylistsScreen extends StatelessWidget {
   Widget build(BuildContext context) => Consumer<PlaylistViewModel>(
     builder: (context, vm, _) {
       final playlists = vm.playlists;
+      if (playlists.any((p) => p.rule != null)) {
+        // Metadata edits and scan batches can change the matching songs.
+        context.watch<CollectionViewModel>();
+      }
       final systemPlaylists = playlists
           .where((playlist) => playlist.isSystemPlaylist)
           .toList();
@@ -55,6 +61,9 @@ class PlaylistsScreen extends StatelessWidget {
                       children: [
                         if (playlist.isSystemPlaylist) ...[
                           SystemPlaylistIcon(playlist, compact: true),
+                          const SizedBox(width: 6),
+                        ] else if (playlist.rule != null) ...[
+                          const Icon(Icons.auto_awesome, size: 18),
                           const SizedBox(width: 6),
                         ] else if (playlist.image != null) ...[
                           PlaylistArtwork(playlist, size: 22),
@@ -168,6 +177,12 @@ class _Overview extends StatelessWidget {
             systemPlaylists.length + i + 1,
           ),
         if (userPlaylists.isNotEmpty) const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.auto_awesome),
+          label: const Text('Create smart playlist'),
+          onPressed: () => smartDialog(context),
+        ),
+        const SizedBox(height: 12),
         FilledButton.icon(
           icon: const Icon(Icons.add),
           label: const Text('Create playlist'),
@@ -177,20 +192,25 @@ class _Overview extends StatelessWidget {
     );
   }
 
-  Widget _playlistCard(BuildContext context, Playlist playlist, int tabIndex) =>
-      DesktopHover.item(
-        child: Card(
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            leading: playlist.isSystemPlaylist
-                ? SystemPlaylistIcon(playlist)
-                : PlaylistArtwork(playlist),
-            title: HoverText(playlist.name),
-            subtitle: HoverText('${playlist.trackPaths.length} tracks'),
-            onTap: () => DefaultTabController.of(context).animateTo(tabIndex),
-          ),
+  Widget _playlistCard(
+    BuildContext context,
+    Playlist playlist,
+    int tabIndex,
+  ) => DesktopHover.item(
+    child: Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: playlist.isSystemPlaylist
+            ? SystemPlaylistIcon(playlist)
+            : PlaylistArtwork(playlist),
+        title: HoverText(playlist.name),
+        subtitle: HoverText(
+          '${playlist.rule == null ? "" : "Smart · "}${playlist.trackPaths.length} tracks',
         ),
-      );
+        onTap: () => DefaultTabController.of(context).animateTo(tabIndex),
+      ),
+    ),
+  );
 }
 
 class _PlaylistPage extends StatefulWidget {
@@ -270,7 +290,7 @@ class _PlaylistPageState extends State<_PlaylistPage>
                           : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  if (!playlist.isSystemPlaylist)
+                  if (!playlist.isSystemPlaylist && playlist.rule == null)
                     IconButton(
                       icon: const Icon(Icons.remove_circle_outline),
                       tooltip: 'Remove from playlist',
@@ -331,7 +351,13 @@ class _PlaylistPageState extends State<_PlaylistPage>
                 if (confirmed == true) await vm.delete(playlist);
               },
             ),
-          if (!playlist.isSystemPlaylist)
+          if (playlist.rule != null)
+            TextButton.icon(
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text('Edit rules'),
+              onPressed: () => smartDialog(context, playlist),
+            )
+          else if (!playlist.isSystemPlaylist)
             TextButton.icon(
               icon: const Icon(Icons.add),
               label: const Text('Add songs'),
@@ -389,7 +415,9 @@ class _PlaylistPageState extends State<_PlaylistPage>
                 child: Padding(
                   padding: const EdgeInsets.all(28),
                   child: Text(
-                    playlist.isLikedSongs
+                    playlist.rule != null
+                        ? 'No matching songs. Edit rules to change the selection.'
+                        : playlist.isLikedSongs
                         ? 'No liked songs yet. Like tracks in your library to add them here.'
                         : playlist.isMostRecent
                         ? 'No songs added within your recent window.'

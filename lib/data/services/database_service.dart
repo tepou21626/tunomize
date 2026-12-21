@@ -35,7 +35,7 @@ class DatabaseService {
     return factory.openDatabase(
       '$directory${Platform.pathSeparator}tunomize.db',
       options: OpenDatabaseOptions(
-        version: 11,
+        version: 12,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) {
@@ -75,6 +75,7 @@ class DatabaseService {
           }
           if (oldVersion < 8) await fillMissingAddedDates(db);
           if (oldVersion < 11) await migrateTrackNumbers(db);
+          if (oldVersion < 12) await migratePersonalization(db);
         },
       ),
     );
@@ -155,6 +156,7 @@ class DatabaseService {
     await db.execute(SqlUtils.SQL_COMMAND_DROP_MUSIC_DIRECTORIES_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_DROP_PLAYLIST_TRACKS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_DROP_PLAYLISTS_TABLE);
+    await db.execute('DROP TABLE IF EXISTS listeningDays');
   }
 
   Future<void> createTables(Database database, int version) async {
@@ -167,12 +169,58 @@ class DatabaseService {
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_MUSIC_DIRECTORIES_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLISTS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLIST_TRACKS_TABLE);
+    await migratePersonalization(db);
   }
+
+  Future<void> migratePersonalization(Database db) async {
+    await db.execute('ALTER TABLE playlists ADD COLUMN smartRule TEXT');
+    await db.execute(
+      'CREATE TABLE listeningDays(day TEXT PRIMARY KEY, millis INTEGER NOT NULL DEFAULT 0, plays INTEGER NOT NULL DEFAULT 0)',
+    );
+  }
+
+  Future<int> saveSmartPlaylist(String name, String rule, int? id) async {
+    final db = await database;
+    final values = {'name': name, 'smartRule': rule};
+    if (id == null) return db.insert('playlists', values);
+    final changed = await db.update(
+      'playlists',
+      values,
+      where: 'id=? AND smartRule IS NOT NULL',
+      whereArgs: [id],
+    );
+    if (changed != 1) throw StateError('Missing smart playlist');
+    return id;
+  }
+
+  static String dayKey(DateTime local) =>
+      local.toIso8601String().substring(0, 10);
+  static Future<void> _addDay(
+    DatabaseExecutor txn,
+    String day,
+    int millis,
+    int plays,
+  ) async {
+    await txn.insert('listeningDays', {
+      'day': day,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    await txn.rawUpdate(
+      'UPDATE listeningDays SET millis=millis+?,plays=plays+? WHERE day=?',
+      [millis, plays, day],
+    );
+  }
+
+  Future<void> addListeningTime(String day, int millis) async {
+    await (await database).transaction((txn) => _addDay(txn, day, millis, 0));
+  }
+
+  Future<List<Map<String, Object?>>> listeningDays() async =>
+      (await database).query('listeningDays', orderBy: 'day DESC');
 
   Future<List<Map<String, Object?>>> getPlaylists() async {
     final db = await database;
     final rows = await db.rawQuery(
-      'SELECT id, name, image IS NOT NULL AS hasImage FROM playlists ORDER BY id',
+      'SELECT id, name, smartRule, image IS NOT NULL AS hasImage FROM playlists ORDER BY id',
     );
     return [
       for (final row in rows)
@@ -250,6 +298,7 @@ class DatabaseService {
       );
       if (trackRows.isEmpty) return 0;
       final trackId = trackRows.first['id'] as int;
+      await _addDay(txn, dayKey(DateTime.now()), 0, 1);
       await txn.insert('trackMetadata', {
         'trackId': trackId,
         'playCount': 0,

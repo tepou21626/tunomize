@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:tunomize/domain/models/smart_rule.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/domain/models/playlist.dart';
@@ -32,7 +33,64 @@ class PlaylistsRepository extends ChangeNotifier {
   Set<String> _likedPaths = {};
   final Set<int> _systemPlaylistIds = {};
   int _mostPlayedLimit = 50;
-  List<Playlist> get playlists => List.unmodifiable(_playlists);
+  List<Playlist> get playlists => List.unmodifiable(_playlists.map(_resolve));
+
+  Playlist _resolve(Playlist playlist) {
+    final rule = playlist.rule;
+    if (rule == null) return playlist;
+    return Playlist(
+      id: playlist.id,
+      name: playlist.name,
+      image: playlist.image,
+      rule: rule,
+      trackPaths: List.unmodifiable(
+        _tracks()
+            .where((track) => rule.matches(track, isLiked))
+            .map((t) => t.path),
+      ),
+    );
+  }
+
+  Future<void> saveSmart(
+    String name,
+    SmartRule rule, {
+    Playlist? editing,
+  }) async {
+    await _initialized;
+    final value = name.trim();
+    if (value.isEmpty ||
+        _reserved(value) ||
+        _playlists.any(
+          (p) =>
+              p.id != editing?.id &&
+              p.name.toLowerCase() == value.toLowerCase(),
+        )) {
+      throw StateError('Choose a unique playlist name.');
+    }
+    if (editing != null && editing.rule == null) {
+      throw StateError('Not a smart playlist');
+    }
+    final id = await _database.saveSmartPlaylist(
+      value,
+      rule.encode(),
+      editing?.id,
+    );
+    if (_disposed) return;
+    final item = Playlist(
+      id: id,
+      name: value,
+      trackPaths: const [],
+      rule: rule,
+      image: editing?.image,
+    );
+    if (editing == null) {
+      _playlists.add(item);
+    } else {
+      final index = _playlists.indexWhere((p) => p.id == id);
+      if (index >= 0) _playlists[index] = item;
+    }
+    notifyListeners();
+  }
 
   Future<void> initialize() async {
     final rows = await _database.getPlaylists();
@@ -51,6 +109,9 @@ class PlaylistsRepository extends ChangeNotifier {
                 id: id,
                 name: name,
                 trackPaths: paths,
+                rule: row['smartRule'] == null
+                    ? null
+                    : SmartRule.decode(row['smartRule'] as String),
                 image: row['image'] as Uint8List?,
               )
             : SystemPlaylist(id: id, name: systemName, trackPaths: paths),
@@ -153,6 +214,10 @@ class PlaylistsRepository extends ChangeNotifier {
   }
 
   List<Track> tracksFor(Playlist playlist) {
+    final rule = playlist.rule;
+    if (rule != null) {
+      return _tracks().where((song) => rule.matches(song, isLiked)).toList();
+    }
     final byPath = {for (final track in _tracks()) track.path: track};
     return playlist.trackPaths
         .map((path) => byPath[path])
@@ -190,6 +255,7 @@ class PlaylistsRepository extends ChangeNotifier {
                   name: value,
                   trackPaths: p.trackPaths,
                   image: p.image,
+                  rule: p.rule,
                 )
               : p,
         )
@@ -211,6 +277,7 @@ class PlaylistsRepository extends ChangeNotifier {
       name: current.name,
       trackPaths: current.trackPaths,
       image: image,
+      rule: current.rule,
     );
     notifyListeners();
   }
@@ -242,7 +309,7 @@ class PlaylistsRepository extends ChangeNotifier {
   }
 
   Future<void> reorder(Playlist playlist, int oldIndex, int newIndex) async {
-    if (playlist.isMostPlayed ||
+    if (playlist.automaticallyOrdered ||
         (_isSystemPlaylist(playlist) && !playlist.isLikedSongs)) {
       throw StateError('This system playlist is automatically ordered.');
     }
@@ -253,6 +320,9 @@ class PlaylistsRepository extends ChangeNotifier {
   }
 
   Future<void> _setPaths(Playlist playlist, List<String> paths) async {
+    if (playlist.rule != null) {
+      throw StateError('Edit the smart playlist rules instead.');
+    }
     final distinct = paths.toSet();
     final unique = distinct.toList();
     await _database.setPlaylistTrackPaths(playlist.id, unique);

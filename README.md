@@ -44,7 +44,10 @@ Open **Player and home** (the sliders icon in the top bar) to choose a view or r
 
 - **Immersive player** shows the current cover and transport controls. Use the equalizer icon to choose Bars, Wave, Dots or Off. The display follows approximate MP3 frame gain at the playback position. It skips unsupported files and files over 96 MiB.
 - **Compact player** on Windows shrinks the window. Use the pin to keep it above other windows and the expand icon to restore its previous size and position.
-- **Reorder home** lets you drag sections into position. Sections without content appear in their saved positions when content becomes available.
+- **Customize home** lets you drag sections into position, hide sections or reset the layout. Keep at least one section enabled. Sections without content appear in their saved positions when content becomes available.
+- **Listening statistics** shows the last seven days or six calendar months of listening time and play starts. Lifetime rankings use the play counts of songs currently in your library. Dated history starts with this update and stays on your device.
+
+Choose **Playlists → Overview → Create smart playlist** to combine an artist name, genre, year range, play count range and liked status. For example, set **Max plays** to `0` to find unheard songs. Songs must match every filled field. Use **Edit rules** to change a smart playlist. The current queue keeps its order as matches change.
 
 In the theme settings, enable **Match artwork** to use the playing song's cover colors. Your selected palette applies when the cover is unavailable.
 

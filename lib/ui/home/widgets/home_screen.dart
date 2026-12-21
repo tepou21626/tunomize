@@ -7,6 +7,8 @@ import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'home_landing.dart';
+import 'listening_stats.dart';
+import 'package:tunomize/data/services/listening_log.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:tunomize/ui/core/album_accent.dart';
@@ -130,13 +132,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       } on PlatformException {
         if (mounted) setState(() => _compact = false);
       }
+    } else if (value == 'stats') {
+      openStatistics(context);
     } else if (value == 'home') {
       await showDialog<void>(
         context: context,
         builder: (context) {
           final settings = context.watch<SettingsViewModel>();
           return SimpleDialog(
-            title: const Text('Reorder home'),
+            title: const Text('Customize home'),
             children: [
               SizedBox(
                 width: 340,
@@ -146,15 +150,34 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   buildDefaultDragHandles: false,
                   itemCount: settings.homeOrder.length,
                   onReorderItem: settings.reorderHome,
-                  itemBuilder: (context, i) => ReorderableDragStartListener(
-                    key: ValueKey(settings.homeOrder[i]),
-                    index: i,
-                    child: ListTile(
-                      title: Text(settings.homeOrder[i]),
-                      trailing: const Icon(Icons.drag_handle),
-                    ),
-                  ),
+                  itemBuilder: (context, i) {
+                    final name = settings.homeOrder[i];
+                    final locked =
+                        settings.visible(name) &&
+                        settings.visibleHome.length == 1;
+                    return ListTile(
+                      key: ValueKey(name),
+                      title: Text(name),
+                      leading: Checkbox(
+                        value: settings.visible(name),
+                        onChanged: locked
+                            ? null
+                            : (_) => settings.toggleSection(name),
+                      ),
+                      trailing: ReorderableDragStartListener(
+                        index: i,
+                        child: const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Icon(Icons.drag_handle),
+                        ),
+                      ),
+                    );
+                  },
                 ),
+              ),
+              TextButton(
+                onPressed: settings.resetHome,
+                child: const Text('Reset to default'),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -206,6 +229,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       context.read<PlaybackRepository>().savePlaybackState();
+      context.read<ListeningLog>().flush();
     }
   }
 
@@ -261,7 +285,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   value: 'compact',
                   child: Text('Compact player'),
                 ),
-              const PopupMenuItem(value: 'home', child: Text('Reorder home')),
+              const PopupMenuItem(
+                value: 'stats',
+                child: Text('Listening statistics'),
+              ),
+              const PopupMenuItem(value: 'home', child: Text('Customize home')),
             ],
           ),
         ],
@@ -330,7 +358,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         selectedPlaylistId: _selectedPlaylistId,
                       ),
                       _ => HomeLanding(
-                        order: context.watch<SettingsViewModel>().homeOrder,
+                        order: context.watch<SettingsViewModel>().visibleHome,
                         onNavigate: _onItemClicked,
                         onPlaylist: _openPlaylist,
                       ),

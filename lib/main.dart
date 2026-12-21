@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:tunomize/data/services/listening_log.dart';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +47,14 @@ Future<void> main() async {
         Provider(create: (context) => FileService()),
         Provider(create: (context) => MusicPlayerService()),
         Provider(create: (context) => DatabaseService()),
+        Provider(
+          lazy: false,
+          create: (context) => ListeningLog(
+            context.read<DatabaseService>(),
+            context.read<MusicPlayerService>().playerStateStream,
+          ),
+          dispose: (_, log) => log.dispose(),
+        ),
         Provider(
           create: (context) =>
               StorageService(fileService: context.read<FileService>()),

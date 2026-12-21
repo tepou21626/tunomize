@@ -34,8 +34,27 @@ class SettingsViewModel extends ChangeNotifier {
     'Genre of the day',
     'Playlists',
     'Last played playlist',
+    'Listening statistics',
   ];
   List<String> homeOrder = sections;
+  int _hidden = 0;
+  bool visible(String name) => _hidden & (1 << sections.indexOf(name)) == 0;
+  List<String> get visibleHome => homeOrder.where(visible).toList();
+  void toggleSection(String name) {
+    if (visible(name) && visibleHome.length == 1) return;
+    _hidden ^= 1 << sections.indexOf(name);
+    notifyListeners();
+    _storageService.savePreference('hiddenSections', _hidden);
+  }
+
+  void resetHome() {
+    _hidden = 0;
+    homeOrder = sections;
+    notifyListeners();
+    _storageService.savePreference('hiddenSections', 0);
+    _storageService.saveHomeOrder(sections);
+  }
+
   void reorderHome(int from, int to) {
     final order = homeOrder.toList();
     order.insert(to, order.removeAt(from));
@@ -115,6 +134,8 @@ class SettingsViewModel extends ChangeNotifier {
       ...(await _storageService.homeOrder()).where(sections.contains),
       ...sections,
     }.toList();
+    _hidden = await _storageService.preference('hiddenSections', 0);
+    if (visibleHome.isEmpty) _hidden = 0;
     final saved = await _storageService.preference('fade', -5);
     seconds = saved.abs().clamp(1, 12);
     fade = saved > 0;

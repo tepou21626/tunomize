@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'smart_rule.dart';
+
 class Playlist {
   static const String likedSongsName = 'Liked Songs';
   static const String mostRecentName = 'Most Recent';
@@ -10,12 +12,14 @@ class Playlist {
     required this.name,
     required this.trackPaths,
     this.image,
+    this.rule,
   });
 
   bool get isLikedSongs => false;
   bool get isMostPlayed => false;
   bool get isMostRecent => false;
-  bool get automaticallyOrdered => isMostPlayed || isMostRecent;
+  final SmartRule? rule;
+  bool get automaticallyOrdered => rule != null || isMostPlayed || isMostRecent;
   bool get isSystemPlaylist => false;
 
   final int id;

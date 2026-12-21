@@ -17,6 +17,8 @@ import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'package:tunomize/ui/playlists/widgets/system_playlist_icon.dart';
 import 'package:tunomize/ui/playlists/widgets/playlist_artwork.dart';
 
+import 'listening_stats.dart';
+
 class HomeLanding extends StatelessWidget {
   const HomeLanding({
     super.key,
@@ -107,6 +109,13 @@ class HomeLanding extends StatelessWidget {
     );
 
     final blocks = <String, List<Widget>>{
+      if (order != null)
+        'Listening statistics': [
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: StatsSummary(songs),
+          ),
+        ],
       'Spotlight': [
         _SoftEdges(
           child: _Spotlight(

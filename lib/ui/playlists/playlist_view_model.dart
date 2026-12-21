@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:tunomize/domain/models/smart_rule.dart';
 import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/data/repositories/playlists_repository.dart';
@@ -37,11 +38,13 @@ class PlaylistViewModel extends ChangeNotifier {
     if (!_disposed) notifyListeners();
     await _storage.savePreference(_lastPlayedKey, id);
   }
+
   final PlaylistsRepository _repository;
   final PlaybackRepository _playback;
   List<Playlist> get playlists => _repository.playlists;
-  List<Playlist> get userPlaylists =>
-      playlists.where((playlist) => !playlist.isSystemPlaylist).toList();
+  List<Playlist> get userPlaylists => playlists
+      .where((playlist) => !playlist.isSystemPlaylist && playlist.rule == null)
+      .toList();
   bool isLiked(Track track) => _repository.isLiked(track);
   Future<void> toggleLiked(Track track) => _repository.toggleLiked(track);
   Playlist? get activePlaylist {
@@ -60,6 +63,8 @@ class PlaylistViewModel extends ChangeNotifier {
   }
 
   List<Track> tracksFor(Playlist playlist) => _repository.tracksFor(playlist);
+  Future<void> saveSmart(String name, SmartRule rule, {Playlist? editing}) =>
+      _repository.saveSmart(name, rule, editing: editing);
   Future<void> create(String name) => _repository.create(name);
   Future<void> rename(Playlist playlist, String name) =>
       _repository.rename(playlist, name);
@@ -71,6 +76,7 @@ class PlaylistViewModel extends ChangeNotifier {
       await _remember(0);
     }
   }
+
   Future<void> addTrack(Playlist playlist, Track track) =>
       _repository.addTrack(playlist, track);
   Future<void> removeTrack(Playlist playlist, Track track) =>

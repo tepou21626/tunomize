@@ -78,10 +78,18 @@ void main() {
     final settings = load();
     await Future<void>.delayed(Duration.zero);
     settings.reorderHome(3, 0);
+    settings.toggleSection('Spotlight');
     settings.setArtworkTheme(true);
     final restored = load();
     await Future<void>.delayed(Duration.zero);
     expect(restored.homeOrder.first, 'Playlists');
+    expect(restored.visibleHome, isNot(contains('Spotlight')));
+    for (final name in restored.homeOrder) {
+      if (restored.visible(name)) restored.toggleSection(name);
+    }
+    expect(restored.visibleHome, hasLength(1));
+    restored.resetHome();
+    expect(restored.visibleHome, SettingsViewModel.sections);
     expect(restored.artworkTheme, isTrue);
     db.ready.complete();
     await repo.refreshMostPlayed();
