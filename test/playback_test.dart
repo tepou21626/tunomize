@@ -1,3 +1,5 @@
+import 'dart:math';
+import 'package:tunomize/domain/smart_shuffle.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:audio_service/audio_service.dart';
@@ -90,6 +92,8 @@ class _Storage extends Fake implements StorageService {
     required double volume,
     bool repeat = false,
     List<int>? sourceOrder,
+    String shuffleMode = 'random',
+    List<String> recentPlays = const [],
   }) async {}
 }
 
@@ -104,6 +108,8 @@ class _Tracks extends Fake implements TracksRepository {
 }
 
 class _Playlists extends Fake implements PlaylistsRepository {
+  @override
+  bool isLiked(Track track) => track.path == 'a';
   @override
   Future<void> refreshMostPlayed() async {}
 }
@@ -137,6 +143,74 @@ void main() {
     });
   });
 
+  test(
+    'mode changes keep the same occurrence and restore source order',
+    () async {
+      final songs = [
+        track,
+        track.clone()..path = 'b',
+        track,
+        track.clone()..path = 'c',
+      ];
+      await repo.setQueue(songs, startIndex: 2);
+      final starts = player.starts;
+      for (final mode in ShuffleMode.values) {
+        repo.selectShuffleMode(mode);
+        expect(repo.queue, unorderedEquals(songs));
+        expect(repo.queue.first, same(track));
+        expect(repo.currentIndex.value, 0);
+      }
+      repo.toggleShuffle();
+      expect(repo.currentIndex.value, 2);
+      expect(repo.queue, orderedEquals(songs));
+      expect(player.starts, starts);
+      expect(repo.shuffleMode.value, ShuffleMode.fresh);
+    },
+  );
+
+  test('balanced separates artists and fresh defers recent plays', () {
+    final b = track.clone()
+      ..artist = 'X'
+      ..path = 'b';
+    final c = b.clone()..path = 'c';
+    List<int> order(ShuffleMode mode) => shuffleSlots(
+      [track, b, track, c],
+      mode,
+      current: 0,
+      isLiked: (_) => false,
+      recent: ['a', 'b'],
+      random: Random(1),
+    );
+    expect(order(ShuffleMode.balanced)[2], 2);
+    expect(order(ShuffleMode.fresh), [0, 3, 2, 1]);
+  });
+
+  test(
+    'weighted modes favor likes or lower counts without excluding songs',
+    () {
+      final songs = [
+        track,
+        track.clone()
+          ..path = 'b'
+          ..playCount = 99,
+      ];
+      for (final mode in [ShuffleMode.discovery, ShuffleMode.favorites]) {
+        final rng = Random(42);
+        int first = 0;
+        for (var i = 0; i < 500; i++) {
+          final slots = shuffleSlots(
+            songs,
+            mode,
+            isLiked: (t) => t.path == 'b',
+            recent: [],
+            random: rng,
+          );
+          if (slots.first == (mode == ShuffleMode.discovery ? 0 : 1)) first++;
+        }
+        expect(first, inInclusiveRange(320, 495));
+      }
+    },
+  );
   test(
     'collection playback explicitly selects shuffled or ordered playback',
     () async {
@@ -199,9 +273,12 @@ void main() {
     storage.state = {
       'queuePaths': ['b', 'a'],
       'sourceOrder': [1, 0],
+      'shuffleMode': 'fresh',
+      'recentPlays': ['a'],
       'repeat': true,
     };
     await restored.restoreLastTrack([track, b]);
+    expect(restored.shuffleMode.value, ShuffleMode.fresh);
     expect(restored.repeat.value, isTrue);
     expect(restored.shuffle.value, isTrue);
     expect(restored.currentTrack.value?.path, 'b');

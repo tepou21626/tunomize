@@ -1,3 +1,4 @@
+import 'package:tunomize/domain/smart_shuffle.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
@@ -101,6 +102,14 @@ class PlaybackRepository {
       final paths =
           (savedState['queuePaths'] as List?)?.whereType<String>().toList() ??
           [];
+      shuffleMode.value = ShuffleMode.values.firstWhere(
+        (mode) => mode.name == savedState['shuffleMode'],
+        orElse: () => ShuffleMode.random,
+      );
+      _recent.addAll(
+        (savedState['recentPlays'] as List?)?.whereType<String>().take(50) ??
+            const <String>[],
+      );
       repeat.value = savedState['repeat'] == true;
       final order = (savedState['sourceOrder'] as List?)
           ?.whereType<int>()
@@ -254,6 +263,8 @@ class PlaybackRepository {
       currentIndex: _currentIndex.value ?? 0,
       repeat: repeat.value,
       sourceOrder: _sourceOrder,
+      shuffleMode: shuffleMode.value.name,
+      recentPlays: _recent.toList(),
       positionMilliseconds: _activeTrackPosition.value.inMilliseconds,
       volume: _currentVolume.value,
     );
@@ -291,13 +302,33 @@ class PlaybackRepository {
   // Original slot per queued occurrence, including duplicate tracks.
   List<int>? _sourceOrder;
 
+  final shuffleMode = ValueNotifier(ShuffleMode.random);
+  final _recent = <String>{};
+
+  void selectShuffleMode(ShuffleMode mode) {
+    final current = currentIndex.value;
+    if (current == null) return;
+    _cancelFade();
+    shuffleMode.value = mode;
+    currentIndex.value = _shuffleFrom(current);
+    shuffle.value = true;
+    queueChanged.value++;
+    savePlaybackState();
+  }
+
   int _shuffleFrom(int? current) {
-    final slots = List.generate(_queue.length, (i) => i);
-    if (current != null) slots.removeAt(current);
-    slots.shuffle();
-    if (current != null) slots.insert(0, current);
+    final slots = shuffleSlots(
+      _queue,
+      shuffleMode.value,
+      current: current,
+      isLiked: _playlistsRepository.isLiked,
+      recent: _recent.toList(),
+    );
+    final original = _sourceOrder;
     _queue.setAll(0, [for (final slot in slots) _queue[slot]]);
-    _sourceOrder = slots;
+    _sourceOrder = original == null
+        ? slots
+        : [for (final slot in slots) original[slot]];
     return 0;
   }
 
@@ -389,6 +420,7 @@ class PlaybackRepository {
           if (selection != _selection || !_fading) return;
           _fading = false;
           _showTrack(index, position, duration ?? track.duration);
+          _rememberPlay(track);
           unawaited(_recordPlay(track, selection));
         },
       );
@@ -416,6 +448,14 @@ class PlaybackRepository {
     _currentTrack.value = _queue[index];
     savePlaybackState();
     unawaited(_loadCover(_queue[index]));
+  }
+
+  void _rememberPlay(Track track) {
+    _recent
+      ..remove(track.path)
+      ..add(track.path);
+    if (_recent.length > 50) _recent.remove(_recent.first);
+    unawaited(savePlaybackState());
   }
 
   Future<void> _recordPlay(Track track, int selection) async {
@@ -521,6 +561,7 @@ class PlaybackRepository {
         await _musicPlayerService.adjustPosition(Duration.zero);
       }
       if (selection != _selection || !_playWhenReady) return;
+      _rememberPlay(_queue[currentIndex.value!]);
       // just_audio's play future can stay pending until playback stops.
       await _musicPlayerService.play();
     } catch (error) {

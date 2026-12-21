@@ -27,6 +27,8 @@ class StorageService {
     required double volume,
     bool repeat = false,
     List<int>? sourceOrder,
+    String shuffleMode = 'random',
+    List<String> recentPlays = const [],
   }) => _storage.setString(
     StorageConstants.PLAYBACK_STATE,
     jsonEncode({
@@ -36,6 +38,8 @@ class StorageService {
       'volume': volume,
       'repeat': repeat,
       'sourceOrder': sourceOrder,
+      'shuffleMode': shuffleMode,
+      'recentPlays': recentPlays,
     }),
   );
 

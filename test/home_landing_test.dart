@@ -1,3 +1,5 @@
+import 'package:tunomize/domain/smart_shuffle.dart';
+import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'dart:typed_data';
 import 'package:tunomize/data/services/studio_preview.dart';
 import 'cover_fixture.dart';
@@ -32,6 +34,10 @@ class _Preview extends Fake with ChangeNotifier implements StudioPreview {
 class _Playback extends Fake implements PlaybackRepository {
   @override
   final shuffle = ValueNotifier(false);
+  @override
+  final shuffleMode = ValueNotifier(ShuffleMode.random);
+  @override
+  void selectShuffleMode(ShuffleMode mode) => shuffleMode.value = mode;
   @override
   final repeat = ValueNotifier(false);
 }
@@ -83,6 +89,23 @@ class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
 }
 
 void main() {
+  testWidgets('holding shuffle opens all five modes', (tester) async {
+    final playback = _Playback();
+    await tester.pumpWidget(
+      Provider<PlaybackRepository>.value(
+        value: playback,
+        child: const MaterialApp(home: Scaffold(body: QueueModes())),
+      ),
+    );
+    await tester.longPress(find.byIcon(Icons.shuffle));
+    await tester.pumpAndSettle();
+    for (final mode in ShuffleMode.values) {
+      expect(find.text(mode.label), findsOneWidget);
+    }
+    await tester.tap(find.text('Balanced'));
+    await tester.pumpAndSettle();
+    expect(playback.shuffleMode.value, ShuffleMode.balanced);
+  });
   testWidgets('daily previews open longer queues scoped to their section', (
     tester,
   ) async {
