@@ -745,28 +745,35 @@ class DatabaseService {
 
   Future<bool> editTrack(Track oldTrack, Track newTrack) async {
     try {
-      final db = await database;
-      await db.insert(SqlUtils.SQL_TABLE_ARTISTS, {
-        'name': newTrack.artist.trim(),
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
-      final albumName = newTrack.album?.trim();
-      if (albumName != null && albumName.isNotEmpty) {
-        await db.insert(SqlUtils.SQL_TABLE_ALBUMS, {
-          'name': albumName,
+      await (await database).transaction((db) async {
+        final rows = await db.query(
+          'tracks',
+          columns: ['id'],
+          where: 'path=?',
+          whereArgs: [oldTrack.path],
+        );
+        if (rows.isEmpty) throw StateError('Track no longer in library');
+        await db.insert(SqlUtils.SQL_TABLE_ARTISTS, {
+          'name': newTrack.artist.trim(),
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
-      }
-      debugPrint("Modifying track at: ${oldTrack.path}");
-      debugPrint("New title: ${newTrack.title}");
-      debugPrint("New artist: ${newTrack.artist}");
-      debugPrint("New album: ${newTrack.album}");
-      debugPrint("New year: ${newTrack.year?.year}");
-      await db.execute(
-        """
+        final albumName = newTrack.album?.trim();
+        if (albumName != null && albumName.isNotEmpty) {
+          await db.insert(SqlUtils.SQL_TABLE_ALBUMS, {
+            'name': albumName,
+          }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+        debugPrint("Modifying track at: ${oldTrack.path}");
+        debugPrint("New title: ${newTrack.title}");
+        debugPrint("New artist: ${newTrack.artist}");
+        debugPrint("New album: ${newTrack.album}");
+        debugPrint("New year: ${newTrack.year?.year}");
+        await db.execute(
+          """
         INSERT INTO trackMetadata (
           trackId, title, artistName, albumName, year, trackNumber, discNumber, genres
         )
         VALUES (
-          (SELECT id FROM tracks WHERE path = ?),
+          ?,
           ?, ?, ?, ?, ?, ?, ?
         )
         ON CONFLICT(trackId) DO UPDATE SET
@@ -778,18 +785,21 @@ class DatabaseService {
             discNumber = excluded.discNumber,
             genres     = excluded.genres;
         """,
-        [
-          oldTrack.path,
-          newTrack.title,
-          newTrack.artist,
-          newTrack.album,
-          newTrack.year?.year,
-          newTrack.trackNumber,
-          newTrack.discNumber,
-          newTrack.genres == null ? null : jsonEncode(newTrack.genres),
-        ],
-      );
+          [
+            rows.single['id'],
+            newTrack.title,
+            newTrack.artist,
+            newTrack.album,
+            newTrack.year?.year,
+            newTrack.trackNumber,
+            newTrack.discNumber,
+            newTrack.genres == null ? null : jsonEncode(newTrack.genres),
+          ],
+        );
+      });
       return true;
+    } on StateError {
+      return false;
     } on Exception {
       debugPrint("Error updating table!");
       return false;

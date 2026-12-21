@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:tunomize/data/services/batch_tags.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -213,6 +214,14 @@ class TracksRepository {
     await initializeTracks();
   }
 
+  void mergePlayCounts(Map<String, int> counts) {
+    for (final song in _tracks) {
+      final count = counts[song.path] ?? 0;
+      if (count > song.playCount) song.playCount = count;
+    }
+    _playCountRevision.value++;
+  }
+
   Future<void> recordTrackPlayed(Track track) async {
     final count = await _databaseService.incrementTrackPlayCount(track.path);
     track.playCount = count;
@@ -336,6 +345,29 @@ class TracksRepository {
     }
     _publishBatch();
     return failed;
+  }
+
+  Future<Map<String, String>> batchEdit(
+    List<Track> songs,
+    TagChanges changes,
+    ValueChanged<int> progress,
+  ) async {
+    await initialized;
+    final failures = <String, String>{};
+    final active = _tracks.toSet();
+    for (final (index, song) in songs.indexed) {
+      try {
+        if (!active.contains(song)) {
+          throw StateError('Song is no longer in this library');
+        }
+        await saveBatchTags(_databaseService, song, changes);
+      } catch (e) {
+        failures[song.path] = e.toString();
+      }
+      progress(index + 1);
+    }
+    _publishBatch();
+    return failures;
   }
 
   Future<bool> editTrackMetadata(Track oldTrack, Track newTrack) async {

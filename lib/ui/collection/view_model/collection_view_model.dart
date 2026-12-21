@@ -1,5 +1,6 @@
 import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:flutter/foundation.dart';
+import 'package:tunomize/data/services/batch_tags.dart';
 import 'package:tunomize/data/repositories/albums_repository.dart';
 import 'package:tunomize/data/repositories/artists_repository.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -164,6 +165,25 @@ class CollectionViewModel extends ChangeNotifier {
   Future<void> selectTrack(int index, {List<Track>? source}) async {
     await _playbackRepository.setQueue(source ?? tracks, startIndex: index);
     notifyListeners();
+  }
+
+  Future<Map<String, String>> batchEdit(
+    List<Track> songs,
+    TagChanges changes,
+    ValueChanged<int> progress,
+  ) async {
+    final failed = await _tracksRepository.batchEdit(songs, changes, progress);
+    final updated = {
+      for (final song in songs)
+        if (!failed.containsKey(song.path)) song.path: song,
+    };
+    for (final queued in _playbackRepository.queue) {
+      final match = updated[queued.path];
+      if (match != null && !identical(match, queued)) queued.copyFrom(match);
+    }
+    final current = updated[_playbackRepository.currentTrack.value?.path];
+    if (current != null) _playbackRepository.refreshTrackMetadata(current);
+    return failed;
   }
 
   Future<bool> editTrack(Track oldTrack, Track newTrack) async {

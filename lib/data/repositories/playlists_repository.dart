@@ -29,6 +29,7 @@ class PlaylistsRepository extends ChangeNotifier {
   final DatabaseService _database;
   final List<Track> Function() _tracks;
   late final Future<void> _initialized;
+  Future<void> get initialized => _initialized;
   List<Playlist> _playlists = [];
   Set<String> _likedPaths = {};
   final Set<int> _systemPlaylistIds = {};

@@ -55,6 +55,16 @@ In Library, swipe a song right to like or unlike it. Swipe left to add it to the
 
 On Android, open your launcher's widget picker and choose **Tunomize compact controls** (3 × 1) or **Tunomize playback** (4 × 2). Tap the widget to open Tunomize if playback is inactive.
 
+## Library tools
+
+Open **Library tools** from the navigation drawer.
+
+- **Duplicate finder** compares same-size files using SHA-256 and lists possible matches by title and artist separately. Compare the paths, file sizes, durations and approximate bitrates. Previewing pauses the main player and preserves the queue. Deleting an individual file requires confirmation and removes it from playlists.
+- **Batch editor** filters songs by title, album, artist or genre. Select songs across searches, fill in the tags you want to replace and review each change. Blank fields stay unchanged. The editor stages each MP3 in its folder and verifies the new tags before replacing the file. It needs write access and space for two temporary copies of the current song. If a file fails, review the error and retry that song.
+- **Backup and restore** saves a JSON file with manual and smart playlists, playlist covers, likes, library play counts, listening history, the Home layout, theme, crossfade and playlist limits. The file contains readable paths and is limited to 64 MiB. Keep a separate copy of your music and other artwork.
+
+To move to another device, copy the music, scan it in Tunomize and choose the backup. Restore matches exact paths first, then unique filenames with matching durations in whole seconds. Review unmatched songs before continuing. Existing playlists remain intact, conflicting playlists get new names and identical playlists are skipped. Likes are combined. Track counts and daily totals keep the higher value. Restoring preferences is optional. Music folders, Bluetooth autoplay and the active queue stay local.
+
 ## Test and build
 
 ```sh

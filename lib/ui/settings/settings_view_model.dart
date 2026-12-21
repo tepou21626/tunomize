@@ -14,10 +14,11 @@ class SettingsViewModel extends ChangeNotifier {
   }) : _storageService = storageService,
        _tracksRepository = tracksRepository,
        _playlistsRepository = playlistsRepository {
-    _loadThemePreference();
+    ready = _loadThemePreference();
   }
 
   final StorageService _storageService;
+  late final Future<void> ready;
   final TracksRepository _tracksRepository;
   final PlaylistsRepository _playlistsRepository;
   final ValueChanged<int>? onFadeChanged;
@@ -38,6 +39,65 @@ class SettingsViewModel extends ChangeNotifier {
   ];
   List<String> homeOrder = sections;
   int _hidden = 0;
+  Map<String, Object> backupPreferences() => {
+    'dark': isDarkTheme,
+    'palette': palette,
+    'artwork': artworkTheme,
+    'order': homeOrder,
+    'hidden': _hidden,
+    'fade': fade ? seconds : -seconds,
+    'recentLimit': recentLimit,
+    'recentDays': recentDays,
+    'mostPlayed': mostPlayedLimit,
+  };
+
+  static void validatePreferences(Map<String, dynamic> values) {
+    bool within(String name, int min, int max) {
+      final value = values[name];
+      return value is int && value >= min && value <= max;
+    }
+
+    final order = values['order'];
+    if (values['dark'] is! bool ||
+        values['artwork'] is! bool ||
+        order is! List ||
+        order.length != sections.length ||
+        !order.toSet().containsAll(sections) ||
+        !within('palette', 0, palettes.length - 1) ||
+        !within('hidden', 0, (1 << sections.length) - 2) ||
+        !within('fade', -12, 12) ||
+        values['fade'] == 0 ||
+        !within('recentLimit', 1, 500) ||
+        !within('recentDays', 1, 500) ||
+        !within('mostPlayed', 1, 500)) {
+      throw const FormatException('Invalid backup preferences.');
+    }
+  }
+
+  Future<void> restorePreferences(Map<String, dynamic> values) async {
+    validatePreferences(values);
+    await _storageService.saveDarkThemeEnabled(values['dark'] as bool);
+    await _storageService.saveHomeOrder(
+      List<String>.from(values['order'] as List),
+    );
+    await _storageService.savePreference(
+      'artworkTheme',
+      values['artwork'] == true ? 1 : 0,
+    );
+    await _storageService.savePreference(
+      'hiddenSections',
+      values['hidden'] as int,
+    );
+    await _storageService.savePreference('palette', values['palette'] as int);
+    await _storageService.savePreference('fade', values['fade'] as int);
+    await _storageService.saveRecent(
+      values['recentLimit'] as int,
+      values['recentDays'] as int,
+    );
+    await _storageService.saveMostPlayedLimit(values['mostPlayed'] as int);
+    await _loadThemePreference();
+  }
+
   bool visible(String name) => _hidden & (1 << sections.indexOf(name)) == 0;
   List<String> get visibleHome => homeOrder.where(visible).toList();
   void toggleSection(String name) {

@@ -59,6 +59,12 @@ class MainDrawer extends StatelessWidget {
             ),
             const Divider(height: 28),
             _DrawerItem(
+              icon: Icons.folder_copy_outlined,
+              label: 'Library tools',
+              selected: selectedIndex == 6,
+              onTap: () => _select(context, 6),
+            ),
+            _DrawerItem(
               icon: Icons.tune_rounded,
               label: 'Settings',
               selected: selectedIndex == 2,

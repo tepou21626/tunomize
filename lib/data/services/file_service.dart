@@ -1,3 +1,4 @@
+import 'tag_file.dart';
 import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/services.dart';
@@ -50,7 +51,10 @@ class FileService {
   /// Reads metadata and returns a `Track` data object.
   Track loadTrackDataFromPath(String filePath) {
     File musicFile = File(filePath);
-    final metaData = readMetadata(musicFile, getImage: false);
+    final metaData = withTagFile(
+      musicFile,
+      (source) => readMetadata(source, getImage: false),
+    );
 
     // Track initialisation - Required fields.
     final names = resolveTrackNames(filePath, metaData.title, metaData.artist);
@@ -104,9 +108,12 @@ class FileService {
   bool editTrackTitle(String filePath, String newTitle) {
     try {
       File musicFile = File(filePath);
-      updateMetadata(musicFile, (metadata) {
-        metadata.setTitle(newTitle);
-      });
+      withTagFile(
+        musicFile,
+        (source) => updateMetadata(source, (metadata) {
+          metadata.setTitle(newTitle);
+        }),
+      );
     } on Exception {
       return false;
     }
@@ -139,7 +146,10 @@ class FileService {
 
   Future<Uint8List?> loadEmbeddedAlbumCover(String filePath) => Isolate.run(() {
     try {
-      final metadata = readMetadata(File(filePath), getImage: true);
+      final metadata = withTagFile(
+        File(filePath),
+        (source) => readMetadata(source, getImage: true),
+      );
       return metadata.pictures.isEmpty ? null : metadata.pictures.first.bytes;
     } catch (_) {
       return null;
@@ -152,14 +162,17 @@ class FileService {
     List<String> replacement,
   ) => Isolate.run(() {
     try {
-      updateMetadata(File(path), (metadata) {
-        if (metadata is! Mp3Metadata ||
-            !listEquals(metadata.genres, expected)) {
-          throw StateError('Genre tags changed since the last scan.');
-        }
-        metadata.contentType = null;
-        metadata.setGenres(replacement);
-      });
+      withTagFile(
+        File(path),
+        (source) => updateMetadata(source, (metadata) {
+          if (metadata is! Mp3Metadata ||
+              !listEquals(metadata.genres, expected)) {
+            throw StateError('Genre tags changed since the last scan.');
+          }
+          metadata.contentType = null;
+          metadata.setGenres(replacement);
+        }),
+      );
       return true;
     } catch (error) {
       debugPrint('Could not update genres for $path: $error');
@@ -170,24 +183,27 @@ class FileService {
   bool editTrackMetadata(String filePath, Track track) {
     try {
       File musicFile = File(filePath);
-      updateMetadata(musicFile, (metadata) {
-        metadata.setTitle(track.title);
-        metadata.setArtist(track.artist);
-        metadata.setAlbum(track.album);
-        metadata.setYear(track.year);
-        metadata.setTrackNumber(track.trackNumber);
-        if (metadata is Mp3Metadata) {
-          // setCD(null, ...) leaves the original TPOS frame intact.
-          if (track.discNumber == null) {
-            metadata.partOfSet = null;
-          } else {
-            metadata.setCD(track.discNumber, metadata.totalDics);
+      withTagFile(
+        musicFile,
+        (source) => updateMetadata(source, (metadata) {
+          metadata.setTitle(track.title);
+          metadata.setArtist(track.artist);
+          metadata.setAlbum(track.album);
+          metadata.setYear(track.year);
+          metadata.setTrackNumber(track.trackNumber);
+          if (metadata is Mp3Metadata) {
+            // setCD(null, ...) leaves the original TPOS frame intact.
+            if (track.discNumber == null) {
+              metadata.partOfSet = null;
+            } else {
+              metadata.setCD(track.discNumber, metadata.totalDics);
+            }
           }
-        }
-        // The ID3 writer also emits the original TCON frame when present.
-        if (metadata is Mp3Metadata) metadata.contentType = null;
-        metadata.setGenres(track.genres ?? const []);
-      });
+          // The ID3 writer also emits the original TCON frame when present.
+          if (metadata is Mp3Metadata) metadata.contentType = null;
+          metadata.setGenres(track.genres ?? const []);
+        }),
+      );
     } on Exception {
       debugPrint("Error updating track file!");
       return false;
@@ -198,12 +214,15 @@ class FileService {
 
 bool _writeTrackTags(String filePath, Map<String, String> updates) {
   try {
-    updateMetadata(File(filePath), (metadata) {
-      final artist = updates['artist'];
-      if (artist != null) metadata.setArtist(artist);
-      final album = updates['album'];
-      if (album != null) metadata.setAlbum(album);
-    });
+    withTagFile(
+      File(filePath),
+      (source) => updateMetadata(source, (metadata) {
+        final artist = updates['artist'];
+        if (artist != null) metadata.setArtist(artist);
+        final album = updates['album'];
+        if (album != null) metadata.setAlbum(album);
+      }),
+    );
     return true;
   } catch (_) {
     return false;
@@ -214,7 +233,10 @@ int? _positive(int? value) => value != null && value > 0 ? value : null;
 
 Map<String, Object?> _readTrackMetadata(String filePath) {
   try {
-    final metadata = readMetadata(File(filePath), getImage: false);
+    final metadata = withTagFile(
+      File(filePath),
+      (source) => readMetadata(source, getImage: false),
+    );
     return {
       'path': filePath,
       'title': metadata.title ?? '',

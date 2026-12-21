@@ -35,6 +35,23 @@ class _Database extends DatabaseService {
 
 class _Storage extends Fake implements StorageService {
   List<String> order = [];
+  bool dark = true;
+  @override
+  Future<void> saveDarkThemeEnabled(bool enabled) async {
+    dark = enabled;
+  }
+
+  @override
+  Future<void> saveRecent(int limit, int days) async {
+    prefs['limit'] = limit;
+    prefs['days'] = days;
+  }
+
+  @override
+  Future<void> saveMostPlayedLimit(int limit) async {
+    prefs['most'] = limit;
+  }
+
   final prefs = <String, int>{};
   @override
   Future<void> savePreference(String key, int value) async {
@@ -52,20 +69,57 @@ class _Storage extends Fake implements StorageService {
   Future<int> preference(String key, int fallback) async =>
       prefs[key] ?? fallback;
   @override
-  Future<bool> loadDarkThemeEnabled() async => true;
+  Future<bool> loadDarkThemeEnabled() async => dark;
   @override
   Future<List<String>> loadMusicDirectories() async => [];
   @override
-  Future<int> loadMostPlayedLimit() async => 50;
+  Future<int> loadMostPlayedLimit() async => prefs['most'] ?? 50;
   @override
-  Future<int> loadRecentLimit() async => 50;
+  Future<int> loadRecentLimit() async => prefs['limit'] ?? 50;
   @override
-  Future<int> loadRecentDays() async => 7;
+  Future<int> loadRecentDays() async => prefs['days'] ?? 7;
 }
 
 class _Tracks extends Fake implements TracksRepository {}
 
 void main() {
+  test(
+    'restored preferences survive reload and invalid inputs write nothing',
+    () async {
+      final db = _Database()..ready.complete();
+      final repo = PlaylistsRepository(databaseService: db, tracks: () => []);
+      addTearDown(repo.dispose);
+      final storage = _Storage();
+      SettingsViewModel load() => SettingsViewModel(
+        storageService: storage,
+        tracksRepository: _Tracks(),
+        playlistsRepository: repo,
+      );
+      final vm = load();
+      await vm.ready;
+      final backup = {
+        ...vm.backupPreferences(),
+        'dark': false,
+        'fade': 9,
+        'artwork': true,
+        'palette': 2,
+        'order': SettingsViewModel.sections.reversed.toList(),
+        'hidden': 1,
+        'recentLimit': 11,
+        'recentDays': 6,
+        'mostPlayed': 80,
+      };
+      await vm.restorePreferences(backup);
+      await expectLater(
+        vm.restorePreferences({...backup, 'dark': true, 'palette': -1}),
+        throwsFormatException,
+      );
+      final restored = load();
+      await restored.ready;
+      expect(restored.backupPreferences(), backup);
+      expect(restored.visibleHome, isNot(contains('Spotlight')));
+    },
+  );
   test('home order and artwork theme survive settings reload', () async {
     final db = _Database();
     final repo = PlaylistsRepository(databaseService: db, tracks: () => []);

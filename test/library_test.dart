@@ -9,6 +9,7 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 import 'package:tunomize/ui/home/widgets/home_screen.dart';
+import 'package:tunomize/ui/library_tools/batch_editor.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
@@ -55,6 +56,39 @@ class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
 }
 
 void main() {
+  testWidgets(
+    'batch editing keeps filtered selections and cancels before writing',
+    (tester) async {
+      final library = _Library();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<CollectionViewModel>.value(
+          value: library,
+          child: const MaterialApp(home: BatchEditor()),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'avery lane');
+      await tester.pump();
+      await tester.tap(find.text('Select matches'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      await tester.tap(find.text('Edit selected (3)'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Album'),
+        'New record',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Review changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Update 3 MP3 files?'), findsOneWidget);
+      expect(find.textContaining('Low Tide → New record'), findsWidgets);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(library.tracks.first.album, 'Low Tide');
+      expect(find.text('Edit selected (3)'), findsOneWidget);
+    },
+  );
   testWidgets('swiping songs likes or offers queue and playlist actions', (
     tester,
   ) async {

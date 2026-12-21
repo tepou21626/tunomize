@@ -49,7 +49,6 @@ jobs:
           if-no-files-found: error
 
   test:
-    needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -61,3 +60,81 @@ jobs:
       - name: Install SQLite for database tests
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
       - run: flutter test
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: tunomize-release
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tunomize-*
+          path: packages
+      - name: Package and publish the version in pubspec.yaml
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' pubspec.yaml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+            if [[ $(git rev-list -1 "$tag") != "$GITHUB_SHA" ]]; then
+              echo "::error::Version $tag is already tagged. Bump pubspec.yaml before releasing."
+              exit 1
+            fi
+            if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == false ]]; then
+              echo "Already published $tag at this commit."
+              exit 0
+            fi
+          fi
+          apk="tunomize-$version-android.apk"
+          archive="tunomize-$version-windows-x64.zip"
+          cp packages/tunomize-Android/app-release.apk "$apk"
+          test -s "$apk"
+          unzip -tq "$apk"
+          (cd packages/tunomize-Windows && test -s tunomize.exe && test -s data/app.so && zip -qr "../../$archive" .)
+          unzip -tq "$archive"
+          notes=".github/release-notes/$tag.md"
+          args=(--generate-notes)
+          if [[ -f "$notes" ]]; then args=(--notes-file "$notes"); fi
+          gh release create "$tag" "$apk" "$archive" --target "$GITHUB_SHA" \
+            --title "Tunomize $tag" "${args[@]}"
+
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: tunomize-sync
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Rebase test and develop onto main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main test develop
+          if [[ $(git rev-parse origin/main) != "$GITHUB_SHA" ]]; then
+            echo "A newer main push supersedes this run."
+            exit 0
+          fi
+          leases=()
+          for branch in test develop; do
+            tip=$(git rev-parse "origin/$branch")
+            leases+=("--force-with-lease=refs/heads/$branch:$tip")
+            git switch -C "$branch" "$tip"
+            git rebase --rebase-merges "$GITHUB_SHA"
+          done
+          git push --atomic "${leases[@]}" origin test develop

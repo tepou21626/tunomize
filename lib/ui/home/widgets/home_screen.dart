@@ -7,6 +7,7 @@ import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'home_landing.dart';
+import 'package:tunomize/ui/library_tools/library_tools.dart';
 import 'listening_stats.dart';
 import 'package:tunomize/data/services/listening_log.dart';
 import 'dart:io';
@@ -345,6 +346,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 Expanded(
                   child: NavigationSwitcher(
                     child: switch (_selectedIndex) {
+                      6 => const LibraryTools(),
                       5 => const StudioScreen(),
                       4 => const QueueScreen(),
                       1 => CollectionScreen(

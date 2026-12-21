@@ -1,0 +1,229 @@
+import 'dart:isolate';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:tunomize/data/repositories/tracks_repository.dart';
+import 'package:tunomize/data/repositories/playlists_repository.dart';
+import 'package:tunomize/data/services/database_service.dart';
+import 'package:tunomize/data/services/library_backup.dart';
+import 'package:tunomize/data/services/listening_log.dart';
+import 'package:tunomize/domain/models/playlist.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/settings/settings_view_model.dart';
+
+Future<Uint8List> _encode(
+  List<Track> tracks,
+  List<Playlist> lists,
+  List<Map<String, Object?>> days,
+  Map<String, Object> prefs,
+) => Isolate.run(() => encodeLibrary(tracks, lists, days, prefs));
+Future<RestorePlan> _read(
+  Uint8List bytes,
+  List<Track> tracks,
+  List<Playlist> lists,
+) => Isolate.run(() => RestorePlan.read(bytes, tracks, lists));
+
+class BackupScreen extends StatefulWidget {
+  const BackupScreen({super.key});
+  @override
+  State<BackupScreen> createState() => _BackupScreenState();
+}
+
+class _BackupScreenState extends State<BackupScreen> {
+  bool working = false;
+  String? message;
+  Future<void> run(bool restore) async {
+    if (working) return;
+    final tracks = context.read<TracksRepository>();
+    final lists = context.read<PlaylistsRepository>();
+    final settings = context.read<SettingsViewModel>();
+    final log = context.read<ListeningLog>();
+    final db = context.read<DatabaseService>();
+    setState(() {
+      working = true;
+      message = null;
+    });
+    bool committed = false;
+    try {
+      await Future.wait([
+        tracks.initialized,
+        lists.initialized,
+        settings.ready,
+      ]);
+      if (!restore) {
+        final days = await log.days();
+        final bytes = await _encode(
+          tracks.tracks,
+          lists.playlists,
+          days,
+          settings.backupPreferences(),
+        );
+        final uri = await FilePicker.saveFile(
+          fileName: 'Tunomize-${DatabaseService.dayKey(DateTime.now())}.json',
+          bytes: bytes,
+          mimeType: 'application/json',
+          dialogTitle: 'Save library backup',
+        );
+        if (uri != null) message = 'Backup saved.';
+        return;
+      }
+      final file = await FilePicker.pickFile(
+        dialogTitle: 'Choose a Tunomize backup',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (file == null) return;
+      final buffer = BytesBuilder(copy: false);
+      await for (final chunk in file.readAsByteStream()) {
+        if (buffer.length + chunk.length > backupLimit) {
+          throw const FormatException('Backup exceeds 64 MB.');
+        }
+        buffer.add(chunk);
+      }
+      final plan = await _read(
+        buffer.takeBytes(),
+        tracks.tracks,
+        lists.playlists,
+      );
+      SettingsViewModel.validatePreferences(plan.settings);
+      if (!mounted) return;
+      var prefs = true;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => StatefulBuilder(
+          builder: (c, update) => AlertDialog(
+            title: const Text('Review restore'),
+            scrollable: true,
+            content: SizedBox(
+              width: 400,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Backup from ${MaterialLocalizations.of(c).formatMediumDate(plan.created)}',
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '${plan.counts.length} songs matched · ${plan.relocated} moved\n${plan.lists.length} playlists to add · ${plan.renamed} renamed\n${plan.likes.length} liked songs · ${plan.days.length} days of history',
+                  ),
+                  if (plan.missing.isNotEmpty)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(
+                        '${plan.missing.length} unmatched songs will be skipped',
+                      ),
+                      children: [
+                        for (final path in plan.missing.take(20))
+                          ListTile(title: Text(path)),
+                        if (plan.missing.length > 20)
+                          const Text('Showing the first 20 paths.'),
+                      ],
+                    ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Existing playlists stay intact. Likes are combined. Play counts and daily totals keep the higher value.',
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Replace appearance, home and playback preferences',
+                    ),
+                    value: prefs,
+                    onChanged: (v) => update(() => prefs = v!),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Restore'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (ok != true || !mounted) return;
+      await log.flush();
+      await plan.merge(db);
+      committed = true;
+      tracks.mergePlayCounts(plan.counts);
+      await lists.initialize();
+      if (prefs) await settings.restorePreferences(plan.settings);
+      await lists.refreshMostPlayed();
+      message =
+          'Restore complete. Added ${plan.lists.length} playlists. Skipped ${plan.missing.length} unmatched songs.';
+    } on FormatException catch (e) {
+      message = e.message;
+    } catch (e) {
+      debugPrint('Backup operation failed: $e');
+      message = committed
+          ? 'Library data was imported, but settings or refresh failed. Restart Tunomize to reload.'
+          : restore
+          ? 'Could not restore this backup. No library data was imported.'
+          : 'Could not save backup. Check storage space and permissions.';
+    } finally {
+      if (mounted) setState(() => working = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !working,
+    child: Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: !working,
+        title: const Text('Backup and restore'),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              Text(
+                'Save a copy',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Includes playlists and their covers, smart rules, likes, library play counts, listening history, theme, Home layout, crossfade and playlist limits. The JSON contains file paths. Store it somewhere private.',
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                icon: const Icon(Icons.file_download_outlined),
+                label: const Text('Save backup'),
+                onPressed: working ? null : () => run(false),
+              ),
+              const Divider(height: 36),
+              Text(
+                'Restore library data',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Copy your MP3 files separately and scan the music folders first. Songs match by path or by a unique filename and duration. Restoring never changes MP3 files, folder access or the current queue.',
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.restore),
+                label: const Text('Choose backup'),
+                onPressed: working ? null : () => run(true),
+              ),
+              const SizedBox(height: 16),
+              if (working) const LinearProgressIndicator(),
+              if (message != null)
+                Semantics(liveRegion: true, child: Text(message!)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
