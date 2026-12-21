@@ -432,6 +432,17 @@ class _AppearanceSettings extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
+        Card(
+          child: SwitchListTile.adaptive(
+            secondary: const Icon(Icons.palette_outlined),
+            title: const Text('Match artwork'),
+            subtitle: const Text(
+              'Use the current cover colors throughout the app. Your palette applies when artwork is missing.',
+            ),
+            value: settings.artworkTheme,
+            onChanged: settings.setArtworkTheme,
+          ),
+        ),
         Text('Color palette', style: Theme.of(context).textTheme.titleLarge),
         Wrap(
           spacing: 8,

@@ -45,7 +45,9 @@ class PlaybackWidgetPlugin : FlutterPlugin {
     }
 }
 
-class PlaybackWidget : AppWidgetProvider() {
+class CompactPlaybackWidget : PlaybackWidget()
+
+open class PlaybackWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         render(context)
     }
@@ -76,7 +78,8 @@ class PlaybackWidget : AppWidgetProvider() {
         private fun render(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, PlaybackWidget::class.java))
-            if (ids.isEmpty()) return
+            val small = manager.getAppWidgetIds(ComponentName(context, CompactPlaybackWidget::class.java))
+            if (ids.isEmpty() && small.isEmpty()) return
             val path = state["art"] as? String
             if (artPath != path) {
                 artPath = path
@@ -101,14 +104,25 @@ class PlaybackWidget : AppWidgetProvider() {
                 }
             }
 
-            val views = RemoteViews(context.packageName, R.layout.playback_widget)
+            if (ids.isNotEmpty()) manager.updateAppWidget(ids, buildViews(context, false))
+            if (small.isNotEmpty()) manager.updateAppWidget(small, buildViews(context, true))
+        }
+
+        private fun buildViews(context: Context, compact: Boolean): RemoteViews {
+            val views = RemoteViews(context.packageName,
+                if (compact) R.layout.compact_widget else R.layout.playback_widget)
             val title = state["title"] as? String
             val playing = state["playing"] == true
             val visibility = if (title == null) View.GONE else View.VISIBLE
             views.setViewVisibility(R.id.widget_controls, visibility)
-            views.setViewVisibility(R.id.widget_exit, visibility)
+            if (compact) {
+                views.setViewVisibility(R.id.widget_title, if (title == null) View.VISIBLE else View.GONE)
+                views.setContentDescription(R.id.widget_root, title ?: context.getString(R.string.widget_open))
+            } else {
+                views.setViewVisibility(R.id.widget_exit, visibility)
+                views.setTextViewText(R.id.widget_artist, state["artist"] as? String)
+            }
             views.setTextViewText(R.id.widget_title, title ?: context.getString(R.string.widget_open))
-            views.setTextViewText(R.id.widget_artist, state["artist"] as? String)
             views.setImageViewBitmap(R.id.widget_art, art)
             views.setImageViewResource(R.id.widget_play,
                 if (playing) R.drawable.widget_pause else R.drawable.widget_play)
@@ -129,13 +143,15 @@ class PlaybackWidget : AppWidgetProvider() {
                 views.setInt(id, "setColorFilter", if (enabled) 0xFFFFCD66.toInt() else 0xFFFFFFFF.toInt())
                 views.setContentDescription(id, context.getString(label) + if (enabled) ", on" else ", off")
             }
-            mode(R.id.widget_shuffle, "shuffle", R.string.widget_shuffle)
-            mode(R.id.widget_repeat, "repeat", R.string.widget_repeat)
+            if (!compact) {
+                mode(R.id.widget_shuffle, "shuffle", R.string.widget_shuffle)
+                mode(R.id.widget_repeat, "repeat", R.string.widget_repeat)
+                bind(R.id.widget_exit, "exit")
+            }
             bind(R.id.widget_previous, "previous")
             bind(R.id.widget_play, "toggle")
             bind(R.id.widget_next, "next")
-            bind(R.id.widget_exit, "exit")
-            manager.updateAppWidget(ids, views)
+            return views
         }
     }
 }

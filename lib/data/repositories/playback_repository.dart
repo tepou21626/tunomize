@@ -357,6 +357,22 @@ class PlaybackRepository {
     savePlaybackState();
   }
 
+  Future<void> enqueue(Track track) async {
+    if (_fading && currentIndex.value == _queue.length - 1) _cancelFade();
+    _queue.add(track);
+    final order = _sourceOrder;
+    if (order != null) {
+      final last = order.fold<int>(-1, (a, b) => a > b ? a : b);
+      order.add(last + 1);
+    }
+    queueChanged.value++;
+    if (_queue.length == 1) {
+      await playAtIndex(0, autoplay: false);
+    } else {
+      await savePlaybackState();
+    }
+  }
+
   void moveTrack(int from, int to) {
     final current = currentIndex.value;
     if (current == null || from == to) return;

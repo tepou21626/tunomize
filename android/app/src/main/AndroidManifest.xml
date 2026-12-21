@@ -17,6 +17,14 @@
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED"/>
             </intent-filter>
         </receiver>
+        <receiver android:name=".CompactPlaybackWidget"
+            android:label="@string/widget_compact" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/compact_widget" />
+        </receiver>
         <receiver
             android:name=".PlaybackWidget"
             android:label="@string/widget_name"

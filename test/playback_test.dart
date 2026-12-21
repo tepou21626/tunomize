@@ -144,6 +144,22 @@ void main() {
   });
 
   test(
+    'enqueue starts paused and appends through shuffle without restarting',
+    () async {
+      await repo.enqueue(track);
+      expect(player.starts, 0);
+      expect(repo.currentTrack.value?.path, 'a');
+      final b = track.clone()..path = 'b';
+      await repo.enqueue(b);
+      repo.toggleShuffle();
+      await repo.enqueue(track);
+      repo.toggleShuffle();
+      expect(repo.queue, [track, b, track]);
+      expect(player.starts, 0);
+    },
+  );
+
+  test(
     'mode changes keep the same occurrence and restore source order',
     () async {
       final songs = [

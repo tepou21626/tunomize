@@ -34,8 +34,23 @@ class _Database extends DatabaseService {
 }
 
 class _Storage extends Fake implements StorageService {
+  List<String> order = [];
+  final prefs = <String, int>{};
   @override
-  Future<int> preference(String key, int fallback) async => fallback;
+  Future<void> savePreference(String key, int value) async {
+    prefs[key] = value;
+  }
+
+  @override
+  Future<void> saveHomeOrder(List<String> value) async {
+    order = value;
+  }
+
+  @override
+  Future<List<String>> homeOrder() async => order;
+  @override
+  Future<int> preference(String key, int fallback) async =>
+      prefs[key] ?? fallback;
   @override
   Future<bool> loadDarkThemeEnabled() async => true;
   @override
@@ -51,6 +66,26 @@ class _Storage extends Fake implements StorageService {
 class _Tracks extends Fake implements TracksRepository {}
 
 void main() {
+  test('home order and artwork theme survive settings reload', () async {
+    final db = _Database();
+    final repo = PlaylistsRepository(databaseService: db, tracks: () => []);
+    final storage = _Storage();
+    SettingsViewModel load() => SettingsViewModel(
+      storageService: storage,
+      tracksRepository: _Tracks(),
+      playlistsRepository: repo,
+    );
+    final settings = load();
+    await Future<void>.delayed(Duration.zero);
+    settings.reorderHome(3, 0);
+    settings.setArtworkTheme(true);
+    final restored = load();
+    await Future<void>.delayed(Duration.zero);
+    expect(restored.homeOrder.first, 'Playlists');
+    expect(restored.artworkTheme, isTrue);
+    db.ready.complete();
+    await repo.refreshMostPlayed();
+  });
   testWidgets('song and playlist links open the named collection details', (
     tester,
   ) async {

@@ -82,6 +82,16 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
 }
 
 void main() {
+  test('visualizer reads frame gain without modifying source', () {
+    final frame = Uint8List(417)..setAll(0, [255, 251, 144, 0]);
+    final data = Uint8List.fromList([...frame, ...frame]);
+    data.fillRange(421, 453, 255);
+    final original = data.toList();
+    final result = measureFrames(data);
+    expect(result.levels, [0, 255]);
+    expect(result.frameMs, closeTo(26.122, .001));
+    expect(data, original);
+  });
   testWidgets('first preview tap survives a delayed paused event', (
     tester,
   ) async {

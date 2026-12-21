@@ -20,9 +20,11 @@ import 'package:tunomize/ui/playlists/widgets/playlist_artwork.dart';
 class HomeLanding extends StatelessWidget {
   const HomeLanding({
     super.key,
+    this.order,
     required this.onNavigate,
     required this.onPlaylist,
   });
+  final List<String>? order;
   final ValueChanged<int> onNavigate;
   final ValueChanged<int> onPlaylist;
 
@@ -104,16 +106,17 @@ class HomeLanding extends StatelessWidget {
       ),
     );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-      children: [
+    final blocks = <String, List<Widget>>{
+      'Spotlight': [
         _SoftEdges(
           child: _Spotlight(
             library: library,
             openSettings: () => onNavigate(2),
           ),
         ),
-        for (final (label, genreName, picks) in sections) ...[
+      ],
+      for (final (label, genreName, picks) in sections)
+        label: [
           heading(label, 'Your library', 1, genreName: genreName),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -169,6 +172,7 @@ class HomeLanding extends StatelessWidget {
             },
           ),
         ],
+      'Playlists': [
         heading('Playlists', 'View all', 3),
         Wrap(
           spacing: 8,
@@ -187,7 +191,9 @@ class HomeLanding extends StatelessWidget {
               ),
           ],
         ),
-        if (lastPlayed != null) ...[
+      ],
+      if (lastPlayed != null)
+        'Last played playlist': [
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 10),
             child: Text(
@@ -218,7 +224,10 @@ class HomeLanding extends StatelessWidget {
             ),
           ),
         ],
-      ],
+    };
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+      children: [for (final key in order ?? blocks.keys) ...?blocks[key]],
     );
   }
 }

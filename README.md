@@ -38,6 +38,20 @@ flutter run -d DEVICE_ID
 3. Open **Library → Songs** and tap a row to play. Use the sort menu to order playback by title, release year or when you added the song.
 4. If the library is empty, check the music folders in Settings. If you denied access, allow it in Android app permissions, then choose **Rescan folders**.
 
+## Personalize playback
+
+Open **Player and home** (the sliders icon in the top bar) to choose a view or reorder Home.
+
+- **Immersive player** shows the current cover and transport controls. Use the equalizer icon to choose Bars, Wave, Dots or Off. The display follows approximate MP3 frame gain at the playback position. It skips unsupported files and files over 96 MiB.
+- **Compact player** on Windows shrinks the window. Use the pin to keep it above other windows and the expand icon to restore its previous size and position.
+- **Reorder home** lets you drag sections into position. Sections without content appear in their saved positions when content becomes available.
+
+In the theme settings, enable **Match artwork** to use the playing song's cover colors. Your selected palette applies when the cover is unavailable.
+
+In Library, swipe a song right to like or unlike it. Swipe left to add it to the queue or a playlist. The row menu also offers both actions.
+
+On Android, open your launcher's widget picker and choose **Tunomize compact controls** (3 × 1) or **Tunomize playback** (4 × 2). Tap the widget to open Tunomize if playback is inactive.
+
 ## Test and build
 
 ```sh

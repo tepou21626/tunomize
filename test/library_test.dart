@@ -43,12 +43,42 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
 }
 
 class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
+  Track? toggled;
+  @override
+  Future<void> toggleLiked(Track track) async {
+    toggled = track;
+  }
+
   @override
   bool isLiked(Track track) =>
       track.title.startsWith('B') || track.title.startsWith('E');
 }
 
 void main() {
+  testWidgets('swiping songs likes or offers queue and playlist actions', (
+    tester,
+  ) async {
+    final lists = _Lists();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CollectionViewModel>.value(value: _Library()),
+          ChangeNotifierProvider<PlaylistViewModel>.value(value: lists),
+        ],
+        child: const MaterialApp(home: CollectionScreen(tab: 0)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = find.byType(Dismissible).first;
+    await tester.drag(row, const Offset(350, 0));
+    await tester.pumpAndSettle();
+    expect(lists.toggled?.title, 'After Hours');
+    await tester.drag(row, const Offset(-350, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to queue'), findsOneWidget);
+    expect(find.text('Add to playlist'), findsOneWidget);
+  });
+
   testWidgets('Songs menu changes order and shows release years', (
     tester,
   ) async {

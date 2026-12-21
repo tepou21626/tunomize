@@ -7,6 +7,10 @@ import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'home_landing.dart';
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'package:tunomize/ui/core/album_accent.dart';
+import 'package:tunomize/ui/player/widgets/listening_screen.dart';
 import 'music_background.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -60,12 +64,27 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<SettingsViewModel>(
-      builder: (context, settings, _) => MaterialApp(
-        title: constants.APP_NAME,
-        theme: appTheme(settings.seed, Brightness.light),
-        darkTheme: appTheme(settings.seed, Brightness.dark),
-        themeMode: settings.themeMode,
-        home: const HomePage(title: constants.APP_NAME),
+      builder: (context, settings, _) => ValueListenableBuilder(
+        valueListenable: context.read<PlaybackRepository>().currentAlbumCover,
+        builder: (context, cover, _) => FutureBuilder<Color?>(
+          future: settings.artworkTheme && cover != null && cover.isNotEmpty
+              ? coverColor(cover)
+              : null,
+          builder: (context, result) {
+            final seed =
+                settings.artworkTheme &&
+                    result.connectionState == ConnectionState.done
+                ? result.data ?? settings.seed
+                : settings.seed;
+            return MaterialApp(
+              title: constants.APP_NAME,
+              theme: appTheme(seed, Brightness.light),
+              darkTheme: appTheme(seed, Brightness.dark),
+              themeMode: settings.themeMode,
+              home: const HomePage(title: constants.APP_NAME),
+            );
+          },
+        ),
       ),
     );
   }
@@ -90,6 +109,69 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  static const _window = MethodChannel('tunomize/window');
+  bool _compact = false;
+  bool _pinned = false;
+  Future<void> _restore() async {
+    await _window.invokeMethod<void>('restore');
+    if (mounted) {
+      setState(() {
+        _compact = false;
+        _pinned = false;
+      });
+    }
+  }
+
+  Future<void> _action(String value) async {
+    if (value == 'compact') {
+      setState(() => _compact = true);
+      try {
+        await _window.invokeMethod<void>('compact');
+      } on PlatformException {
+        if (mounted) setState(() => _compact = false);
+      }
+    } else if (value == 'home') {
+      await showDialog<void>(
+        context: context,
+        builder: (context) {
+          final settings = context.watch<SettingsViewModel>();
+          return SimpleDialog(
+            title: const Text('Reorder home'),
+            children: [
+              SizedBox(
+                width: 340,
+                child: ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  itemCount: settings.homeOrder.length,
+                  onReorderItem: settings.reorderHome,
+                  itemBuilder: (context, i) => ReorderableDragStartListener(
+                    key: ValueKey(settings.homeOrder[i]),
+                    index: i,
+                    child: ListTile(
+                      title: Text(settings.homeOrder[i]),
+                      trailing: const Icon(Icons.drag_handle),
+                    ),
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Done'),
+              ),
+            ],
+          );
+        },
+      );
+    } else {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(builder: (_) => const ListeningScreen()),
+      );
+    }
+  }
+
   int _tab = 0;
   int _jump = 0;
   String? _initialGenre;
@@ -149,10 +231,40 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (_compact) {
+      return ListeningScreen(
+        onRestore: _restore,
+        pinned: _pinned,
+        onPin: () async {
+          final pin = !_pinned;
+          await _window.invokeMethod<void>('pin', pin);
+          if (mounted) setState(() => _pinned = pin);
+        },
+      );
+    }
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Player and home',
+            icon: const Icon(Icons.tune_rounded),
+            onSelected: _action,
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'listen',
+                child: Text('Immersive player'),
+              ),
+              if (Platform.isWindows)
+                const PopupMenuItem(
+                  value: 'compact',
+                  child: Text('Compact player'),
+                ),
+              const PopupMenuItem(value: 'home', child: Text('Reorder home')),
+            ],
+          ),
+        ],
         leadingWidth: 68,
         titleSpacing: 4,
         backgroundColor: colors.surfaceContainerLow,
@@ -218,6 +330,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         selectedPlaylistId: _selectedPlaylistId,
                       ),
                       _ => HomeLanding(
+                        order: context.watch<SettingsViewModel>().homeOrder,
                         onNavigate: _onItemClicked,
                         onPlaylist: _openPlaylist,
                       ),

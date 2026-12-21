@@ -9,9 +9,32 @@ Future<Uint8List> renderMp3(String path, int steps) => Isolate.run(() {
   return bytes;
 });
 
+// MP3 side information gives an approximate envelope, not decoded PCM.
+// Keep one byte per frame and avoid touching the audio file on disk.
+typedef FrameEnvelope = ({Uint8List levels, double frameMs});
+
+Future<FrameEnvelope> loadEnvelope(String path) => Isolate.run(() {
+  final source = File(path);
+  if (source.lengthSync() > 96 * 1024 * 1024) {
+    throw const FormatException('File too large');
+  }
+  return measureFrames(source.readAsBytesSync());
+});
+
+FrameEnvelope measureFrames(Uint8List data) {
+  final levels = BytesBuilder();
+  final frameMs = _walkFrames(data, 0, levels);
+  return (levels: levels.takeBytes(), frameMs: frameMs);
+}
+
 /// One Layer III global_gain step scales amplitude by 2^(1/4), about 1.5 dB.
 /// Only publish the buffer if the entire frame walk succeeds.
 void adjustMp3Gain(Uint8List data, int steps) {
+  _walkFrames(data, steps, null);
+}
+
+double _walkFrames(Uint8List data, int steps, BytesBuilder? levels) {
+  double frameMs = 0;
   const mpeg1Rates = [
     0,
     32,
@@ -92,7 +115,7 @@ void adjustMp3Gain(Uint8List data, int steps) {
         sample == 3) {
       throw invalid;
     }
-    if (flags & 1 == 0) {
+    if (flags & 1 == 0 && levels == null) {
       throw const FormatException(
         'Studio does not support CRC-protected MP3s yet.',
       );
@@ -108,7 +131,8 @@ void adjustMp3Gain(Uint8List data, int steps) {
     final padding = (data[offset + 2] >> 1) & 1;
     final size = (mpeg1 ? 144000 : 72000) * kbps ~/ hz + padding;
     final channels = data[offset + 3] >> 6 == 3 ? 1 : 2;
-    final side = offset + 4;
+    frameMs = (mpeg1 ? 1152000 : 576000) / hz;
+    final side = offset + 4 + (flags & 1 == 0 ? 2 : 0);
     final payload =
         side + (mpeg1 ? (channels == 1 ? 17 : 32) : (channels == 1 ? 9 : 17));
     if (size > remaining || payload > offset + size) throw invalid;
@@ -120,6 +144,7 @@ void adjustMp3Gain(Uint8List data, int steps) {
     if (!metadata) {
       // Skip reservoir pointer, private bits and MPEG-1 scfsi flags.
       // Each channel/granule starts with part2_3_length and big_values.
+      var peak = 0;
       final count = channels * (mpeg1 ? 2 : 1);
       var bit = (mpeg1 ? 16 + 2 * channels : 8 + channels) + 12 + 9;
       for (var i = 0; i < count; i++, bit += mpeg1 ? 59 : 63) {
@@ -127,14 +152,20 @@ void adjustMp3Gain(Uint8List data, int steps) {
         final shift = 8 - bit % 8;
         final word = (data[index] << 8) | data[index + 1];
         final gain = (word >> shift) & 255;
+        if (levels != null) {
+          if (gain > peak) peak = gain;
+          continue;
+        }
         final adjusted = (gain + steps).clamp(0, 255);
         final updated = (word & ~(255 << shift)) | (adjusted << shift);
         data[index] = updated >> 8;
         data[index + 1] = updated & 255;
       }
+      levels?.addByte(peak);
     }
     frames++;
     offset += size;
   }
   if (frames < 2) throw invalid;
+  return frameMs;
 }

@@ -12,6 +12,11 @@ class StorageService {
   final FileService _fileService;
   final _storage = SharedPreferencesAsync();
 
+  Future<List<String>> homeOrder() async =>
+      await _storage.getStringList('homeOrder') ?? [];
+  Future<void> saveHomeOrder(List<String> order) =>
+      _storage.setStringList('homeOrder', order);
+
   Future<int> preference(String key, int fallback) async =>
       await _storage.getInt(key) ?? fallback;
   Future<void> savePreference(String key, int value) =>

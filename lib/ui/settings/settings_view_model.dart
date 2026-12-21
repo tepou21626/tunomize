@@ -28,6 +28,29 @@ class SettingsViewModel extends ChangeNotifier {
     'Amber': Color(0xffcf7300),
     'Ocean': Color(0xff1264cf),
   };
+  static const sections = [
+    'Spotlight',
+    'Daily picks',
+    'Genre of the day',
+    'Playlists',
+    'Last played playlist',
+  ];
+  List<String> homeOrder = sections;
+  void reorderHome(int from, int to) {
+    final order = homeOrder.toList();
+    order.insert(to, order.removeAt(from));
+    homeOrder = order;
+    notifyListeners();
+    _storageService.saveHomeOrder(order);
+  }
+
+  bool artworkTheme = false;
+  void setArtworkTheme(bool value) {
+    artworkTheme = value;
+    notifyListeners();
+    _storageService.savePreference('artworkTheme', value ? 1 : 0);
+  }
+
   int palette = 0;
   Color get seed => palettes.values.elementAt(palette);
   void setPalette(int i) {
@@ -87,6 +110,11 @@ class SettingsViewModel extends ChangeNotifier {
       'palette',
       0,
     )).clamp(0, palettes.length - 1);
+    artworkTheme = await _storageService.preference('artworkTheme', 0) == 1;
+    homeOrder = {
+      ...(await _storageService.homeOrder()).where(sections.contains),
+      ...sections,
+    }.toList();
     final saved = await _storageService.preference('fade', -5);
     seconds = saved.abs().clamp(1, 12);
     fade = saved > 0;

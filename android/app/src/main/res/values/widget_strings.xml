@@ -1,4 +1,5 @@
 <resources>
+    <string name="widget_compact">Tunomize compact controls</string>
     <string name="widget_name">Tunomize playback</string>
     <string name="widget_open">Open Tunomize</string>
     <string name="widget_previous">Previous track</string>

@@ -1,6 +1,7 @@
 import 'package:tunomize/domain/smart_shuffle.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'dart:typed_data';
+import 'package:tunomize/ui/player/widgets/listening_screen.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
 import 'cover_fixture.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -89,6 +90,41 @@ class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
 }
 
 void main() {
+  testWidgets(
+    'immersive and compact players share transport and expose controls',
+    (tester) async {
+      final player = _Player();
+      player.selectedTrack.value = Track(
+        title: 'Orbit',
+        artist: 'Band',
+        duration: Duration.zero,
+        path: 'a',
+      );
+      Widget app(Widget child) => ChangeNotifierProvider<PlayerViewModel>.value(
+        value: player,
+        child: MaterialApp(home: child),
+      );
+      await tester.pumpWidget(app(const ListeningScreen()));
+      await tester.tap(find.byTooltip('Play'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Pause'), findsOneWidget);
+      await tester.tap(find.byTooltip('Visualizer'));
+      await tester.pumpAndSettle();
+      for (final name in ['Off', 'Wave', 'Bars', 'Dots']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      await tester.tap(find.text('Off'));
+      await tester.pumpAndSettle();
+      var pinned = false;
+      await tester.pumpWidget(
+        app(ListeningScreen(onRestore: () {}, onPin: () => pinned = true)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Always on top'));
+      expect(pinned, isTrue);
+      expect(find.byTooltip('Pause'), findsOneWidget);
+    },
+  );
   testWidgets('holding shuffle opens all five modes', (tester) async {
     final playback = _Playback();
     await tester.pumpWidget(

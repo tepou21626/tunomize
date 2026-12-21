@@ -1,6 +1,8 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -25,6 +27,40 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  flutter::MethodChannel<> window_channel(
+      flutter_controller_->engine()->messenger(), "tunomize/window",
+      &flutter::StandardMethodCodec::GetInstance());
+  window_channel.SetMethodCallHandler(
+      [this](const auto& call, auto result) {
+        HWND window = GetHandle();
+        if (call.method_name() == "compact") {
+          if (!compact_) {
+            placement_.length = sizeof(WINDOWPLACEMENT);
+            if (!GetWindowPlacement(window, &placement_)) {
+              result->Error("window", "Cannot save window placement");
+              return;
+            }
+            if (IsZoomed(window)) ShowWindow(window, SW_RESTORE);
+            const int dpi = static_cast<int>(GetDpiForWindow(window));
+            SetWindowPos(window, HWND_NOTOPMOST, 0, 0, MulDiv(440, dpi, 96),
+                         MulDiv(188, dpi, 96), SWP_NOMOVE | SWP_NOACTIVATE);
+            compact_ = true;
+          }
+        } else if (call.method_name() == "restore" && compact_) {
+          SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0,
+                       SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+          SetWindowPlacement(window, &placement_);
+          compact_ = false;
+        } else if (call.method_name() == "pin" && compact_) {
+          const bool pin = std::get<bool>(*call.arguments());
+          SetWindowPos(window, pin ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                       SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        } else {
+          result->NotImplemented();
+          return;
+        }
+        result->Success();
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
