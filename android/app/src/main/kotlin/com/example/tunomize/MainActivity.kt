@@ -147,6 +147,35 @@ class MainActivity : AudioServiceActivity() {
         }
         MethodChannel(messenger, "tunomize/media", io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->
+            if (call.method == "publishSong" && Build.VERSION.SDK_INT >= 29) {
+                try {
+                    val source = java.io.File(call.argument<String>("path")!!).canonicalFile
+                    require(source.path.startsWith(cacheDir.canonicalPath + "/"))
+                    val values = android.content.ContentValues().apply {
+                        put(MediaStore.Audio.Media.DISPLAY_NAME, call.argument<String>("name")!!)
+                        put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
+                        put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/Tunomize")
+                        put(MediaStore.Audio.Media.IS_PENDING, 1)
+                    }
+                    val uri = checkNotNull(contentResolver.insert(
+                        MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values))
+                    try {
+                        checkNotNull(contentResolver.openOutputStream(uri)).use { output ->
+                            source.inputStream().use { it.copyTo(output) }
+                        }
+                        values.clear()
+                        values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+                        check(contentResolver.update(uri, values, null, null) == 1)
+                        result.success(null)
+                    } catch (e: Exception) {
+                        contentResolver.delete(uri, null, null)
+                        throw e
+                    }
+                } catch (e: Exception) {
+                    result.error("publish", e.message, null)
+                }
+                return@setMethodCallHandler
+            }
             if (call.method != "names") {
                 result.notImplemented()
                 return@setMethodCallHandler

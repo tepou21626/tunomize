@@ -4,6 +4,7 @@ import 'package:tunomize/data/repositories/tracks_repository.dart';
 import 'duplicates.dart';
 import 'batch_editor.dart';
 import 'backup_screen.dart';
+import 'device_transfer_screen.dart';
 
 class LibraryTools extends StatelessWidget {
   const LibraryTools({super.key});
@@ -45,6 +46,12 @@ class LibraryTools extends StatelessWidget {
           children: [
             Text('Library tools', style: theme.textTheme.headlineSmall),
             const SizedBox(height: 14),
+            tool(
+              Icons.devices,
+              'Device transfer',
+              'Send or receive MP3s over HTTPS on your local network.',
+              const DeviceTransferScreen(),
+            ),
             tool(
               Icons.content_copy_rounded,
               'Duplicate finder',

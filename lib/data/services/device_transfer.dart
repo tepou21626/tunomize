@@ -1,0 +1,315 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math';
+import 'package:basic_utils/basic_utils.dart';
+import 'package:crypto/crypto.dart';
+import '../../domain/models/track.dart';
+
+String _digest(List<int> bytes) => sha256.convert(bytes).toString();
+String _secret() {
+  final random = Random.secure();
+  return base64Url.encode(List.generate(32, (_) => random.nextInt(256)));
+}
+
+(String, String, String) _identity() {
+  final keys = CryptoUtils.generateRSAKeyPair(keySize: 2048);
+  final key = keys.privateKey as RSAPrivateKey;
+  final csr = X509Utils.generateRsaCsrPem(
+    {'CN': 'Tunomize'},
+    key,
+    keys.publicKey as RSAPublicKey,
+  );
+  final cert = X509Utils.generateSelfSignedCertificate(key, csr, 1);
+  final der = base64.decode(
+    const LineSplitter()
+        .convert(cert)
+        .where((s) => !s.startsWith('---'))
+        .join()
+        .trim(),
+  );
+  return (cert, CryptoUtils.encodeRSAPrivateKeyToPem(key), _digest(der));
+}
+
+class SharedSong {
+  final String hash, name;
+  final int size;
+  final String original;
+  const SharedSong(this.hash, this.name, this.size, this.original);
+  Map<String, Object> toJson() => {
+    'hash': hash,
+    'name': name,
+    'size': size,
+    'filename': original,
+  };
+  factory SharedSong.read(Map data) {
+    final song = SharedSong(
+      data['hash'] as String,
+      data['name'] as String,
+      data['size'] as int,
+      data['filename'] as String,
+    );
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(song.hash) ||
+        song.size <= 0 ||
+        song.name.length > 512 ||
+        song.original.length > 512) {
+      throw const FormatException('Invalid song');
+    }
+    return song;
+  }
+  String get filename {
+    var stem = original
+        .replaceFirst(RegExp(r'\.mp3$', caseSensitive: false), '')
+        .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
+        .trim();
+    if (stem.isEmpty ||
+        stem.startsWith('.') ||
+        RegExp(
+          r'^(con|prn|aux|nul|com[0-9]|lpt[0-9]) *(\.|$)',
+          caseSensitive: false,
+        ).hasMatch(stem)) {
+      stem = 'Track - $stem';
+    }
+    while (utf8.encode(stem).length > 220) {
+      stem = String.fromCharCodes(stem.runes.take(stem.runes.length - 1));
+    }
+    return '$stem.mp3';
+  }
+}
+
+class SongIndex {
+  final files = <String, File>{};
+  final songs = <SharedSong>[];
+  static Future<SongIndex> build(
+    List<Track> tracks,
+    void Function(int) progress,
+  ) async {
+    final index = SongIndex();
+    for (final (i, track) in tracks.indexed) {
+      progress(i);
+      final file = File(track.path);
+      if (!track.path.toLowerCase().endsWith('.mp3') || !await file.exists()) {
+        continue;
+      }
+      final size = await file.length();
+      if (size == 0) continue;
+      final hash = await _hash(file.path);
+      if (index.files.containsKey(hash)) continue;
+      index.files[hash] = file;
+      index.songs.add(
+        SharedSong(
+          hash,
+          String.fromCharCodes(
+            '${track.artist} - ${track.title}'.runes.take(256),
+          ),
+          size,
+          file.uri.pathSegments.last,
+        ),
+      );
+    }
+    return index;
+  }
+}
+
+Future<String> _hash(String path) => Isolate.run(
+  () async => (await sha256.bind(File(path).openRead()).first).toString(),
+);
+
+class TransferHost {
+  final HttpServer _server;
+  final String pin;
+  final SongIndex index;
+  final Future<bool> Function(String) approve;
+  final void Function(String) status;
+  String? _token;
+  bool _pending = false;
+  TransferHost._(this._server, this.pin, this.index, this.approve, this.status);
+  int get port => _server.port;
+  static Future<TransferHost> open(
+    InternetAddress address,
+    SongIndex index,
+    Future<bool> Function(String) approve,
+    void Function(String) status,
+  ) async {
+    final (cert, key, pin) = await Isolate.run(_identity);
+    final context = SecurityContext()
+      ..useCertificateChainBytes(utf8.encode(cert))
+      ..usePrivateKeyBytes(utf8.encode(key));
+    final server = await HttpServer.bindSecure(address, 0, context);
+    final host = TransferHost._(server, pin, index, approve, status);
+    server.idleTimeout = const Duration(seconds: 30);
+    server.listen(host._handle, onError: (Object _) {});
+    return host;
+  }
+
+  Future<void> close() async {
+    await _server.close(force: true);
+  }
+
+  Future<void> _handle(HttpRequest request) async {
+    final response = request.response;
+    try {
+      final token = request.headers.value('authorization');
+      final path = request.uri.path;
+      response.statusCode = 403;
+      if (request.method != 'GET' ||
+          token == null ||
+          !RegExp(r'^Bearer [a-zA-Z0-9_-]{43}=$').hasMatch(token)) {
+        return;
+      }
+      if (path == '/v1/library' && _token == null && !_pending) {
+        _pending = true;
+        try {
+          if (await approve(_code(token))) _token = token;
+        } finally {
+          _pending = false;
+        }
+      }
+      if (token != _token) return;
+      if (path == '/v1/library') {
+        response.statusCode = 200;
+        response.headers.contentType = ContentType.json;
+        response.add(utf8.encode(jsonEncode(index.songs)));
+        status('Connected. Waiting for selection...');
+      } else if (path.startsWith('/v1/song/')) {
+        final file = index.files[path.substring(9)];
+        if (file == null) return;
+        response.contentLength = await file.length();
+        response.statusCode = 200;
+        status('Sending ${file.uri.pathSegments.last}');
+        await response.addStream(file.openRead());
+      } else if (path == '/v1/done') {
+        response.statusCode = 200;
+        status('Transfer complete.');
+        await response.close();
+        await close();
+        return;
+      }
+    } catch (_) {
+      status('Connection interrupted.');
+    } finally {
+      try {
+        await response.close();
+      } catch (_) {}
+    }
+  }
+}
+
+String _code(String token) =>
+    _digest(utf8.encode(token)).substring(0, 8).toUpperCase();
+
+class TransferClient {
+  final HttpClient _http = HttpClient(context: SecurityContext());
+  final String _token = 'Bearer ${_secret()}';
+  final String address;
+  String get code => _code(_token);
+  TransferClient(this.address, String pin) {
+    final parts = address.split(':');
+    if (parts.length != 2 ||
+        InternetAddress.tryParse(parts.first)?.type !=
+            InternetAddressType.IPv4 ||
+        (int.tryParse(parts.last) ?? 0) < 1 ||
+        int.parse(parts.last) > 65535 ||
+        !RegExp(r'^(?:[a-f0-9]{16}|[a-f0-9]{64})$').hasMatch(pin)) {
+      throw const FormatException('Check the address and fingerprint.');
+    }
+    _http.findProxy = (_) => 'DIRECT';
+    _http.connectionTimeout = const Duration(seconds: 12);
+    _http.badCertificateCallback = (cert, host, port) =>
+        _digest(cert.der).startsWith(pin);
+  }
+  void close() => _http.close(force: true);
+  Future<HttpClientResponse> _get(String path) async {
+    final request = await _http.getUrl(Uri.parse('https://$address/v1/$path'));
+    request.followRedirects = false;
+    request.headers.set('authorization', _token);
+    final response = await request.close().timeout(const Duration(minutes: 2));
+    if (response.statusCode != 200) {
+      throw const HttpException('Transfer declined or unavailable.');
+    }
+    return response;
+  }
+
+  Future<List<SharedSong>> library() async {
+    final response = await _get('library');
+    final buffer = BytesBuilder(copy: false);
+    await for (final bytes in response.timeout(const Duration(seconds: 30))) {
+      if (buffer.length + bytes.length > 32 * 1024 * 1024) {
+        throw const FormatException('Library too large');
+      }
+      buffer.add(bytes);
+    }
+    final list = jsonDecode(utf8.decode(buffer.takeBytes())) as List;
+    final seen = <String>{};
+    return list
+        .map((e) => SharedSong.read(e as Map))
+        .where((song) => seen.add(song.hash))
+        .toList();
+  }
+
+  Future<void> done() async {
+    await (await _get('done')).drain<void>();
+  }
+
+  Future<void> receive(
+    SharedSong song,
+    Directory temp,
+    FutureOr<void> Function(int) progress,
+    Future<void> Function(File) publish,
+  ) async {
+    final response = await _get('song/${song.hash}');
+    if (response.contentLength != song.size) {
+      throw const FormatException('File size changed');
+    }
+    final dir = await temp.createTemp('tunomize-');
+    try {
+      final file = File('${dir.path}/song.part');
+      var count = 0;
+      final sink = await file.open(mode: FileMode.write);
+      try {
+        await for (final chunk in response.timeout(
+          const Duration(seconds: 30),
+        )) {
+          count += chunk.length;
+          await progress(count);
+          await sink.writeFrom(chunk);
+        }
+      } finally {
+        await sink.close();
+      }
+      if (count != song.size || await _hash(file.path) != song.hash) {
+        throw const FormatException('Song failed verification');
+      }
+      await publish(file);
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  }
+}
+
+Future<void> saveSong(File source, Directory folder, SharedSong song) async {
+  await folder.create(recursive: true);
+  var i = 0;
+  while (true) {
+    final suffix = i == 0 ? '' : ' ($i)';
+    final dest = File(
+      '${folder.path}${Platform.pathSeparator}${song.filename.substring(0, song.filename.length - 4)}$suffix.mp3',
+    );
+    try {
+      await dest.create(exclusive: true);
+    } on FileSystemException {
+      if (!await dest.exists()) rethrow;
+      i++;
+      continue;
+    }
+    try {
+      await source.rename(dest.path);
+    } catch (_) {
+      await dest.delete();
+      rethrow;
+    }
+    return;
+  }
+}

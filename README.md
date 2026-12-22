@@ -8,6 +8,17 @@ A local music player for Android and Windows, built with Flutter. Browse songs, 
 
 The screenshots show Flutter widgets populated with sample tracks.
 
+## Transfer music between devices
+
+Connect both devices to the same local network or hotspot. Keep Tunomize open on both devices and go to **Library tools → Device transfer**.
+
+1. Choose **Send music** on either device. Select songs individually, search by album or artist, or add songs from a playlist. With an empty search, **Select results** selects the whole library.
+2. Choose the sender's local network address and tap **Share**. On Windows, allow incoming connections on your private network if prompted.
+3. Choose **Receive music** on the other device. Scan the QR code on Android, or enter the displayed address including the port and the certificate fingerprint. Approve the request on the sender only if the codes match.
+4. Review the missing songs and start the transfer. Files go into **Music/Tunomize**. To copy in the other direction, start a new session with the roles reversed.
+
+Tunomize streams MP3s directly over HTTPS. It compares SHA-256 hashes, skips identical files and keeps both copies when different files share a name. If a connection drops, reconnect and repeat the selection. Completed files stay on disk and the interrupted song starts over. Playlist membership, playback state and deletions stay local.
+
 ## Set up a development environment
 
 Install [Flutter](https://docs.flutter.dev/get-started/install) and [Git LFS](https://git-lfs.com/). CI uses Flutter 3.50.3. Choose a target before running the app.
