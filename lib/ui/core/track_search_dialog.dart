@@ -13,7 +13,7 @@ extension on _TrackSearchField {
     _TrackSearchField.title => 'Song',
     _TrackSearchField.artist => 'Artist',
     _TrackSearchField.album => 'Album',
-    _TrackSearchField.genre => 'Genre',
+    _TrackSearchField.genre => 'Genres & Tags',
     _TrackSearchField.year => 'Year',
   };
 }
@@ -51,7 +51,9 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
       _TrackSearchField.title: [track.title],
       _TrackSearchField.artist: [track.artist],
       _TrackSearchField.album: [track.album ?? ''],
-      _TrackSearchField.genre: track.genres ?? const [],
+      _TrackSearchField.genre: (track.genres ?? const <String>[]).followedBy(
+        track.tags,
+      ),
       _TrackSearchField.year: [track.year?.year.toString() ?? ''],
     };
     return _selectedFields.any(

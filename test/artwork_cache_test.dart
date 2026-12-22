@@ -80,7 +80,22 @@ void main() {
       );
       await repo.initialized;
       expect(repo.tracks, hasLength(3));
+      final tagged = repo.tracks.singleWhere((track) => track.title == 'one');
+      await repo.editTags(tagged, ['Jazz', 'Rock']);
+      expect(await repo.deleteTag('ROCK'), 0);
+      expect(tagged.tags, ['Jazz']);
+      expect(tagged.genres, contains('Rock'));
+      expect(files.loadTrackDataFromPath(tagged.path).genres, contains('Rock'));
       expect(await repo.deleteGenre('jazz'), isEmpty);
+      expect(tagged.tags, ['Jazz']);
+      expect(
+        (await db.query(
+          'tracks',
+          where: 'path=?',
+          whereArgs: [tagged.path],
+        )).single['tags'],
+        jsonEncode(['Jazz']),
+      );
       for (final track in repo.tracks) {
         final expected = switch (track.title) {
           'one' => ['Rock'],

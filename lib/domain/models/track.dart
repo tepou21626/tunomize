@@ -10,6 +10,15 @@ class Track {
 
   int get albumDisc => discNumber ?? 1;
   List<String>? genres;
+  List<String> tags;
+  static List<String> parseTags(String text) {
+    final seen = <String>{};
+    return [
+      for (final name in text.split(',').map((s) => s.trim()))
+        if (name.isNotEmpty && seen.add(name.toLowerCase())) name,
+    ];
+  }
+
   int artworkRevision;
   int playCount;
   final DateTime addedAt;
@@ -24,6 +33,7 @@ class Track {
     this.trackNumber,
     this.discNumber,
     this.genres,
+    this.tags = const [],
     this.playCount = 0,
     this.artworkRevision = 0,
     DateTime? addedAt,
@@ -39,6 +49,7 @@ class Track {
       year: year,
       trackNumber: trackNumber,
       discNumber: discNumber,
+      tags: tags.toList(),
       genres: genres == null ? null : List<String>.from(genres!),
       playCount: playCount,
       artworkRevision: artworkRevision,
@@ -57,6 +68,7 @@ class Track {
     trackNumber = track.trackNumber;
     discNumber = track.discNumber;
     genres = track.genres;
+    tags = track.tags.toList();
     playCount = track.playCount;
   }
 }

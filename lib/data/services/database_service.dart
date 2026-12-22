@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, listEquals;
 import 'package:sqflite/sqflite.dart' as native;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tunomize/domain/models/album_dto.dart';
@@ -35,9 +35,12 @@ class DatabaseService {
     return factory.openDatabase(
       '$directory${Platform.pathSeparator}tunomize.db',
       options: OpenDatabaseOptions(
-        version: 12,
+        version: 13,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 13) {
+            await db.execute('ALTER TABLE tracks ADD COLUMN tags TEXT');
+          }
           if (oldVersion < 2) {
             await db.execute(SqlUtils.SQL_COMMAND_MIGRATE_TRACKS_V2);
             await db.execute(
@@ -343,7 +346,7 @@ class DatabaseService {
     final db = await database;
     return db.rawQuery(
       '''
-      SELECT tracks.id, tracks.path, tracks.modifiedAt, tracks.addedAt, tracks.inLibrary,
+      SELECT tracks.*,
              trackMetadata.title, trackMetadata.artistName,
              trackMetadata.albumName, trackMetadata.year,
              trackMetadata.trackNumber, trackMetadata.discNumber,
@@ -732,6 +735,16 @@ class DatabaseService {
 
   // ---------------- TRACK EDITION ----------------
 
+  Future<void> updateTags(String path, List<String> tags) async {
+    final count = await (await database).update(
+      'tracks',
+      {'tags': jsonEncode(tags)},
+      where: 'path = ?',
+      whereArgs: [path],
+    );
+    if (count != 1) throw StateError('Missing track for $path');
+  }
+
   Future<void> updateTrackGenres(String path, List<String> genres) async {
     final db = await database;
     final count = await db.update(
@@ -753,6 +766,14 @@ class DatabaseService {
           whereArgs: [oldTrack.path],
         );
         if (rows.isEmpty) throw StateError('Track no longer in library');
+        if (!listEquals(oldTrack.tags, newTrack.tags)) {
+          await db.update(
+            'tracks',
+            {'tags': jsonEncode(newTrack.tags)},
+            where: 'id=?',
+            whereArgs: [rows.single['id']],
+          );
+        }
         await db.insert(SqlUtils.SQL_TABLE_ARTISTS, {
           'name': newTrack.artist.trim(),
         }, conflictAlgorithm: ConflictAlgorithm.ignore);

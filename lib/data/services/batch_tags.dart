@@ -7,10 +7,20 @@ import 'package:tunomize/domain/models/track.dart';
 import 'database_service.dart';
 
 class TagChanges {
-  const TagChanges({this.artist, this.album, this.year, this.genres});
+  const TagChanges({
+    this.artist,
+    this.album,
+    this.year,
+    this.genres,
+    this.tags,
+  });
   final String? artist, album;
   final int? year;
-  final List<String>? genres;
+  final List<String>? genres, tags;
+  bool get libraryOnly =>
+      artist == null && album == null && year == null && genres == null;
+  List<String> merged(Track song) =>
+      Track.parseTags([...song.tags, ...?tags].join(','));
 
   Track apply(Track source) {
     final track = source.clone();
@@ -18,10 +28,13 @@ class TagChanges {
     if (album != null) track.album = album;
     if (year != null) track.year = DateTime(year!);
     if (genres != null) track.genres = genres!.toList();
+    if (tags != null) track.tags = merged(source);
     return track;
   }
 
   List<String> describe(Track song) => [
+    if (tags != null && !listEquals(song.tags, merged(song)))
+      'Tags: ${song.tags.join(", ")} → ${merged(song).join(", ")}',
     if (artist != null && song.artist != artist)
       'Artist: ${song.artist} → $artist',
     if (album != null && song.album != album)
@@ -68,6 +81,12 @@ Future<void> saveBatchTags(
   Track track,
   TagChanges changes,
 ) async {
+  if (changes.libraryOnly) {
+    final tags = changes.merged(track);
+    await database.updateTags(track.path, tags);
+    track.tags = tags;
+    return;
+  }
   final original = File(track.path);
   final before = await original.stat();
   final dir = await original.parent.createTemp('.tunomize-');

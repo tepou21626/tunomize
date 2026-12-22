@@ -88,6 +88,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(library.tracks.first.album, 'Low Tide');
       expect(find.text('Edit selected (3)'), findsOneWidget);
+      await tester.tap(find.text('Add tags'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Genres'), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Add tags'),
+        'Ambient',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Review changes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Update 3 songs?'), findsOneWidget);
+      expect(find.text('Tags are saved in this library only.'), findsOneWidget);
     },
   );
   testWidgets('song actions use buttons instead of horizontal swipes', (

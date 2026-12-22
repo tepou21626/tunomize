@@ -24,7 +24,13 @@ class CollectionScreen extends StatelessWidget {
               Tab(icon: Icon(Icons.music_note_rounded), text: 'Songs'),
               Tab(icon: Icon(Icons.person_rounded), text: 'Artists'),
               Tab(icon: Icon(Icons.album_rounded), text: 'Albums'),
-              Tab(icon: Icon(Icons.category_rounded), text: 'Genres'),
+              Tab(
+                icon: Icon(Icons.category_rounded),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Genres & Tags'),
+                ),
+              ),
             ],
           ),
         ),

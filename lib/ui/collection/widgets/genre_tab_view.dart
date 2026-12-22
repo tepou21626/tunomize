@@ -5,8 +5,19 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'track_list_view.dart';
 
+enum _Kind {
+  genre,
+  tag;
+
+  List<String> labelsFor(Track track) =>
+      this == _Kind.tag ? track.tags : track.genres ?? const [];
+}
+
+typedef _Choice = (_Kind, String);
+
 class GenreTabView extends StatefulWidget {
   const GenreTabView({super.key, this.initialGenre});
+
   final String? initialGenre;
 
   @override
@@ -15,19 +26,23 @@ class GenreTabView extends StatefulWidget {
 
 class _GenreTabViewState extends State<GenreTabView>
     with AutomaticKeepAliveClientMixin {
-  late final _selected = <String>{
-    if (widget.initialGenre case final name?) name.trim().toLowerCase(),
+  late final _selected = <_Choice>{
+    if (widget.initialGenre case final name?)
+      (_Kind.genre, name.trim().toLowerCase()),
   };
+  final _collapsed = <_Kind>{};
   bool _all = false;
   String _query = '';
-  Future<void> _delete(CollectionViewModel library, String name) async {
+  Future<void> _delete(
+    CollectionViewModel library,
+    _Kind kind,
+    String name,
+  ) async {
     final count = library.tracks
         .where(
-          (track) =>
-              track.genres?.any(
-                (tag) => tag.trim().toLowerCase() == name.toLowerCase(),
-              ) ??
-              false,
+          (track) => kind
+              .labelsFor(track)
+              .any((tag) => tag.trim().toLowerCase() == name.toLowerCase()),
         )
         .length;
     var saving = false;
@@ -38,18 +53,20 @@ class _GenreTabViewState extends State<GenreTabView>
         builder: (context, update) => PopScope(
           canPop: !saving,
           child: AlertDialog(
-            title: Text('Delete "$name"?'),
+            title: Text('Delete ${kind.name} "$name"?'),
             content: saving
-                ? const Column(
+                ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('Updating song tags...'),
+                      Text('Removing ${kind.name}...'),
                       SizedBox(height: 16),
                       LinearProgressIndicator(),
                     ],
                   )
                 : Text(
-                    'Remove this genre from $count ${count == 1 ? "song" : "songs"} and update the MP3 tags? All songs and other genres will be kept.',
+                    kind == _Kind.tag
+                        ? 'Remove this tag from $count ${count == 1 ? "song" : "songs"}? Genres, other tags and audio files will stay unchanged.'
+                        : 'Remove this genre from $count ${count == 1 ? "song" : "songs"} and update the MP3 tags? All songs, library tags and other genres will be kept.',
                   ),
             actions: saving
                 ? []
@@ -68,13 +85,15 @@ class _GenreTabViewState extends State<GenreTabView>
                         update(() => saving = true);
                         int result;
                         try {
-                          result = await library.deleteGenre(name);
+                          result = kind == _Kind.tag
+                              ? await library.deleteTag(name)
+                              : await library.deleteGenre(name);
                         } catch (_) {
                           result = -1;
                         }
                         if (dialog.mounted) Navigator.pop(dialog, result);
                       },
-                      child: const Text('Delete genre'),
+                      child: Text('Delete ${kind.name}'),
                     ),
                   ],
           ),
@@ -83,7 +102,7 @@ class _GenreTabViewState extends State<GenreTabView>
     );
     if (!mounted || failures == null) return;
     final message = switch (failures) {
-      0 => 'Removed "$name" from all songs.',
+      0 => 'Removed ${kind.name} "$name" from all songs.',
       -1 =>
         'Could not finish updating "$name". Rescan your library and try again.',
       _ =>
@@ -110,38 +129,123 @@ class _GenreTabViewState extends State<GenreTabView>
     super.build(context);
     final library = context.watch<CollectionViewModel>();
     final tracks = library.tracks;
-    final names = <String, String>{};
+    final names = <_Choice, String>{};
     for (final track in tracks) {
-      for (final genre in track.genres ?? const <String>[]) {
-        final name = genre.trim();
-        if (name.isNotEmpty) names.putIfAbsent(name.toLowerCase(), () => name);
+      for (final kind in _Kind.values) {
+        for (final raw in kind.labelsFor(track)) {
+          final name = raw.trim();
+          if (name.isNotEmpty) {
+            names.putIfAbsent((kind, name.toLowerCase()), () => name);
+          }
+        }
       }
     }
     _selected.retainAll(names.keys);
-    final visible = names.keys.where((key) => key.contains(_query)).toList()
-      ..sort();
     final matches = _selected.isEmpty
         ? <Track>[]
         : tracks.where((track) {
-            final tags = track.genres;
-            if (tags == null) return false;
-            final keys = tags.map((tag) => tag.trim().toLowerCase());
-            return _all
-                ? _selected.every(keys.contains)
-                : keys.any(_selected.contains);
+            bool has(_Choice choice) => choice.$1
+                .labelsFor(track)
+                .any((s) => s.trim().toLowerCase() == choice.$2);
+            return _all ? _selected.every(has) : _selected.any(has);
           }).toList();
 
     final colors = Theme.of(context).colorScheme;
+    Iterable<Widget> section(_Kind kind) sync* {
+      final visible =
+          names.keys
+              .where((key) => key.$1 == kind && key.$2.contains(_query))
+              .toList()
+            ..sort((a, b) => a.$2.compareTo(b.$2));
+      final title = kind == _Kind.genre ? 'Genres' : 'Tags';
+      final collapsed = _collapsed.contains(kind);
+      yield SliverToBoxAdapter(
+        child: InkWell(
+          onTap: () => setState(() {
+            if (collapsed) {
+              _collapsed.remove(kind);
+            } else {
+              _collapsed.add(kind);
+            }
+          }),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Row(
+              children: [
+                Icon(
+                  kind == _Kind.genre
+                      ? Icons.category_rounded
+                      : Icons.label_rounded,
+                  size: 18,
+                  color: colors.primary,
+                ),
+                const SizedBox(width: 8),
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                const Spacer(),
+                Text(
+                  '${visible.length}',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                Icon(collapsed ? Icons.expand_more : Icons.expand_less),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (collapsed) return;
+      if (visible.isEmpty) {
+        yield SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Text(
+              _query.isEmpty
+                  ? 'No ${kind.name}s in your library'
+                  : 'No ${kind.name}s found',
+            ),
+          ),
+        );
+      } else {
+        yield SliverList.builder(
+          itemCount: visible.length,
+          itemBuilder: (context, index) {
+            final key = visible[index];
+            final checked = _selected.contains(key);
+            return CheckboxListTile(
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(names[key]!),
+              secondary: IconButton(
+                tooltip: 'Delete ${kind.name} ${names[key]}',
+                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                onPressed: () => _delete(library, kind, names[key]!),
+              ),
+              selected: checked,
+              value: checked,
+              onChanged: (value) => setState(() {
+                if (value == true) {
+                  _selected.add(key);
+                } else {
+                  _selected.remove(key);
+                }
+              }),
+            );
+          },
+        );
+      }
+    }
+
     final picker = Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: TextField(
             controller: _search,
-            onChanged: (text) =>
-                setState(() => _query = text.trim().toLowerCase()),
+            onChanged: (text) => setState(() {
+              _query = text.trim().toLowerCase();
+              _collapsed.clear();
+            }),
             decoration: InputDecoration(
-              hintText: 'Search genres',
+              hintText: 'Search genres and tags',
               isDense: true,
               filled: true,
               fillColor: colors.surfaceContainerHighest.withValues(alpha: .55),
@@ -168,44 +272,10 @@ class _GenreTabViewState extends State<GenreTabView>
           ),
         ),
         Expanded(
-          child: visible.isEmpty
-              ? Center(
-                  child: Text(
-                    names.isEmpty
-                        ? 'No genres in your library'
-                        : 'No genres found',
-                  ),
-                )
-              : ListView.builder(
-                  primary: false,
-                  itemCount: visible.length,
-                  itemBuilder: (context, index) {
-                    final key = visible[index];
-                    final checked = _selected.contains(key);
-                    return CheckboxListTile(
-                      dense: true,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(names[key]!),
-                      secondary: IconButton(
-                        tooltip: 'Delete ${names[key]}',
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          size: 20,
-                        ),
-                        onPressed: () => _delete(library, names[key]!),
-                      ),
-                      selected: checked,
-                      value: checked,
-                      onChanged: (value) => setState(() {
-                        if (value == true) {
-                          _selected.add(key);
-                        } else {
-                          _selected.remove(key);
-                        }
-                      }),
-                    );
-                  },
-                ),
+          child: CustomScrollView(
+            primary: false,
+            slivers: [for (final kind in _Kind.values) ...section(kind)],
+          ),
         ),
       ],
     );
@@ -217,16 +287,16 @@ class _GenreTabViewState extends State<GenreTabView>
             children: [
               SegmentedButton<bool>(
                 showSelectedIcon: false,
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: false,
                     label: Text('OR'),
-                    tooltip: 'Match any selected genre',
+                    tooltip: 'Match any selected genre or tag',
                   ),
                   ButtonSegment(
                     value: true,
                     label: Text('AND'),
-                    tooltip: 'Match every selected genre',
+                    tooltip: 'Match every selected genre or tag',
                   ),
                 ],
                 selected: {_all},
@@ -253,8 +323,8 @@ class _GenreTabViewState extends State<GenreTabView>
               ? Center(
                   child: Text(
                     _selected.isEmpty
-                        ? 'Select genres to see songs'
-                        : 'No songs match these genres',
+                        ? 'Select genres or tags to see songs'
+                        : 'No songs match these filters',
                   ),
                 )
               : TrackListView(source: matches),
@@ -272,7 +342,7 @@ class _GenreTabViewState extends State<GenreTabView>
               spacing: 12,
               children: [
                 SizedBox(
-                  height: (size.maxHeight * .42).clamp(64.0, 240.0),
+                  height: (size.maxHeight * .48).clamp(64.0, 310.0),
                   child: genresCard,
                 ),
                 Expanded(child: songsCard),

@@ -116,6 +116,7 @@ void main() {
         artist: 'Artist',
         duration: Duration.zero,
         genres: genres,
+        tags: title == 'First' ? ['Focus', 'Rock'] : [],
       );
       final library = _Library()
         ..tracks.addAll([
@@ -135,18 +136,18 @@ void main() {
       );
       final rows = find.byType(TrackListItemWidget);
       expect(rows, findsNothing);
-      expect(find.byType(CheckboxListTile), findsNWidgets(2));
+      expect(find.byType(CheckboxListTile), findsNWidgets(4));
       Future<void> tap(String text) async {
         await tester.tap(find.text(text));
         await tester.pumpAndSettle();
       }
 
-      await tester.tap(find.byTooltip('Delete Jazz'));
+      await tester.tap(find.byTooltip('Delete genre Jazz'));
       await tester.pumpAndSettle();
       expect(find.textContaining('from 2 songs'), findsOneWidget);
       await tap('Cancel');
       expect(library.removed, isNull);
-      await tester.tap(find.byTooltip('Delete Jazz'));
+      await tester.tap(find.byTooltip('Delete genre Jazz'));
       await tester.pumpAndSettle();
       await tap('Delete genre');
       expect(library.removed, 'Jazz');
@@ -155,7 +156,8 @@ void main() {
       await tester.enterText(find.byType(TextField), 'RO');
       await tester.pumpAndSettle();
       expect(find.text('Jazz'), findsNothing);
-      await tap('Rock');
+      await tester.tap(find.text('Rock').first);
+      await tester.pumpAndSettle();
       expect(rows, findsNWidgets(3));
       await tap('AND');
       expect(rows, findsOneWidget);
@@ -167,6 +169,25 @@ void main() {
       await tap('OR');
       expect(rows, findsNWidgets(3));
       await tap('Clear (2)');
+      expect(rows, findsNothing);
+      await tester.enterText(find.byType(TextField), 'FO');
+      await tester.pumpAndSettle();
+      expect(find.text('Rock'), findsNothing);
+      expect(find.text('No genres found'), findsOneWidget);
+      await tap('Focus');
+      expect(find.text('First'), findsOneWidget);
+      expect(rows, findsOneWidget);
+      await tap('Clear (1)');
+      await tester.enterText(find.byType(TextField), 'rock');
+      await tester.pumpAndSettle();
+      expect(find.text('Rock'), findsNWidgets(2));
+      await tester.tap(find.text('Rock').last);
+      await tester.pumpAndSettle();
+      expect(find.text('First'), findsOneWidget);
+      await tester.tap(find.text('Rock').first);
+      await tester.pumpAndSettle();
+      expect(rows, findsNWidgets(3));
+      await tap('AND');
       expect(rows, findsNothing);
     });
   }

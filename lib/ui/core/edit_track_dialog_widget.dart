@@ -32,6 +32,12 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
         if (g.trim().isNotEmpty) g.trim().toLowerCase(): g.trim(),
   }.values.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
+  late final _tags = {
+    for (final t in context.read<CollectionViewModel>().tracks)
+      for (final g in t.tags)
+        if (g.trim().isNotEmpty) g.trim().toLowerCase(): g.trim(),
+  }.values.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
   Future<void> _delete(CollectionViewModel model) async {
     final ok = await confirmFileDeletion(context, widget.track);
     if (ok != true || !mounted) return;
@@ -77,9 +83,10 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
           original.trackNumber != _draft.trackNumber ||
           original.discNumber != _draft.discNumber ||
           !listEquals(original.genres, _draft.genres);
-      saved =
-          (!changed && _image == null) ||
-          await viewModel.editTrack(original, _draft, artwork: _image);
+      saved = (!changed && _image == null)
+          ? (listEquals(original.tags, _draft.tags) ||
+                await viewModel.editTags(original, _draft.tags))
+          : await viewModel.editTrack(original, _draft, artwork: _image);
       if (saved && _image != null) {
         await viewModel.saveArtwork(original, _image!);
       }
@@ -192,6 +199,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                       const SizedBox(height: 12),
                       TrackInfoWidget(
                         genreSuggestions: _genres,
+                        tagSuggestions: _tags,
                         track: _draft,
                         originalTrack: widget.track,
                         formKey: _formKey,

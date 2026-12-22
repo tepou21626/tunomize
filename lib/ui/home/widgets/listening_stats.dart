@@ -77,7 +77,11 @@ class _ListeningStatsState extends State<ListeningStats> {
     final names = <String, String>{};
     if (group != 0) {
       for (final t in songs) {
-        final tags = group == 1 ? [t.artist] : t.genres ?? const <String>[];
+        final tags = group == 1
+            ? [t.artist]
+            : group == 3
+            ? t.tags
+            : t.genres ?? const <String>[];
         final seen = <String>{};
         for (final tag in tags) {
           final key = tag.trim().toLowerCase();
@@ -225,6 +229,7 @@ class _ListeningStatsState extends State<ListeningStats> {
                     'Songs',
                     'Artists',
                     'Genres',
+                    'Tags',
                   ].indexed)
                     ChoiceChip(
                       label: Text(label),
@@ -233,6 +238,8 @@ class _ListeningStatsState extends State<ListeningStats> {
                     ),
                 ],
               ),
+              if (group == 3)
+                const Text('Each tag on a song receives its plays.'),
               if (group == 2)
                 const Text('Each genre on a song receives its plays.'),
               if ((group == 0 ? songs.length : ranked.length) == 0)

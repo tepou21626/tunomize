@@ -70,6 +70,7 @@ class TracksRepository {
     final removed = <String>{};
     final inactiveCounts = <String, int>{};
     var cursor = 0;
+    final inactiveTags = <String, List<String>>{};
     while (true) {
       final rows = await _databaseService.getCachedTracks(afterId: cursor);
       if (rows.isEmpty) break;
@@ -78,6 +79,7 @@ class TracksRepository {
       for (final row in rows) {
         final path = row['path'] as String;
         if (row['inLibrary'] == 0) {
+          if (row['tags'] != null) inactiveTags[path] = _readTags(row);
           inactiveCounts[path] = row['playCount'] as int? ?? 0;
         } else if (directories.any((dir) => _isWithinDirectory(path, dir))) {
           visible.add(row);
@@ -149,6 +151,9 @@ class TracksRepository {
         records.add(item);
 
         final track = _trackFromMetadata(item);
+        track.tags = existingIndex == null
+            ? inactiveTags[file.path] ?? const []
+            : _tracks[existingIndex].tags;
         if (existingIndex == null) {
           indices[track.path] = _tracks.length;
           _tracks.add(track);
@@ -252,6 +257,7 @@ class TracksRepository {
     trackNumber: row['trackNumber'] as int?,
     discNumber: row['discNumber'] as int?,
     year: row['year'] == null ? null : DateTime((row['year'] as num).toInt()),
+    tags: _readTags(row),
     genres: row['genres'] == null
         ? null
         : (jsonDecode(row['genres'] as String) as List).cast<String>(),
@@ -264,6 +270,10 @@ class TracksRepository {
         ? null
         : DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
   }
+
+  List<String> _readTags(Map<String, Object?> row) => row['tags'] == null
+      ? const []
+      : (jsonDecode(row['tags'] as String) as List).cast<String>();
 
   Track _trackFromMetadata(Map<String, Object?> metadata) => Track(
     artworkRevision: _artPaths.contains(metadata['path']) ? 1 : 0,
@@ -315,6 +325,32 @@ class TracksRepository {
     bool res = _fileService.editTrackTitle(track.path, newTitle);
     if (res) track.title = newTitle;
     return res;
+  }
+
+  Future<int> deleteTag(String name) async {
+    await initialized;
+    final key = name.trim().toLowerCase();
+    var failures = 0;
+    for (final song in [..._tracks]) {
+      final remaining = song.tags.where((s) => s.toLowerCase() != key).toList();
+      if (remaining.length == song.tags.length) continue;
+      try {
+        await _databaseService.updateTags(song.path, remaining);
+        song.tags = remaining;
+      } catch (e) {
+        debugPrint('Could not remove tag: $e');
+        failures++;
+      }
+    }
+    _publishBatch();
+    return failures;
+  }
+
+  Future<bool> editTags(Track song, List<String> tags) async {
+    await _databaseService.updateTags(song.path, tags);
+    song.tags = tags.toList();
+    _publishBatch();
+    return true;
   }
 
   Future<List<Track>> deleteGenre(String name) async {

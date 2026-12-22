@@ -20,7 +20,8 @@ class _EditorState extends State<_Editor> {
   late final initial = widget.playlist?.rule ?? const SmartRule();
   late String name = widget.playlist?.name ?? '',
       artist = initial.artist,
-      genre = initial.genre;
+      genre = initial.genre,
+      tag = initial.tag;
   late int? from = initial.fromYear,
       to = initial.toYear,
       min = initial.minPlays,
@@ -35,6 +36,7 @@ class _EditorState extends State<_Editor> {
     final rule = SmartRule(
       artist: artist.trim(),
       genre: genre.trim(),
+      tag: tag.trim(),
       fromYear: from,
       toYear: to,
       minPlays: min,
@@ -114,6 +116,7 @@ class _EditorState extends State<_Editor> {
                 number('Max plays', max, (v) => max = v, digits: 8),
               ],
             ),
+            field('Tag', tag, (v) => tag = v),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Liked songs only'),

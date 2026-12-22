@@ -16,11 +16,11 @@ class _BatchEditorState extends State<BatchEditor> {
   String search = '';
   int done = 0, total = 0;
 
-  Future<void> edit(List<Track> tracks) async {
+  Future<void> edit(List<Track> tracks, {bool tagsOnly = false}) async {
     final library = context.read<CollectionViewModel>();
     final changes = await showDialog<TagChanges>(
       context: context,
-      builder: (_) => const _Fields(),
+      builder: (_) => tagsOnly ? const _AddTags() : const _Fields(),
     );
     if (changes == null || !mounted) return;
     final targets = tracks
@@ -28,22 +28,30 @@ class _BatchEditorState extends State<BatchEditor> {
         .toList();
     if (targets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('These songs already have those tags.')),
+        const SnackBar(
+          content: Text('These songs already match your changes.'),
+        ),
       );
       return;
     }
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Update ${targets.length} MP3 files?'),
+        title: Text(
+          changes.libraryOnly
+              ? 'Update ${targets.length} songs?'
+              : 'Update ${targets.length} MP3 files?',
+        ),
         content: SizedBox(
           width: 460,
           height: 340,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'These changes will be written to the original files. Only the fields below will change.',
+              Text(
+                changes.libraryOnly
+                    ? 'Tags are saved in this library only.'
+                    : 'Only the listed MP3 fields will change. Library tags stay unchanged.',
               ),
               const Divider(),
               Expanded(
@@ -91,7 +99,7 @@ class _BatchEditorState extends State<BatchEditor> {
         ..clear()
         ..addAll(failed.keys);
       final message =
-          'Updated ${targets.length - failed.length} of ${targets.length} files.';
+          'Updated ${targets.length - failed.length} of ${targets.length} songs.';
       if (failed.isEmpty) {
         ScaffoldMessenger.of(
           context,
@@ -138,6 +146,7 @@ class _BatchEditorState extends State<BatchEditor> {
             song.title,
             song.artist,
             song.album ?? '',
+            ...song.tags,
             ...song.genres ?? <String>[],
           ].any((v) => v.toLowerCase().contains(search)),
         )
@@ -172,7 +181,7 @@ class _BatchEditorState extends State<BatchEditor> {
                       child: TextField(
                         decoration: const InputDecoration(
                           prefixIcon: Icon(Icons.search),
-                          hintText: 'Song, artist, album or genre',
+                          hintText: 'Song, artist, album, genre or tag',
                         ),
                         onChanged: (value) =>
                             setState(() => search = value.trim().toLowerCase()),
@@ -238,10 +247,26 @@ class _BatchEditorState extends State<BatchEditor> {
                     ),
                     Padding(
                       padding: const EdgeInsets.all(12),
-                      child: FilledButton.icon(
-                        icon: const Icon(Icons.edit),
-                        onPressed: picked.isEmpty ? null : () => edit(picked),
-                        label: Text('Edit selected (${picked.length})'),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.label_outline),
+                            label: const Text('Add tags'),
+                            onPressed: picked.isEmpty
+                                ? null
+                                : () => edit(picked, tagsOnly: true),
+                          ),
+                          FilledButton.icon(
+                            icon: const Icon(Icons.edit),
+                            onPressed: picked.isEmpty
+                                ? null
+                                : () => edit(picked),
+                            label: Text('Edit selected (${picked.length})'),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -262,7 +287,7 @@ class _FieldsState extends State<_Fields> {
   String artist = '', album = '', year = '', genres = '';
   @override
   Widget build(BuildContext context) {
-    final tags = genres
+    final genreList = genres
         .split(',')
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
@@ -270,9 +295,9 @@ class _FieldsState extends State<_Fields> {
         .toList();
     final invalid = year.isNotEmpty && (int.tryParse(year) ?? 0) < 1;
     final empty =
-        artist.isEmpty && album.isEmpty && year.isEmpty && tags.isEmpty;
+        artist.isEmpty && album.isEmpty && year.isEmpty && genreList.isEmpty;
     return AlertDialog(
-      title: const Text('Edit tags'),
+      title: const Text('Edit MP3 metadata'),
       scrollable: true,
       content: SizedBox(
         width: 380,
@@ -326,9 +351,49 @@ class _FieldsState extends State<_Fields> {
                     artist: artist.isEmpty ? null : artist,
                     album: album.isEmpty ? null : album,
                     year: int.tryParse(year),
-                    genres: tags.isEmpty ? null : tags,
+
+                    genres: genreList.isEmpty ? null : genreList,
                   ),
                 ),
+          child: const Text('Review changes'),
+        ),
+      ],
+    );
+  }
+}
+
+class _AddTags extends StatefulWidget {
+  const _AddTags();
+  @override
+  State<_AddTags> createState() => _AddTagsState();
+}
+
+class _AddTagsState extends State<_AddTags> {
+  String labels = '';
+  @override
+  Widget build(BuildContext context) {
+    final additions = Track.parseTags(labels);
+    return AlertDialog(
+      title: const Text('Add library tags'),
+      scrollable: true,
+      content: TextField(
+        decoration: const InputDecoration(
+          labelText: 'Add tags',
+          hintText: 'Workout, Road trip',
+          helperText: 'Keeps existing tags. Library only',
+        ),
+        onChanged: (s) => setState(() => labels = s),
+      ),
+
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: additions.isEmpty
+              ? null
+              : () => Navigator.pop(context, TagChanges(tags: additions)),
           child: const Text('Review changes'),
         ),
       ],

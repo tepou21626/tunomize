@@ -13,13 +13,14 @@ class TrackInfoWidget extends StatefulWidget {
     required this.albumSuggestions,
     this.albumByName,
     this.genreSuggestions = const [],
+    this.tagSuggestions = const [],
   });
 
   final Track track;
   final Track originalTrack;
   final GlobalKey<FormState> formKey;
   final List<String> artistSuggestions;
-  final List<String> albumSuggestions, genreSuggestions;
+  final List<String> albumSuggestions, genreSuggestions, tagSuggestions;
   final Album? Function(String)? albumByName;
 
   @override
@@ -30,6 +31,10 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   late final TextEditingController _titleController;
   late final TextEditingController _yearController;
   late final TextEditingController _genresController;
+  late final _tagsController = TextEditingController(
+    text: widget.track.tags.join(', '),
+  );
+  final _tagScroll = ScrollController();
   final _scroll = ScrollController();
 
   @override
@@ -50,6 +55,8 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
     _yearController.dispose();
     _genresController.dispose();
     _scroll.dispose();
+    _tagsController.dispose();
+    _tagScroll.dispose();
     super.dispose();
   }
 
@@ -58,14 +65,6 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
     final added = widget.track.addedAt.toLocal();
     final name = widget.track.album;
     final album = name == null ? null : widget.albumByName?.call(name);
-    final existing = {
-      for (final g in widget.track.genres ?? const <String>[])
-        g.trim().toLowerCase(),
-    };
-    final missing = [
-      for (final genre in album?.genres ?? const <String>[])
-        if (!existing.contains(genre.toLowerCase())) genre,
-    ];
     final date = MaterialLocalizations.of(context).formatShortDate(added);
     final time = TimeOfDay.fromDateTime(added).format(context);
     return Form(
@@ -131,76 +130,9 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
             },
           ),
           const SizedBox(height: 14),
-          _field(
-            controller: _genresController,
-            label: 'Genres',
-            hint: 'Separate genres with commas',
-            icon: Icons.local_offer_rounded,
-            isChanged: !_sameGenres(
-              widget.track.genres,
-              widget.originalTrack.genres,
-            ),
-            onChanged: (value) => setState(() {
-              final genres = value
-                  .split(',')
-                  .map((genre) => genre.trim())
-                  .where((genre) => genre.isNotEmpty)
-                  .toList();
-              widget.track.genres = genres.isEmpty ? null : genres;
-            }),
-          ),
+          ..._labels(album, tags: false),
           const SizedBox(height: 14),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              icon: const Icon(Icons.album_outlined),
-              label: const Text('Inherit genres from album'),
-              onPressed: missing.isEmpty
-                  ? null
-                  : () => setState(() {
-                      final genres = [...?widget.track.genres, ...missing];
-                      widget.track.genres = genres;
-                      _genresController.text = genres.join(', ');
-                    }),
-            ),
-          ),
-          if (widget.genreSuggestions.isNotEmpty)
-            SizedBox(
-              height: 120,
-              child: Scrollbar(
-                controller: _scroll,
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  primary: false,
-                  child: Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final genre in widget.genreSuggestions)
-                        FilterChip(
-                          mouseCursor: windowsClickCursor,
-                          label: Text(genre),
-                          selected:
-                              widget.track.genres?.any(
-                                (g) => g.toLowerCase() == genre.toLowerCase(),
-                              ) ??
-                              false,
-                          onSelected: (selected) => setState(() {
-                            final values = [...?widget.track.genres]
-                              ..removeWhere(
-                                (g) => g.toLowerCase() == genre.toLowerCase(),
-                              );
-                            if (selected) values.add(genre);
-                            widget.track.genres = values.isEmpty
-                                ? null
-                                : values;
-                            _genresController.text = values.join(', ');
-                          }),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          ..._labels(album, tags: true),
           const SizedBox(height: 10),
           _detail(
             Icons.schedule_rounded,
@@ -407,6 +339,106 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
 
   String _formatDuration(Duration duration) =>
       '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  List<Widget> _labels(Album? album, {required bool tags}) {
+    final controller = tags ? _tagsController : _genresController;
+    final scroll = tags ? _tagScroll : _scroll;
+    final suggestions = tags ? widget.tagSuggestions : widget.genreSuggestions;
+    final current = tags ? widget.track.tags : widget.track.genres;
+    void setValues(List<String> values) {
+      if (tags) {
+        widget.track.tags = values;
+      } else {
+        widget.track.genres = values.isEmpty ? null : values;
+      }
+    }
+
+    final existing = {
+      for (final g in current ?? const <String>[]) g.trim().toLowerCase(),
+    };
+    final missing = [
+      for (final genre
+          in (tags ? album?.tags : album?.genres) ?? const <String>[])
+        if (!existing.contains(genre.toLowerCase())) genre,
+    ];
+    return [
+      _field(
+        controller: controller,
+        label: tags ? 'Tags' : 'Genres',
+        hint: tags
+            ? 'Library only. Separate tags with commas'
+            : 'Separate genres with commas',
+        icon: tags ? Icons.label_rounded : Icons.local_offer_rounded,
+        isChanged: !_sameGenres(
+          current,
+          tags ? widget.originalTrack.tags : widget.originalTrack.genres,
+        ),
+        onChanged: (value) => setState(() {
+          setValues(
+            tags
+                ? Track.parseTags(value)
+                : value
+                      .split(',')
+                      .map((s) => s.trim())
+                      .where((s) => s.isNotEmpty)
+                      .toList(),
+          );
+        }),
+      ),
+      const SizedBox(height: 14),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          icon: const Icon(Icons.album_outlined),
+          label: Text(
+            tags ? 'Inherit tags from album' : 'Inherit genres from album',
+          ),
+          onPressed: missing.isEmpty
+              ? null
+              : () => setState(() {
+                  final genres = [...?current, ...missing];
+                  setValues(genres);
+                  controller.text = genres.join(', ');
+                }),
+        ),
+      ),
+      if (suggestions.isNotEmpty)
+        SizedBox(
+          height: 120,
+          child: Scrollbar(
+            controller: scroll,
+            child: SingleChildScrollView(
+              controller: scroll,
+              primary: false,
+              child: Wrap(
+                spacing: 6,
+                children: [
+                  for (final genre in suggestions)
+                    FilterChip(
+                      mouseCursor: windowsClickCursor,
+                      label: Text(genre),
+                      selected:
+                          current?.any(
+                            (g) => g.toLowerCase() == genre.toLowerCase(),
+                          ) ??
+                          false,
+                      onSelected: (selected) => setState(() {
+                        final values = [...?current]
+                          ..removeWhere(
+                            (g) => g.toLowerCase() == genre.toLowerCase(),
+                          );
+                        if (selected) values.add(genre);
+                        setValues(values);
+                        controller.text = values.join(', ');
+                      }),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
 
   bool _sameGenres(List<String>? left, List<String>? right) {
     if (identical(left, right)) return true;

@@ -31,6 +31,8 @@ class Album {
   final List<Track> songs;
   final Uint8List? image;
 
+  List<String> get tags =>
+      Track.parseTags(songs.expand((song) => song.tags).join(','));
   List<String> get genres {
     final seen = <String>{};
     return [

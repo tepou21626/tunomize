@@ -20,7 +20,7 @@ void main() {
     final album = Album(
       name: 'New',
       songs: [
-        song('A', [' Rock ', 'Pop']),
+        song('A', [' Rock ', 'Pop'])..tags = ['Focus', 'Drive'],
         song('B', ['pop', ' ', 'Soul']),
       ],
     );
@@ -64,6 +64,23 @@ void main() {
     expect(draft.genres, ['rock', 'Jazz', 'Pop', 'Soul']);
     expect(original.genres, ['rock', 'Jazz']);
     expect(find.text('rock, Jazz, Pop, Soul'), findsOneWidget);
+    final tags = find.byWidgetPredicate(
+      (w) =>
+          w is TextField && w.decoration?.labelText?.startsWith('Tags') == true,
+    );
+    await tester.ensureVisible(tags);
+    await tester.enterText(tags, ' focus, Night, FOCUS ');
+    await tester.pumpAndSettle();
+    final inherit = find.text('Inherit tags from album');
+    await tester.ensureVisible(inherit);
+    await tester.tap(inherit);
+    await tester.pumpAndSettle();
+    expect(draft.tags, ['focus', 'Night', 'Drive']);
+    expect(original.tags, isEmpty);
+    await tester.enterText(tags, '');
+    await tester.pumpAndSettle();
+    expect(draft.tags, isEmpty);
+    expect(draft.genres, ['rock', 'Jazz', 'Pop', 'Soul']);
     expect(enabled(), isFalse);
   });
 }

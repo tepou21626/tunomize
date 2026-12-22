@@ -5,13 +5,14 @@ class SmartRule {
   const SmartRule({
     this.artist = '',
     this.genre = '',
+    this.tag = '',
     this.fromYear,
     this.toYear,
     this.minPlays,
     this.maxPlays,
     this.liked = false,
   });
-  final String artist, genre;
+  final String artist, genre, tag;
   final int? fromYear, toYear, minPlays, maxPlays;
   final bool liked;
 
@@ -28,6 +29,10 @@ class SmartRule {
             false)) {
       return false;
     }
+    if (tag.isNotEmpty &&
+        !song.tags.any((s) => s.toLowerCase() == tag.trim().toLowerCase())) {
+      return false;
+    }
     final year = song.year?.year;
     if (fromYear != null && (year == null || year < fromYear!)) return false;
     if (toYear != null && (year == null || year > toYear!)) return false;
@@ -38,6 +43,7 @@ class SmartRule {
   String encode() => jsonEncode({
     'artist': artist,
     'genre': genre,
+    'tag': tag,
     'fromYear': fromYear,
     'toYear': toYear,
     'minPlays': minPlays,
@@ -48,6 +54,7 @@ class SmartRule {
     final map = jsonDecode(source) as Map<String, dynamic>;
     return SmartRule(
       artist: map['artist'] as String,
+      tag: map['tag'] as String? ?? '',
       genre: map['genre'] as String,
       fromYear: map['fromYear'] as int?,
       toYear: map['toYear'] as int?,

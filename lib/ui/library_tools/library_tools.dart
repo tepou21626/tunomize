@@ -61,7 +61,7 @@ class LibraryTools extends StatelessWidget {
             tool(
               Icons.edit_note_rounded,
               'Batch editor',
-              'Change the artist, album, year or genres of several songs.',
+              'Change the artist, album, year or genres, or add tags to several songs.',
               const BatchEditor(),
             ),
             tool(

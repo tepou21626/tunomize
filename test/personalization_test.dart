@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:tunomize/data/services/batch_tags.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -23,6 +24,49 @@ void main() {
     db = await service.database;
     addTearDown(db.close);
   });
+  test(
+    'personal tags survive metadata rescans and work without an audio file',
+    () async {
+      await service.createTables(db, 13);
+      final song = Track(
+        title: 'Song',
+        artist: 'Artist',
+        path: 'missing.mp3',
+        duration: Duration.zero,
+        genres: ['Rock'],
+      );
+      final record = {
+        'path': song.path,
+        'title': song.title,
+        'artist': song.artist,
+        'genres': song.genres,
+        'modifiedAt': 1,
+      };
+      await service.cacheTrackMetadataBatch([record]);
+      await saveBatchTags(
+        service,
+        song,
+        TagChanges(tags: Track.parseTags(' Focus, focus, ,Run ')),
+      );
+      await saveBatchTags(
+        service,
+        song,
+        const TagChanges(tags: ['run', 'Trip']),
+      );
+      expect(song.tags, ['Focus', 'Run', 'Trip']);
+      expect(song.genres, ['Rock']);
+      await service.cacheTrackMetadataBatch([record]);
+      expect(
+        (await service.getCachedTracks()).single['tags'],
+        '["Focus","Run","Trip"]',
+      );
+      final rule = SmartRule.decode(
+        const SmartRule(tag: 'focus', genre: 'Rock').encode(),
+      );
+      expect(rule.matches(song, (_) => false), isTrue);
+      expect(rule.matches(song.clone()..tags = [], (_) => false), isFalse);
+    },
+  );
   test('v11 migration preserves saved playlists and membership', () async {
     await db.execute(
       'CREATE TABLE playlists(id INTEGER PRIMARY KEY,name TEXT,image BLOB)',
