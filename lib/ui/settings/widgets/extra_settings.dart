@@ -21,18 +21,101 @@ import '../settings_view_model.dart';
 
 const channel = SettingsViewModel.channel;
 
-Widget choice(Option option, String title, List<String> labels) => ListTile(
-  title: Text(title),
-  trailing: DropdownButton<int>(
-    value: option.value,
-    items: [
-      for (final (index, label) in labels.indexed)
-        DropdownMenuItem(value: index, child: Text(label)),
-    ],
-    onChanged: (v) {
-      if (v != null) option.set(v);
-    },
-  ),
+Widget choice(Option option, String title, List<String> labels) => Builder(
+  builder: (context) {
+    final colors = Theme.of(context).colorScheme;
+    final selected = option.value;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.bodyLarge),
+            MenuAnchor(
+              alignmentOffset: const Offset(0, 4),
+              style: MenuStyle(
+                padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+              ),
+              menuChildren: [
+                for (final (index, label) in labels.indexed)
+                  MenuItemButton(
+                    style: MenuItemButton.styleFrom(
+                      minimumSize: const Size(152, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      backgroundColor: index == selected
+                          ? colors.secondaryContainer
+                          : null,
+                      foregroundColor: index == selected
+                          ? colors.onSecondaryContainer
+                          : null,
+                    ),
+                    leadingIcon: Icon(
+                      index == selected ? Icons.check_rounded : null,
+                      size: 20,
+                    ),
+                    onPressed: () {
+                      if (index != selected) option.set(index);
+                    },
+                    child: Semantics(
+                      selected: index == selected,
+                      child: Text(label),
+                    ),
+                  ),
+              ],
+              builder: (context, controller, _) => Semantics(
+                label: title,
+                expanded: controller.isOpen,
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      18,
+                      10,
+                      12,
+                      10,
+                    ),
+                    minimumSize: const Size(112, 42),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () => controller.isOpen
+                      ? controller.close()
+                      : controller.open(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: Text(labels[selected])),
+                      const SizedBox(width: 8),
+                      Icon(
+                        controller.isOpen
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        size: 20,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  },
 );
 
 class PlayerAppearance extends StatelessWidget {
@@ -256,11 +339,6 @@ class ExtraSettings extends StatelessWidget {
     return Column(
       children: [
         group('Audio and devices', [
-          toggle(
-            Option.normalize,
-            'Volume normalization',
-            'Reduce loud tracks using estimated loudness. Applies from the next track.',
-          ),
           toggle(
             Option.silence,
             'Skip silence',

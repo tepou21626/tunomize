@@ -16,25 +16,17 @@ class MusicPlayerService {
   }
   final AudioPlayer Function() _createPlayer;
   final _profiles = Expando<AudioProfile>();
-  double _gain(AudioPlayer p) =>
-      Option.normalize.enabled ? (_profiles[p]?.gain ?? 1) : 1;
   Duration? _end(AudioPlayer player, Duration? duration) {
     final tail = _profiles[player]?.outro ?? Duration.zero;
     return duration != null && tail < duration ? duration - tail : duration;
   }
 
   Future<Duration?> _load(AudioPlayer p, String path, int generation) async {
-    final profile = Option.normalize.enabled || Option.silence.enabled
+    final profile = Option.silence.enabled
         ? await analyzeTrack(path)
         : unchanged;
     if (generation != _generation || p != _player) return null;
-    _profiles[p] = Option.silence.enabled
-        ? profile
-        : (gain: profile.gain, intro: Duration.zero, outro: Duration.zero);
-    if (profile != unchanged || p.volume != _volume * _mix) {
-      await p.setVolume(_volume * _mix * _gain(p));
-    }
-    if (generation != _generation) return null;
+    _profiles[p] = Option.silence.enabled ? profile : unchanged;
     final duration = await p.setFilePath(path);
     if (generation == _generation &&
         Option.silence.enabled &&
@@ -136,7 +128,7 @@ class MusicPlayerService {
         unawaited(old.dispose());
       }
       _mix = 1;
-      unawaited(_player.setVolume(_volume * _gain(_player)));
+      unawaited(_player.setVolume(_volume));
       final handoff = _handoff;
       _handoff = null;
       handoff?.call(_player.position, _end(_player, _player.duration));
@@ -205,8 +197,8 @@ class MusicPlayerService {
   Future<void> setVolume(double volume) {
     _volume = volume;
     final old = _outgoing;
-    if (old != null) unawaited(old.setVolume(volume * (1 - _mix) * _gain(old)));
-    return _player.setVolume(volume * _mix * _gain(_player));
+    if (old != null) unawaited(old.setVolume(volume * (1 - _mix)));
+    return _player.setVolume(volume * _mix);
   }
 
   Future<Duration?> selectTrack(Track track) {

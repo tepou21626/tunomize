@@ -1,15 +1,13 @@
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:math';
 import 'package:audio_decode/audio_decode.dart';
 
-typedef AudioProfile = ({double gain, Duration intro, Duration outro});
-const unchanged = (gain: 1.0, intro: Duration.zero, outro: Duration.zero);
+typedef AudioProfile = ({Duration intro, Duration outro});
+const unchanged = (intro: Duration.zero, outro: Duration.zero);
 
-/// Estimate loudness from the upper quartile of audible 50 ms frames.
-/// Attenuation only, so the player's volume limit is always respected.
+/// Count quiet 50 ms frames at the edges of the track.
 AudioProfile measure(Iterable<PcmAudio> excerpts) {
-  final powers = <double>[];
+  var heardAudio = false;
   var leading = 0, trailing = 0;
   for (final pcm in excerpts) {
     final size = pcm.sampleRate ~/ 20 * pcm.channels;
@@ -22,23 +20,18 @@ AudioProfile measure(Iterable<PcmAudio> excerpts) {
       }
       final power = sum / size;
       if (power < 0.00001) {
-        if (powers.isEmpty) leading++;
+        if (!heardAudio) leading++;
         trailing++;
       } else {
         trailing = 0;
-        powers.add(power);
+        heardAudio = true;
       }
     }
   }
-  if (powers.isEmpty) return unchanged;
-  powers.sort();
+  if (!heardAudio) return unchanged;
   Duration trim(int frames) =>
       frames < 6 ? Duration.zero : Duration(milliseconds: (frames - 2) * 50);
-  return (
-    gain: min(1.0, 0.1 / sqrt(powers[powers.length * 3 ~/ 4])),
-    intro: trim(leading),
-    outro: trim(trailing),
-  );
+  return (intro: trim(leading), outro: trim(trailing));
 }
 
 Iterable<PcmAudio> _samples(RandomAccessFile file) sync* {

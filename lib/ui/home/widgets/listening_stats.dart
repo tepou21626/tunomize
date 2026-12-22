@@ -102,6 +102,7 @@ class _ListeningStatsState extends State<ListeningStats> {
         title: const Text('Listening statistics'),
         actions: [
           IconButton(
+            mouseCursor: SystemMouseCursors.click,
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
             onPressed: () {
@@ -165,6 +166,7 @@ class _ListeningStatsState extends State<ListeningStats> {
                             children: [
                               for (final option in [false, true])
                                 ChoiceChip(
+                                  mouseCursor: SystemMouseCursors.click,
                                   label: Text(option ? '6 months' : '7 days'),
                                   selected: monthly == option,
                                   onSelected: (_) =>
@@ -222,11 +224,14 @@ class _ListeningStatsState extends State<ListeningStats> {
                 'Lifetime in your library',
                 style: theme.textTheme.titleLarge,
               ),
+              const SizedBox(height: 8),
               Text(
                 '$total plays · ${songs.length} of ${library.length} songs heard',
               ),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 6,
                 children: [
                   for (final (i, label) in [
                     'Songs',
@@ -235,6 +240,7 @@ class _ListeningStatsState extends State<ListeningStats> {
                     'Tags',
                   ].indexed)
                     ChoiceChip(
+                      mouseCursor: SystemMouseCursors.click,
                       label: Text(label),
                       selected: group == i,
                       onSelected: (_) => setState(() => group = i),

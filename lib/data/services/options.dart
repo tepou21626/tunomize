@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum Option {
-  normalize,
   resume(1),
   wired,
   silence,

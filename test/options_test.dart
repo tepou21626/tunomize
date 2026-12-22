@@ -78,11 +78,10 @@ void main() {
       throwsA(isA<ArtworkSearchError>()),
     );
   });
-  test('normalize loud passages and preserve a margin at both edges', () {
+  test('silence trimming preserves a margin at both edges', () {
     final samples = Int16List(24000)..fillRange(8000, 16000, 16384);
     final pcm = PcmAudio(sampleRate: 8000, channels: 1, samples: samples);
     final result = measure([pcm]);
-    expect(result.gain, closeTo(.2, .001));
     expect(result.intro, const Duration(milliseconds: 900));
     expect(result.outro, result.intro);
     samples.fillRange(0, samples.length, 0);
