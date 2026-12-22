@@ -12,7 +12,8 @@ dependencies:
     sdk: flutter
   logging: ^1.2.0
   just_audio_platform_interface: ^4.5.0
-  media_kit: ^1.2.0
+  # Unregister MPV wakeups before closing the Dart native callback.
+  media_kit: ^1.2.6
   universal_platform: ^1.0.0+1
 
 dev_dependencies:

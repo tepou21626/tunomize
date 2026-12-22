@@ -98,7 +98,7 @@ class _LyricsSearchState extends State<LyricsSearch> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Search sends this text to LRCLIB. Select a version to preview it, then use Save LRC to keep it offline.',
+              'Search sends this text to LRCLIB. If no lyrics are attached, selecting a version saves it automatically. Use Save LRC to replace existing lyrics.',
             ),
             const SizedBox(height: 12),
             if (busy) const LinearProgressIndicator(),

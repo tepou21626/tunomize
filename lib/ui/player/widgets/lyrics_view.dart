@@ -83,7 +83,10 @@ class _LyricsViewState extends State<LyricsView> {
       builder: (_) =>
           LyricsSearch('${song.title} ${song.artist}', LrcLib.shared),
     );
-    if (mounted && parsed != null) display(parsed);
+    if (!mounted || parsed == null) return;
+    final hadLyrics = document != null;
+    display(parsed);
+    if (!hadLyrics) await save(createOnly: true);
   }
 
   Future<void> edit() async {
@@ -101,7 +104,7 @@ class _LyricsViewState extends State<LyricsView> {
     }
   }
 
-  Future<void> save({bool export = false}) async {
+  Future<void> save({bool export = false, bool createOnly = false}) async {
     final current = document!;
     setState(() => saving = true);
     try {
@@ -119,6 +122,10 @@ class _LyricsViewState extends State<LyricsView> {
       final replace = await target.exists();
       if (!mounted) return;
       if (replace) {
+        if (createOnly) {
+          message('Lyrics file already exists. Use Save LRC to replace it.');
+          return;
+        }
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(

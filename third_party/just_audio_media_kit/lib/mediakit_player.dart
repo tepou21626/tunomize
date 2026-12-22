@@ -24,7 +24,11 @@ class MediaKitPlayer extends AudioPlayerPlatform {
   final _readyCompleter = Completer<void>();
 
   /// Completes when the player is ready
-  Future<void> ready() => _readyCompleter.future;
+  Future<void> ready() async {
+    await _readyCompleter.future;
+    // Tunomize reads LRC files itself. Keep MPV from opening them as subtitles.
+    await setProperty(_player, 'sub-auto', 'no');
+  }
 
   static final _logger = Logger('MediaKitPlayer');
 
