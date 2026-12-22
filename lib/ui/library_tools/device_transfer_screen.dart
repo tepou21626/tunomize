@@ -312,6 +312,8 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
           onChanged: (v) => setState(() => query = v),
         ),
         Wrap(
+          spacing: 10,
+          runSpacing: 8,
           children: [
             TextButton(
               onPressed: () =>
@@ -429,6 +431,7 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                             update();
                           }),
                         ),
+                        const SizedBox(height: 12),
                         OutlinedButton.icon(
                           icon: const Icon(Icons.download),
                           label: const Text('Receive music'),
@@ -441,15 +444,18 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                           },
                         ),
                       ] else if (step == _Step.join) ...[
-                        if (Platform.isAndroid)
+                        if (Platform.isAndroid) ...[
                           FilledButton.icon(
                             onPressed: scan,
                             icon: const Icon(Icons.qr_code_scanner),
                             label: const Text('Scan sender QR code'),
                           ),
+                          const SizedBox(height: 12),
+                        ],
                         const Text(
                           'Enter the address and fingerprint shown on the sender.',
                         ),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: address,
                           decoration: const InputDecoration(
@@ -457,6 +463,7 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                             hintText: '192.168.1.10:54321',
                           ),
                         ),
+                        const SizedBox(height: 12),
                         TextField(
                           controller: pin,
                           decoration: const InputDecoration(
@@ -499,6 +506,7 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                             }),
                             child: Text(pause == null ? 'Pause' : 'Resume'),
                           ),
+                        if (downloading) const SizedBox(height: 12),
                         OutlinedButton(
                           onPressed: () => Navigator.pop(context),
                           child: Text(

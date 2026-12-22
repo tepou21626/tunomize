@@ -229,8 +229,10 @@ class _GeneralSettings extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         Text('Playback', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
         Card(
           child: Column(
+            spacing: 6,
             children: [
               SwitchListTile(
                 secondary: const Icon(Icons.graphic_eq),
@@ -283,8 +285,9 @@ class _GeneralSettings extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         Text('System playlists', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
         for (final item in <(String, int, IconData, ValueChanged<int>)>[
           (
             'Most Played playlist size',
@@ -306,6 +309,7 @@ class _GeneralSettings extends StatelessWidget {
           ),
         ])
           Card(
+            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
             child: ListTile(
               leading: Icon(item.$3),
               title: Text(item.$1),
@@ -324,10 +328,12 @@ class _GeneralSettings extends StatelessWidget {
               ),
             ),
           ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         Text('Music library', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
         Card(
           child: Column(
+            spacing: 6,
             children: [
               ListTile(
                 leading: const Icon(Icons.folder_open_rounded),
@@ -418,6 +424,7 @@ class _AppearanceSettings extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         Text('Theme', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
         Card(
           child: SwitchListTile.adaptive(
             secondary: Icon(
@@ -431,7 +438,7 @@ class _AppearanceSettings extends StatelessWidget {
             onChanged: settings.setDarkTheme,
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 6),
         Card(
           child: SwitchListTile.adaptive(
             secondary: const Icon(Icons.palette_outlined),
@@ -443,9 +450,12 @@ class _AppearanceSettings extends StatelessWidget {
             onChanged: settings.setArtworkTheme,
           ),
         ),
+        const SizedBox(height: 24),
         Text('Color palette', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
+          runSpacing: 6,
           children: [
             for (final entry in SettingsViewModel.palettes.entries.indexed)
               ChoiceChip(

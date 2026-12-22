@@ -1,3 +1,4 @@
+import 'home_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/services/database_service.dart';
@@ -20,14 +21,16 @@ class StatsSummary extends StatelessWidget {
       total += song.playCount;
       if (song.playCount > 0) heard++;
     }
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.bar_chart_rounded),
-        title: const Text('Listening statistics'),
-        subtitle: Text('$total plays · $heard of ${songs.length} songs heard'),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => openStatistics(context),
+    final colors = Theme.of(context).colorScheme;
+    return HomeTile(
+      leading: CircleAvatar(
+        backgroundColor: colors.primaryContainer,
+        foregroundColor: colors.onPrimaryContainer,
+        child: const Icon(Icons.bar_chart_rounded),
       ),
+      title: 'Listening statistics',
+      subtitle: Text('$total plays · $heard of ${songs.length} songs heard'),
+      onTap: () => openStatistics(context),
     );
   }
 }

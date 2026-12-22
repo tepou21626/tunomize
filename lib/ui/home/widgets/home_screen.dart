@@ -46,14 +46,14 @@ Widget _pressMotion(
   );
   return AnimatedScale(
     scale: down
-        ? 0.84
+        ? 0.94
         : hover
-        ? 1.06
+        ? 1.035
         : 1,
     duration: duration,
     curve: hover ? Curves.easeOutCubic : Curves.easeOutBack,
     child: AnimatedOpacity(
-      opacity: down ? 0.58 : 1,
+      opacity: down ? 0.82 : 1,
       duration: duration,
       child: child,
     ),
@@ -80,6 +80,8 @@ class HomeScreen extends StatelessWidget {
                 ? result.data ?? settings.seed
                 : settings.seed;
             return MaterialApp(
+              themeAnimationCurve: Curves.easeInOutCubic,
+              themeAnimationDuration: motionDuration(context, 420),
               title: constants.APP_NAME,
               theme: appTheme(seed, Brightness.light),
               darkTheme: appTheme(seed, Brightness.dark),
@@ -421,13 +423,27 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     colorScheme: colors,
     brightness: brightness,
     useMaterial3: true,
+    textTheme: const TextTheme(
+      headlineSmall: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.5),
+      titleLarge: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.35),
+      titleMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0),
+      labelLarge: TextStyle(fontWeight: FontWeight.w600, letterSpacing: .1),
+    ),
+
     hoverColor: hover,
     iconButtonTheme: IconButtonThemeData(style: motion),
     filledButtonTheme: FilledButtonThemeData(style: motion),
-    textButtonTheme: cursor == null ? null : TextButtonThemeData(style: motion),
-    outlinedButtonTheme: cursor == null
-        ? null
-        : OutlinedButtonThemeData(style: motion),
+    textButtonTheme: TextButtonThemeData(style: motion),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: motion),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: colors.surfaceContainerHigh,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: colors.outlineVariant),
+      ),
+    ),
     popupMenuTheme: PopupMenuThemeData(mouseCursor: cursor),
     switchTheme: SwitchThemeData(mouseCursor: cursor),
     scaffoldBackgroundColor: colors.surface,
@@ -439,13 +455,17 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       titleTextStyle: TextStyle(
         color: colors.onSurface,
         fontSize: 22,
+        letterSpacing: -.35,
         fontWeight: FontWeight.w800,
       ),
     ),
     cardTheme: CardThemeData(
       color: colors.surfaceContainerLow,
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: .6)),
+        borderRadius: BorderRadius.circular(20),
+      ),
     ),
     tabBarTheme: TabBarThemeData(
       dividerColor: Colors.transparent,
