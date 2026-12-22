@@ -15,8 +15,10 @@ class IndexedScroll extends StatefulWidget {
     required this.count,
     required this.label,
     this.leadingExtent,
+    this.initialIndex,
     required this.builder,
   });
+  final int? initialIndex;
   final double extent;
   final double Function()? leadingExtent;
   final int count;
@@ -27,7 +29,10 @@ class IndexedScroll extends StatefulWidget {
 }
 
 class _IndexedScrollState extends State<IndexedScroll> {
-  final controller = ScrollController();
+  late final controller = ScrollController(
+    initialScrollOffset: (widget.initialIndex ?? 0) * widget.extent,
+    keepScrollOffset: widget.initialIndex == null,
+  );
   @override
   void dispose() {
     controller.dispose();

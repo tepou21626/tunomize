@@ -154,10 +154,12 @@ class PlaybackRepository {
 
         final savedVolume = (savedState['volume'] as num?)?.toDouble();
         if (savedVolume != null) {
-          final volume = savedVolume.clamp(0.0, 1.0).toDouble();
+          final volume = savedVolume
+              .clamp(0.0, _currentVolume.value)
+              .toDouble();
           await _musicPlayerService.setVolume(volume);
           if (_selection != 0) return;
-          _currentVolume.value = volume;
+          if (volume < _currentVolume.value) _currentVolume.value = volume;
         }
         try {
           final duration = await _musicPlayerService.selectTrack(
@@ -611,6 +613,12 @@ class PlaybackRepository {
     _activeTrackPosition.value = position;
     _lastSavedPositionSeconds = position.inSeconds;
     savePlaybackState();
+  }
+
+  Future<void> lowerBluetoothVolume() async {
+    if (_currentVolume.value <= 0.2) return;
+    _currentVolume.value = 0.2;
+    await _musicPlayerService.setVolume(0.2);
   }
 
   void setVolume(double targetVolume) {

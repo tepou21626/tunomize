@@ -24,7 +24,9 @@ class BluetoothReceiver : BroadcastReceiver() {
         val handler = Handler(Looper.getMainLooper())
         // ACL connects before the audio profile becomes available.
         fun checkRoute(attempt: Int) {
-            if (!prefs.getBoolean("enabled", false) || prefs.getStringSet("allowed", null)?.let { it.isNotEmpty() && address !in it } == true) {
+            if (!prefs.getBoolean("enabled", false) ||
+                address in prefs.getStringSet("blocked", null).orEmpty() ||
+                prefs.getStringSet("allowed", null)?.let { it.isNotEmpty() && address !in it } == true) {
                 pending.finish()
                 return
             }
@@ -51,7 +53,7 @@ class BluetoothReceiver : BroadcastReceiver() {
                     }
                     // Keep the process alive while Dart restores the queue on a cold start.
                     handler.postDelayed({ finish() }, 3500)
-                    PlaybackWidget.channel?.invokeMethod("autoplay", null, object : MethodChannel.Result {
+                    PlaybackWidget.channel?.invokeMethod("bluetoothAutoplay", null, object : MethodChannel.Result {
                         override fun success(result: Any?) = finish()
                         override fun error(code: String, message: String?, details: Any?) = finish()
                         override fun notImplemented() = finish()

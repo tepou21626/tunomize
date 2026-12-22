@@ -229,65 +229,58 @@ class _GeneralSettings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text('Playback', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
-            spacing: 6,
-            children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.graphic_eq),
-                title: const Text('Crossfade'),
-                subtitle: const Text('Blend consecutive tracks in the queue'),
-                value: settings.fade,
-                onChanged: (v) => settings.setFade(v, settings.seconds),
+        ExtraSettings(
+          playback: [
+            SwitchListTile(
+              secondary: const Icon(Icons.graphic_eq),
+              title: const Text('Crossfade'),
+              subtitle: const Text('Blend consecutive tracks in the queue'),
+              value: settings.fade,
+              onChanged: (v) => settings.setFade(v, settings.seconds),
+            ),
+            if (settings.fade)
+              ListTile(
+                title: Text('Duration · ${settings.seconds} s'),
+                subtitle: Slider(
+                  min: 1,
+                  max: 12,
+                  divisions: 11,
+                  value: settings.seconds.toDouble(),
+                  onChanged: (v) => settings.setFade(true, v.round()),
+                ),
               ),
-              if (settings.fade)
-                ListTile(
-                  title: Text('Duration · ${settings.seconds} s'),
-                  subtitle: Slider(
-                    min: 1,
-                    max: 12,
-                    divisions: 11,
-                    value: settings.seconds.toDouble(),
-                    onChanged: (v) => settings.setFade(true, v.round()),
-                  ),
+            if (Platform.isAndroid)
+              SwitchListTile(
+                secondary: const Icon(Icons.bluetooth_audio),
+                title: const Text('Bluetooth autoplay'),
+                subtitle: const Text(
+                  'Start Tunomize in the background and play when Bluetooth audio connects.',
                 ),
-              if (Platform.isAndroid)
-                SwitchListTile(
-                  secondary: const Icon(Icons.bluetooth_audio),
-                  title: const Text('Bluetooth autoplay'),
-                  subtitle: const Text(
-                    'Start Tunomize in the background and play when Bluetooth audio connects.',
-                  ),
-                  value: settings.bluetooth,
-                  onChanged: (v) async {
-                    if (v &&
-                        await SettingsViewModel.channel.invokeMethod<bool>(
-                              'needsPermission',
-                            ) ==
-                            true &&
-                        !(await Permission.bluetoothConnect.request())
-                            .isGranted) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Allow nearby devices to enable autoplay.',
-                            ),
+                value: settings.bluetooth,
+                onChanged: (v) async {
+                  if (v &&
+                      await SettingsViewModel.channel.invokeMethod<bool>(
+                            'needsPermission',
+                          ) ==
+                          true &&
+                      !(await Permission.bluetoothConnect.request())
+                          .isGranted) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Allow nearby devices to enable autoplay.',
                           ),
-                        );
-                      }
-                      return;
+                        ),
+                      );
                     }
-                    await settings.setBluetooth(v);
-                  },
-                ),
-            ],
-          ),
+                    return;
+                  }
+                  await settings.setBluetooth(v);
+                },
+              ),
+          ],
         ),
-        const SizedBox(height: 24),
-        const ExtraSettings(),
         Text('System playlists', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         for (final item in <(String, int, IconData, ValueChanged<int>)>[

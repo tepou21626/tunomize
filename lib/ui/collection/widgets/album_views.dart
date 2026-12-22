@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/album_accent.dart';
 import 'package:tunomize/ui/core/album_edit_action_widget.dart';
@@ -46,9 +47,10 @@ class AlbumTabView extends StatelessWidget {
       );
     }
 
-    return Column(
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        Expanded(
+        Positioned.fill(
           child: LayoutBuilder(
             builder: (context, constraints) {
               final columns = (constraints.maxWidth / 176)
@@ -66,7 +68,7 @@ class AlbumTabView extends StatelessWidget {
                 label: (i) => titleInitial(items[i * columns].name),
                 builder: (controller) => GridView.builder(
                   controller: controller,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
                     crossAxisSpacing: 14,
@@ -85,6 +87,22 @@ class AlbumTabView extends StatelessWidget {
               );
             },
           ),
+        ),
+        FloatingLibraryActions(
+          children: [
+            FloatingActionButton.extended(
+              heroTag: null,
+              tooltip: 'Play a random album',
+              icon: const Icon(Icons.casino_outlined),
+              label: const Text('Random album'),
+              onPressed: () {
+                final items = viewModel.albums;
+                final selected = items[Random().nextInt(items.length)];
+                viewModel.openAlbum(selected.name);
+                viewModel.playCollection(selected.songs, shuffled: false);
+              },
+            ),
+          ],
         ),
       ],
     );

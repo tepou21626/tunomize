@@ -1,5 +1,7 @@
 package com.example.tunomize
 
+import android.media.AudioDeviceInfo
+import android.media.MediaRouter
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -19,6 +21,15 @@ import java.util.concurrent.Executors
 // Keep controls connected to the audio engine even while the activity is hidden.
 class PlaybackWidgetPlugin : FlutterPlugin {
     private var audio: android.media.AudioManager? = null
+    private var router: MediaRouter? = null
+    private val routes = object : MediaRouter.SimpleCallback() {
+        override fun onRouteSelected(router: MediaRouter, type: Int, route: MediaRouter.RouteInfo) {
+            if (route.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_BLUETOOTH) {
+                PlaybackWidget.channel?.invokeMethod("bluetoothRoute", null)
+            }
+        }
+    }
+
  private var callback: android.media.AudioDeviceCallback? = null
 
  override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -26,6 +37,11 @@ class PlaybackWidgetPlugin : FlutterPlugin {
         val playback = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
  val manager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
  audio = manager
+ router = (context.getSystemService(Context.MEDIA_ROUTER_SERVICE) as MediaRouter).also {
+     it.addCallback(MediaRouter.ROUTE_TYPE_LIVE_AUDIO, routes)
+ }
+ val bluetoothOutputs = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+     AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_HEARING_AID)
  val wired = setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
      android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_USB_HEADSET)
  // The first callback also includes devices that were already connected.
@@ -35,8 +51,11 @@ class PlaybackWidgetPlugin : FlutterPlugin {
          devices.forEach { known.remove(it.id) }
      }
      override fun onAudioDevicesAdded(devices: Array<out android.media.AudioDeviceInfo>) {
-         val added = devices.filter { it.isSink && known.add(it.id) && it.type in wired }
-         if (added.isNotEmpty() && playback.getBoolean("wired", false)) {
+         val added = devices.filter { it.isSink && known.add(it.id) }
+         if (added.any { it.type in bluetoothOutputs }) {
+             PlaybackWidget.channel?.invokeMethod("bluetoothRoute", null)
+         }
+         if (added.any { it.type in wired } && playback.getBoolean("wired", false)) {
              PlaybackWidget.channel?.invokeMethod("autoplay", null)
          }
      }
@@ -45,21 +64,38 @@ class PlaybackWidgetPlugin : FlutterPlugin {
  PlaybackWidget.channel = MethodChannel(binding.binaryMessenger, "tunomize/widget").apply {
             setMethodCallHandler { call, result ->
                 val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
-                if (call.method == "wired") {
+                if (call.method == "output") {
+                    try {
+                        val opened = android.os.Build.VERSION.SDK_INT >= 34 &&
+                            android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()
+                        if (!opened) {
+                            context.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                        result.success(null)
+                    } catch (error: RuntimeException) {
+                        result.error("output", "Unable to open audio settings", null)
+                    }
+                } else if (call.method == "wired") {
                     prefs.edit().putBoolean("wired", call.arguments == true).apply()
                     result.success(null)
                 } else if (call.method == "devices") {
                     try {
                         val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
-                        result.success(adapter?.bondedDevices.orEmpty().associate { it.address to (it.name ?: it.address) })
+                        val paired = adapter?.bondedDevices.orEmpty().associate { it.address to (it.name ?: it.address) }
+                        val legacy = prefs.getStringSet("allowed", null).orEmpty()
+                        if (legacy.isNotEmpty() && paired.isNotEmpty()) {
+                            prefs.edit().putStringSet("blocked", paired.keys - legacy).remove("allowed").apply()
+                        }
+                        result.success(paired)
                     } catch (_: SecurityException) {
                         result.error("permission", "Allow nearby devices to list headphones.", null)
                     }
-                } else if (call.method == "allowed") {
+                } else if (call.method == "blocked") {
                     if (call.arguments is List<*>) {
-                        prefs.edit().putStringSet("allowed", (call.arguments as List<*>).filterIsInstance<String>().toSet()).apply()
+                        prefs.edit().remove("allowed").putStringSet("blocked", (call.arguments as List<*>).filterIsInstance<String>().toSet()).apply()
                     }
-                    result.success(prefs.getStringSet("allowed", null).orEmpty().toList())
+                    result.success(prefs.getStringSet("blocked", null).orEmpty().toList())
                 } else if (call.method == "needsPermission") {
                     result.success(android.os.Build.VERSION.SDK_INT >= 31)
                 } else if (call.method == "bluetooth") {
@@ -76,6 +112,7 @@ class PlaybackWidgetPlugin : FlutterPlugin {
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        router?.removeCallback(routes)
         audio?.unregisterAudioDeviceCallback(callback)
         PlaybackWidget.channel?.setMethodCallHandler(null)
         PlaybackWidget.channel = null

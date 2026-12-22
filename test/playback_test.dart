@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/settings/widgets/extra_settings.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'dart:math';
 import 'package:tunomize/domain/smart_shuffle.dart';
@@ -18,6 +19,12 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 
 class _Player extends Fake implements MusicPlayerService {
+  double volume = 1;
+  @override
+  Future<void> setVolume(double value) async {
+    volume = value;
+  }
+
   final positions = StreamController<Duration>.broadcast(sync: true);
   Duration? blended;
   bool failBlend = false;
@@ -153,6 +160,20 @@ void main() {
   });
 
   tearDown(() => options.values.clear());
+  test('Bluetooth handoffs only lower volume', () async {
+    await repo.lowerBluetoothVolume();
+    expect(player.volume, 0.2);
+    expect(repo.currentVolume.value, 0.2);
+    repo.setVolume(0.05);
+    await repo.lowerBluetoothVolume();
+    expect(player.volume, 0.05);
+  });
+  test('Cache usage scales with at most four digits', () {
+    expect(cacheSizeLabel(1023), '1023 B');
+    expect(cacheSizeLabel(1048576), '1.0 MB');
+    expect(cacheSizeLabel(1073741824), '1.0 GB');
+    expect(cacheSizeLabel(1023 * 1024), '1023 KB');
+  });
   test(
     'disabled resume ignores saved queue and stops writing snapshots',
     () async {

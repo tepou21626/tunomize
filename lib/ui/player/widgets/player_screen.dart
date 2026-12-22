@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'player_background.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'player_metadata.dart';
@@ -128,6 +129,35 @@ class PlayerScreen extends StatelessWidget {
                                                                 .adjustVolume,
                                                           ),
                                                     ),
+                                                  ),
+                                                  IconButton(
+                                                    tooltip:
+                                                        'Change audio output',
+                                                    icon: const Icon(
+                                                      Icons
+                                                          .speaker_group_outlined,
+                                                    ),
+                                                    onPressed: () async {
+                                                      try {
+                                                        await const MethodChannel(
+                                                          'tunomize/widget',
+                                                        ).invokeMethod<void>(
+                                                          'output',
+                                                        );
+                                                      } on PlatformException {
+                                                        if (context.mounted) {
+                                                          ScaffoldMessenger.of(
+                                                            context,
+                                                          ).showSnackBar(
+                                                            const SnackBar(
+                                                              content: Text(
+                                                                'Could not open audio output settings.',
+                                                              ),
+                                                            ),
+                                                          );
+                                                        }
+                                                      }
+                                                    },
                                                   ),
                                                 ],
                                               ),

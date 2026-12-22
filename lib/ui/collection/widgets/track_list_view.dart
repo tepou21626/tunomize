@@ -11,6 +11,24 @@ import 'package:provider/provider.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/core/track_list_item_widget.dart';
 
+class FloatingLibraryActions extends StatelessWidget {
+  const FloatingLibraryActions({super.key, required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => PositionedDirectional(
+    end: 24,
+    bottom: 16,
+    child: SafeArea(
+      top: false,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: children,
+      ),
+    ),
+  );
+}
+
 class TrackListView extends StatefulWidget {
   const TrackListView({super.key, this.source});
   final List<Track>? source;
@@ -127,7 +145,9 @@ class _TrackListViewState extends State<TrackListView> {
               controller: controller,
               // Let the sliver calculate the destination without laying out skipped rows.
               itemExtent: 92 + extraHeight * 1.6,
-              padding: TrackListView.listPadding,
+              padding: widget.source == null
+                  ? const EdgeInsets.fromLTRB(16, 12, 16, 96)
+                  : TrackListView.listPadding,
               physics: const AlwaysScrollableScrollPhysics(),
               itemCount: tracks.length,
               itemBuilder: (context, index) {
@@ -180,7 +200,33 @@ class _TrackListViewState extends State<TrackListView> {
                 ],
               ),
             ),
-            Expanded(child: list),
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  list,
+                  FloatingLibraryActions(
+                    children: [
+                      FloatingActionButton(
+                        heroTag: null,
+                        tooltip: 'Shuffle all songs',
+                        onPressed: () =>
+                            viewModel.playCollection(tracks, shuffled: true),
+                        child: const Icon(Icons.shuffle_rounded),
+                      ),
+                      FloatingActionButton.extended(
+                        heroTag: null,
+                        tooltip: 'Play all songs',
+                        onPressed: () =>
+                            viewModel.playCollection(tracks, shuffled: false),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Play all'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         );
       },

@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
 import 'track_list_view.dart';
@@ -45,9 +46,10 @@ class ArtistTabView extends StatelessWidget {
       );
     }
 
-    return Column(
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        Expanded(
+        Positioned.fill(
           child: LayoutBuilder(
             builder: (context, constraints) {
               final columns = (constraints.maxWidth / 176)
@@ -65,7 +67,7 @@ class ArtistTabView extends StatelessWidget {
                 label: (i) => titleInitial(items[i * columns].name),
                 builder: (controller) => GridView.builder(
                   controller: controller,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
                     crossAxisSpacing: 14,
@@ -84,6 +86,22 @@ class ArtistTabView extends StatelessWidget {
               );
             },
           ),
+        ),
+        FloatingLibraryActions(
+          children: [
+            FloatingActionButton.extended(
+              heroTag: null,
+              tooltip: 'Play a random artist',
+              icon: const Icon(Icons.casino_outlined),
+              label: const Text('Random artist'),
+              onPressed: () {
+                final items = viewModel.artists;
+                final selected = items[Random().nextInt(items.length)];
+                viewModel.openArtist(selected.name);
+                viewModel.playCollection(selected.songs, shuffled: false);
+              },
+            ),
+          ],
         ),
       ],
     );

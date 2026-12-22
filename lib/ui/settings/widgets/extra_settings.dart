@@ -19,6 +19,17 @@ import 'package:tunomize/ui/library_tools/backup_screen.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import '../settings_view_model.dart';
 
+String cacheSizeLabel(int bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
+  var value = bytes.toDouble();
+  var i = 0;
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i++;
+  }
+  return '${value.toStringAsFixed(i == 0 || value >= 999.95 ? 0 : 1)} ${units[i]}';
+}
+
 const channel = SettingsViewModel.channel;
 
 Widget choice(Option option, String title, List<String> labels) => Builder(
@@ -122,6 +133,7 @@ class PlayerAppearance extends StatelessWidget {
   const PlayerAppearance({super.key});
   @override
   Widget build(BuildContext context) {
+    context.watch<SettingsViewModel>();
     Widget slider(Option o, String title, String unit) => ListTile(
       title: Text('$title · ${o.value}$unit'),
       subtitle: Slider(
@@ -156,7 +168,8 @@ class PlayerAppearance extends StatelessWidget {
 }
 
 class ExtraSettings extends StatelessWidget {
-  const ExtraSettings({super.key});
+  const ExtraSettings({super.key, required this.playback});
+  final List<Widget> playback;
   void refresh(BuildContext context) {
     context.read<ArtistsRepository>().refresh();
     context.read<AlbumsRepository>().refresh();
@@ -166,7 +179,7 @@ class ExtraSettings extends StatelessWidget {
   Future<void> devices(BuildContext context) async {
     final paired =
         await channel.invokeMapMethod<String, String>('devices') ?? {};
-    final allowed = (await channel.invokeListMethod<String>('allowed') ?? [])
+    final blocked = (await channel.invokeListMethod<String>('blocked') ?? [])
         .toSet();
     if (!context.mounted) return;
     final save = await showDialog<bool>(
@@ -179,22 +192,22 @@ class ExtraSettings extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Select devices to restrict autoplay. Leave all unchecked to allow any Bluetooth audio device.',
+                  'Checked devices can start playback. New devices are enabled by default.',
                 ),
                 if (paired.isEmpty)
                   const Text(
                     'Turn on Bluetooth and pair a device to see it here.',
                   ),
-                for (final id in {...paired.keys, ...allowed})
+                for (final id in {...paired.keys, ...blocked})
                   CheckboxListTile(
-                    value: allowed.contains(id),
+                    value: !blocked.contains(id),
                     title: Text(paired[id] ?? 'Unavailable'),
                     subtitle: Text(id),
                     onChanged: (v) => update(() {
-                      if (v == true) {
-                        allowed.add(id);
+                      if (v != true) {
+                        blocked.add(id);
                       } else {
-                        allowed.remove(id);
+                        blocked.remove(id);
                       }
                     }),
                   ),
@@ -214,7 +227,7 @@ class ExtraSettings extends StatelessWidget {
         ),
       ),
     );
-    if (save == true) await channel.invokeMethod('allowed', allowed.toList());
+    if (save == true) await channel.invokeMethod('blocked', blocked.toList());
   }
 
   Future<void> clearHistory(BuildContext context) async {
@@ -250,14 +263,12 @@ class ExtraSettings extends StatelessWidget {
       0,
       (n, v) => n + utf8.encode(v.source).length,
     );
-    String size(int bytes) =>
-        bytes < 1024 ? '$bytes B' : '${(bytes / 1024).toStringAsFixed(1)} KB';
     Widget cacheSize(PreviewCache cache, int memory) => FutureBuilder<int>(
       future: cache.usage(),
       builder: (c, snapshot) => Text(
         [
-          if (snapshot.hasData) '${size(snapshot.data!)} on disk',
-          '${size(memory)} in memory',
+          if (snapshot.hasData) '${cacheSizeLabel(snapshot.data!)} on disk',
+          '${cacheSizeLabel(memory)} in memory',
         ].join(', '),
       ),
     );
@@ -338,7 +349,8 @@ class ExtraSettings extends StatelessWidget {
     );
     return Column(
       children: [
-        group('Audio and devices', [
+        group('Playback', [
+          ...playback,
           toggle(
             Option.silence,
             'Skip silence',

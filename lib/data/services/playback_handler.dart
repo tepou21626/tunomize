@@ -18,6 +18,11 @@ class PlaybackHandler extends BaseAudioHandler {
     const channel = MethodChannel('tunomize/widget');
     channel.setMethodCallHandler((call) async {
       switch (call.method) {
+        case 'bluetoothRoute':
+          await _repository?.lowerBluetoothVolume();
+        case 'bluetoothAutoplay':
+          await _repository?.lowerBluetoothVolume();
+          await autoplay?.call();
         case 'autoplay':
           await autoplay?.call();
         case 'shuffle':

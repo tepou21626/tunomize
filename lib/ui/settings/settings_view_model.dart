@@ -31,7 +31,7 @@ class SettingsViewModel extends ChangeNotifier {
     }
     if (Platform.isAndroid) {
       await setBluetooth(false);
-      await channel.invokeMethod('allowed', <String>[]);
+      await channel.invokeMethod('blocked', <String>[]);
       await channel.invokeMethod('wired', false);
     }
     await restorePreferences({

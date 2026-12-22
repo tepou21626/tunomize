@@ -121,6 +121,7 @@ class QueueScreen extends StatelessWidget {
                           child: Text('Play a song to start your queue.'),
                         )
                       : IndexedScroll(
+                          initialIndex: current ?? 0,
                           count: tracks.length,
                           extent: extent,
                           label: (i) => '${i + 1} / ${tracks.length}',
