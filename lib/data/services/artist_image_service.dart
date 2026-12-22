@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -21,15 +22,16 @@ class ArtistImageService {
         'pithumbsize': '512',
         'format': 'json',
       });
+      if (Option.offline.enabled) return null;
       final searchResponse = await _client
           .getUrl(searchUri)
           .then((request) => request.close())
           .timeout(const Duration(seconds: 8));
       if (searchResponse.statusCode != HttpStatus.ok) return null;
 
-      final searchJson = jsonDecode(await searchResponse
-          .transform(utf8.decoder)
-          .join()) as Map<String, dynamic>;
+      final searchJson =
+          jsonDecode(await searchResponse.transform(utf8.decoder).join())
+              as Map<String, dynamic>;
       final pages = (searchJson['query'] as Map<String, dynamic>?)?['pages'];
       if (pages is! Map<String, dynamic> || pages.isEmpty) return null;
 
@@ -38,6 +40,7 @@ class ArtistImageService {
       final imageUrl = thumbnail?['source'] as String?;
       if (imageUrl == null) return null;
 
+      if (Option.offline.enabled) return null;
       final imageResponse = await _client
           .getUrl(Uri.parse(imageUrl))
           .then((request) => request.close())
@@ -45,7 +48,10 @@ class ArtistImageService {
       if (imageResponse.statusCode != HttpStatus.ok) return null;
 
       final bytes = await imageResponse
-          .fold<BytesBuilder>(BytesBuilder(), (builder, chunk) => builder..add(chunk))
+          .fold<BytesBuilder>(
+            BytesBuilder(),
+            (builder, chunk) => builder..add(chunk),
+          )
           .then((builder) => builder.takeBytes())
           .timeout(const Duration(seconds: 8));
       if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) return null;

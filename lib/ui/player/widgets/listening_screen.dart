@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+import 'package:tunomize/data/services/options.dart';
 import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'lyrics_view.dart';
@@ -53,6 +55,62 @@ class _ListeningScreenState extends State<ListeningScreen> {
     await prefs.setString('player.visualizer', value.name);
   }
 
+  Widget _background(
+    BuildContext context,
+    PlayerViewModel player,
+    bool compact,
+    Widget child,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            colors.primaryContainer,
+            colors.surface,
+            colors.secondaryContainer,
+          ],
+        ),
+      ),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([options, player.selectedAlbumCover]),
+        child: child,
+        builder: (context, child) {
+          final cover = player.selectedAlbumCover.value;
+          final sigma = Option.blur.value.toDouble();
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (!compact &&
+                  cover != null &&
+                  cover.isNotEmpty &&
+                  Option.intensity.enabled)
+                Opacity(
+                  opacity: Option.intensity.value / 100,
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: sigma,
+                      sigmaY: sigma,
+                      tileMode: ui.TileMode.clamp,
+                    ),
+                    child: Image.memory(
+                      cover,
+                      fit: BoxFit.cover,
+                      cacheWidth: 600,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              child!,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final player = context.read<PlayerViewModel>();
@@ -60,19 +118,11 @@ class _ListeningScreenState extends State<ListeningScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              colors.primaryContainer,
-              colors.surface,
-              colors.secondaryContainer,
-            ],
-          ),
-        ),
-        child: SafeArea(
+      body: _background(
+        context,
+        player,
+        compact,
+        SafeArea(
           child: ListenableBuilder(
             listenable: Listenable.merge([
               player.selectedTrack,

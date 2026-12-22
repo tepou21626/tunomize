@@ -1,3 +1,5 @@
+import 'ui/library_tools/backup_screen.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'dart:io';
 import 'package:tunomize/data/services/equalizer.dart';
 import 'package:tunomize/data/services/listening_log.dart';
@@ -26,6 +28,7 @@ import 'ui/home/widgets/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await options.load();
   JustAudioMediaKit.ensureInitialized();
   await equalizer.restore();
 
@@ -157,6 +160,11 @@ Future<void> main() async {
             tracksRepository: context.read<TracksRepository>(),
             playlistsRepository: context.read<PlaylistsRepository>(),
           ),
+        ),
+        Provider(
+          lazy: false,
+          create: BackupSchedule.new,
+          dispose: (_, schedule) => schedule.dispose(),
         ),
       ],
       child: HomeScreen(),

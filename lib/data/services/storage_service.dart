@@ -21,6 +21,11 @@ class StorageService {
       await _storage.getInt(key) ?? fallback;
   Future<void> savePreference(String key, int value) =>
       _storage.setInt(key, value);
+  Future<void> forgetPlayback() async {
+    await _storage.remove(StorageConstants.PLAYBACK_STATE);
+    await _storage.remove(StorageConstants.SELECTED_TRACK_PATH);
+  }
+
   void saveSelectedTrack(Track track) {
     _storage.setString(StorageConstants.SELECTED_TRACK_PATH, track.path);
   }

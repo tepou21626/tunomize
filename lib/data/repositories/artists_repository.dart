@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -92,9 +93,7 @@ class ArtistsRepository extends ChangeNotifier {
     }
 
     final keys = groups.keys.toList()
-      ..sort(
-        (a, b) => names[a]!.toLowerCase().compareTo(names[b]!.toLowerCase()),
-      );
+      ..sort((a, b) => sortKey(names[a]!).compareTo(sortKey(names[b]!)));
     _artists = [
       for (final key in keys)
         Artist(

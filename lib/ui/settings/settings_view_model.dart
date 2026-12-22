@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +15,36 @@ class SettingsViewModel extends ChangeNotifier {
   }) : _storageService = storageService,
        _tracksRepository = tracksRepository,
        _playlistsRepository = playlistsRepository {
+    options.addListener(notifyListeners);
     ready = _loadThemePreference();
+  }
+
+  @override
+  void dispose() {
+    options.removeListener(notifyListeners);
+    super.dispose();
+  }
+
+  Future<void> reset() async {
+    for (final o in Option.values) {
+      await o.set(o.initial);
+    }
+    if (Platform.isAndroid) {
+      await setBluetooth(false);
+      await channel.invokeMethod('allowed', <String>[]);
+      await channel.invokeMethod('wired', false);
+    }
+    await restorePreferences({
+      'dark': false,
+      'artwork': false,
+      'order': sections,
+      'hidden': 0,
+      'palette': 0,
+      'fade': -5,
+      'recentLimit': 50,
+      'recentDays': 7,
+      'mostPlayed': 50,
+    });
   }
 
   final StorageService _storageService;

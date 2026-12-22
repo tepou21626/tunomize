@@ -1,0 +1,387 @@
+import 'package:tunomize/data/services/preview_cache.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tunomize/data/repositories/albums_repository.dart';
+import 'package:tunomize/data/repositories/artists_repository.dart';
+import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'package:tunomize/data/repositories/playlists_repository.dart';
+import 'package:tunomize/data/repositories/tracks_repository.dart';
+import 'package:tunomize/data/services/database_service.dart';
+import 'package:tunomize/data/services/equalizer.dart';
+import 'package:tunomize/data/services/listening_log.dart';
+import 'package:tunomize/data/services/lrclib.dart';
+import 'package:tunomize/data/services/options.dart';
+import 'package:tunomize/data/services/storage_service.dart';
+import 'package:tunomize/ui/library_tools/backup_screen.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
+import '../settings_view_model.dart';
+
+const channel = SettingsViewModel.channel;
+
+Widget choice(Option option, String title, List<String> labels) => ListTile(
+  title: Text(title),
+  trailing: DropdownButton<int>(
+    value: option.value,
+    items: [
+      for (final (index, label) in labels.indexed)
+        DropdownMenuItem(value: index, child: Text(label)),
+    ],
+    onChanged: (v) {
+      if (v != null) option.set(v);
+    },
+  ),
+);
+
+class PlayerAppearance extends StatelessWidget {
+  const PlayerAppearance({super.key});
+  @override
+  Widget build(BuildContext context) {
+    Widget slider(Option o, String title, String unit) => ListTile(
+      title: Text('$title · ${o.value}$unit'),
+      subtitle: Slider(
+        value: o.value.toDouble(),
+        max: o.max.toDouble(),
+        divisions: o.max,
+        onChanged: (v) => o.set(v.round()),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Now playing', style: Theme.of(context).textTheme.titleLarge),
+        Card(
+          child: Column(
+            children: [
+              slider(Option.intensity, 'Artwork background intensity', '%'),
+              slider(Option.blur, 'Background blur', ''),
+              choice(Option.motion, 'Animation speed', [
+                'Off',
+                'Reduced',
+                'Normal',
+                'Fast',
+              ]),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+class ExtraSettings extends StatelessWidget {
+  const ExtraSettings({super.key});
+  void refresh(BuildContext context) {
+    context.read<ArtistsRepository>().refresh();
+    context.read<AlbumsRepository>().refresh();
+    context.read<PlaylistsRepository>().refreshMostPlayed();
+  }
+
+  Future<void> devices(BuildContext context) async {
+    final paired =
+        await channel.invokeMapMethod<String, String>('devices') ?? {};
+    final allowed = (await channel.invokeListMethod<String>('allowed') ?? [])
+        .toSet();
+    if (!context.mounted) return;
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, update) => AlertDialog(
+          title: const Text('Bluetooth autoplay'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Select devices to restrict autoplay. Leave all unchecked to allow any Bluetooth audio device.',
+                ),
+                if (paired.isEmpty)
+                  const Text(
+                    'Turn on Bluetooth and pair a device to see it here.',
+                  ),
+                for (final id in {...paired.keys, ...allowed})
+                  CheckboxListTile(
+                    value: allowed.contains(id),
+                    title: Text(paired[id] ?? 'Unavailable'),
+                    subtitle: Text(id),
+                    onChanged: (v) => update(() {
+                      if (v == true) {
+                        allowed.add(id);
+                      } else {
+                        allowed.remove(id);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (save == true) await channel.invokeMethod('allowed', allowed.toList());
+  }
+
+  Future<void> clearHistory(BuildContext context) async {
+    final tracks = context.read<TracksRepository>();
+    final lists = context.read<PlaylistsRepository>();
+    final playlist = context.read<PlaylistViewModel>();
+    final playback = context.read<PlaybackRepository>();
+    final storage = context.read<StorageService>();
+    final log = context.read<ListeningLog>();
+    final db = await context.read<DatabaseService>().database;
+    await log.flush();
+    await db.transaction((txn) async {
+      await txn.delete('listeningDays');
+      await txn.update('trackMetadata', {'playCount': 0});
+    });
+    tracks.resetCounts();
+    for (final song in playback.queue) {
+      song.playCount = 0;
+    }
+    playback.currentTrack.value?.playCount = 0;
+    await playlist.clearLast();
+    await storage.forgetPlayback();
+    await playback.clearRecent();
+    await lists.refreshMostPlayed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsViewModel>();
+    final albums = context.read<AlbumsRepository>();
+    final images = PaintingBinding.instance.imageCache;
+    final lyrics = LrcLib.shared.cache.values.fold<int>(
+      0,
+      (n, v) => n + utf8.encode(v.source).length,
+    );
+    String size(int bytes) =>
+        bytes < 1024 ? '$bytes B' : '${(bytes / 1024).toStringAsFixed(1)} KB';
+    Widget cacheSize(PreviewCache cache, int memory) => FutureBuilder<int>(
+      future: cache.usage(),
+      builder: (c, snapshot) => Text(
+        [
+          if (snapshot.hasData) '${size(snapshot.data!)} on disk',
+          '${size(memory)} in memory',
+        ].join(', '),
+      ),
+    );
+    Future<void> run(Future<void> Function() action) async {
+      try {
+        await action();
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not apply setting: $e')),
+          );
+        }
+      }
+    }
+
+    Widget toggle(Option o, String label, [String? note]) => SwitchListTile(
+      title: Text(label),
+      subtitle: note == null ? null : Text(note),
+      value: o.enabled,
+      onChanged: (v) => run(() async {
+        final storage = context.read<StorageService>();
+        final player = context.read<PlaybackRepository>();
+        if (o == Option.wired) await channel.invokeMethod('wired', v);
+        await o.set(v ? 1 : 0);
+        if (o == Option.resume) {
+          if (v) {
+            await player.savePlaybackState();
+          } else {
+            await storage.forgetPlayback();
+          }
+        }
+        if (o == Option.articles && context.mounted) refresh(context);
+      }),
+    );
+    Widget group(String name, List<Widget> items) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(name, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Card(child: Column(children: items)),
+        const SizedBox(height: 24),
+      ],
+    );
+    Widget confirm(
+      String title,
+      String message,
+      Future<void> Function() action,
+    ) => ListTile(
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => run(() async {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text('$title?'),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Confirm'),
+              ),
+            ],
+          ),
+        );
+        if (ok == true && context.mounted) {
+          await action();
+          if (context.mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('$title completed.')));
+          }
+        }
+      }),
+    );
+    return Column(
+      children: [
+        group('Audio and devices', [
+          toggle(
+            Option.normalize,
+            'Volume normalization',
+            'Reduce loud tracks using estimated loudness. Applies from the next track.',
+          ),
+          toggle(
+            Option.silence,
+            'Skip silence',
+            'Trim quiet starts and ends from the next track.',
+          ),
+          toggle(
+            Option.resume,
+            'Resume playback',
+            'Restore the queue and position on launch.',
+          ),
+          if (Platform.isAndroid)
+            toggle(
+              Option.wired,
+              'Headphone autoplay',
+              'Resume when wired headphones connect while Tunomize is running.',
+            ),
+          if (Platform.isAndroid && settings.bluetooth)
+            ListTile(
+              title: const Text('Choose Bluetooth devices'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => run(() => devices(context)),
+            ),
+        ]),
+        group('Library and display', [
+          toggle(
+            Option.articles,
+            'Ignore articles when sorting',
+            'Skip A, An and The in titles, artists and albums.',
+          ),
+          toggle(Option.highlight, 'Highlight active lyrics line'),
+          toggle(Option.lyricsAwake, 'Keep screen awake during lyrics'),
+          toggle(Option.playingAwake, 'Keep screen awake during playback'),
+        ]),
+        group('Privacy and storage', [
+          toggle(
+            Option.private,
+            'Private listening mode',
+            'Pause listening statistics, recent plays and queue saving until switched off.',
+          ),
+          toggle(
+            Option.offline,
+            'Offline-only mode',
+            'Block online artwork and lyrics lookups.',
+          ),
+          confirm(
+            'Clear listening history',
+            'Erase play counts, listening time, recent plays and the last playlist. Existing backups are unchanged.',
+            () => clearHistory(context),
+          ),
+          StatefulBuilder(
+            builder: (c, rebuild) => Column(
+              children: [
+                ListTile(
+                  title: const Text('Artwork and image cache'),
+                  subtitle: cacheSize(
+                    PreviewCache.artwork,
+                    albums.cacheBytes + images.currentSizeBytes,
+                  ),
+                  trailing: TextButton(
+                    onPressed: () => run(() async {
+                      await PreviewCache.artwork.usage(clear: true);
+                      albums.clearCache();
+                      images.clear();
+                      if (c.mounted) rebuild(() {});
+                    }),
+                    child: const Text('Clear'),
+                  ),
+                ),
+                ListTile(
+                  title: const Text('Lyrics cache'),
+                  subtitle: cacheSize(
+                    PreviewCache.lyrics,
+                    LrcLib.shared.cache.isEmpty ? 0 : lyrics,
+                  ),
+                  trailing: TextButton(
+                    onPressed: () => run(() async {
+                      await PreviewCache.lyrics.usage(clear: true);
+                      LrcLib.shared.cache.clear();
+                      if (c.mounted) rebuild(() {});
+                    }),
+                    child: const Text('Clear'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ]),
+        group('Backups and reset', [
+          choice(Option.backups, 'Automatic backups', [
+            'Off',
+            'Daily',
+            'Weekly',
+          ]),
+          if (Option.backups.enabled)
+            ValueListenableBuilder(
+              valueListenable: context.read<BackupSchedule>().status,
+              builder: (c, status, _) => ListTile(
+                title: Text(status),
+                subtitle: const Text(
+                  'Keeps one local copy while the app runs. Missed backups run at launch. Tap to restore.',
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const BackupScreen()),
+                ),
+              ),
+            ),
+          confirm(
+            'Reset settings to defaults',
+            'Keep your music folders, playlists, saved files and listening history.',
+            () async {
+              await settings.reset();
+              equalizer.update(false, PlaybackEq.presets['Flat']!);
+              await (await SharedPreferences.getInstance()).remove(
+                'player.visualizer',
+              );
+              if (context.mounted) refresh(context);
+            },
+          ),
+        ]),
+      ],
+    );
+  }
+}

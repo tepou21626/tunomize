@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
@@ -6,20 +7,29 @@ import 'database_service.dart';
 /// Measure elapsed playback instead of adding song durations or seek distances.
 class ListeningLog {
   ListeningLog(this.database, Stream<PlayerState> states) {
+    options.addListener(_sync);
     _events = states.listen((state) {
-      final audible =
+      _playing =
           state.playing && state.processingState == ProcessingState.ready;
-      if (audible == _watch.isRunning) return;
-      if (audible) {
-        _watch.start();
-        _timer = Timer.periodic(const Duration(seconds: 15), (_) => flush());
-      } else {
-        _watch.stop();
-        _timer?.cancel();
-        flush();
-      }
+      _sync();
     });
   }
+  bool _playing = false;
+  void _sync() {
+    playing = _playing;
+    syncWake();
+    final audible = _playing && !Option.private.enabled;
+    if (audible == _watch.isRunning) return;
+    if (audible) {
+      _watch.start();
+      _timer = Timer.periodic(const Duration(seconds: 15), (_) => flush());
+    } else {
+      _watch.stop();
+      _timer?.cancel();
+      flush();
+    }
+  }
+
   final DatabaseService database;
   late final StreamSubscription<PlayerState> _events;
   final _watch = Stopwatch();
@@ -63,6 +73,7 @@ class ListeningLog {
   }
 
   void dispose() {
+    options.removeListener(_sync);
     _events.cancel();
     _timer?.cancel();
     _watch.stop();

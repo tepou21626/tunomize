@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/playback_motion.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:tunomize/data/services/lyrics_file.dart';
@@ -29,15 +31,23 @@ class _LyricsViewState extends State<LyricsView> {
   @override
   void initState() {
     super.initState();
+    options.addListener(_refresh);
     widget.player.activeTrackPosition.addListener(sync);
     load();
   }
 
   @override
   void dispose() {
+    options.removeListener(_refresh);
+    awakeLyrics.remove(this);
+    syncWake();
     widget.player.activeTrackPosition.removeListener(sync);
     scroll.dispose();
     super.dispose();
+  }
+
+  void _refresh() {
+    setState(() {});
   }
 
   Future<void> load({bool pick = false}) async {
@@ -178,9 +188,13 @@ class _LyricsViewState extends State<LyricsView> {
     setState(() => active = next);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (scroll.hasClients) {
+        if (motionDuration(context) == Duration.zero) {
+          scroll.jumpTo(active < 0 ? 0 : active * extent);
+          return;
+        }
         scroll.animateTo(
           active < 0 ? 0 : active * extent,
-          duration: const Duration(milliseconds: 240),
+          duration: motionDuration(context, 240),
           curve: Curves.easeOut,
         );
       }
@@ -189,8 +203,16 @@ class _LyricsViewState extends State<LyricsView> {
 
   @override
   Widget build(BuildContext context) {
+    if (document != null &&
+        ModalRoute.isCurrentOf(context) != false &&
+        TickerMode.valuesOf(context).enabled) {
+      awakeLyrics.add(this);
+    } else {
+      awakeLyrics.remove(this);
+    }
+    syncWake();
     final online = TextButton.icon(
-      onPressed: saving ? null : search,
+      onPressed: saving || Option.offline.enabled ? null : search,
       icon: const Icon(Icons.search),
       label: const Text('Search online'),
     );
@@ -226,7 +248,7 @@ class _LyricsViewState extends State<LyricsView> {
           children: [
             IconButton(
               tooltip: 'Search online',
-              onPressed: saving ? null : search,
+              onPressed: saving || Option.offline.enabled ? null : search,
               icon: const Icon(Icons.search),
             ),
             IconButton(
@@ -271,10 +293,10 @@ class _LyricsViewState extends State<LyricsView> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 18,
-                          fontWeight: i == active
+                          fontWeight: Option.highlight.enabled && i == active
                               ? FontWeight.bold
                               : FontWeight.normal,
-                          color: i == active
+                          color: Option.highlight.enabled && i == active
                               ? colors.primary
                               : colors.onSurfaceVariant,
                         ),

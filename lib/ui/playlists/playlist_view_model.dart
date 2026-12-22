@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/domain/models/smart_rule.dart';
 import 'package:tunomize/data/services/storage_service.dart';
@@ -23,6 +24,12 @@ class PlaylistViewModel extends ChangeNotifier {
   int? _lastPlayedId;
   bool _disposed = false;
 
+  Future<void> clearLast() async {
+    _lastPlayedId = null;
+    notifyListeners();
+    await _storage.savePreference(_lastPlayedKey, 0);
+  }
+
   Playlist? get lastPlayedPlaylist =>
       playlists.where((p) => p.id == _lastPlayedId).firstOrNull;
 
@@ -34,6 +41,7 @@ class PlaylistViewModel extends ChangeNotifier {
   }
 
   Future<void> _remember(int id) async {
+    if (Option.private.enabled) return;
     _lastPlayedId = id;
     if (!_disposed) notifyListeners();
     await _storage.savePreference(_lastPlayedKey, id);

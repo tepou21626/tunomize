@@ -18,12 +18,49 @@ import java.util.concurrent.Executors
 
 // Keep controls connected to the audio engine even while the activity is hidden.
 class PlaybackWidgetPlugin : FlutterPlugin {
-    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+    private var audio: android.media.AudioManager? = null
+ private var callback: android.media.AudioDeviceCallback? = null
+
+ override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         val context = binding.applicationContext
-        PlaybackWidget.channel = MethodChannel(binding.binaryMessenger, "tunomize/widget").apply {
+        val playback = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+ val manager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+ audio = manager
+ val wired = setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
+     android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_USB_HEADSET)
+ // The first callback also includes devices that were already connected.
+ val known = manager.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).map { it.id }.toMutableSet()
+ callback = object : android.media.AudioDeviceCallback() {
+     override fun onAudioDevicesRemoved(devices: Array<out android.media.AudioDeviceInfo>) {
+         devices.forEach { known.remove(it.id) }
+     }
+     override fun onAudioDevicesAdded(devices: Array<out android.media.AudioDeviceInfo>) {
+         val added = devices.filter { it.isSink && known.add(it.id) && it.type in wired }
+         if (added.isNotEmpty() && playback.getBoolean("wired", false)) {
+             PlaybackWidget.channel?.invokeMethod("autoplay", null)
+         }
+     }
+ }
+ manager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+ PlaybackWidget.channel = MethodChannel(binding.binaryMessenger, "tunomize/widget").apply {
             setMethodCallHandler { call, result ->
                 val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
-                if (call.method == "needsPermission") {
+                if (call.method == "wired") {
+                    prefs.edit().putBoolean("wired", call.arguments == true).apply()
+                    result.success(null)
+                } else if (call.method == "devices") {
+                    try {
+                        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter
+                        result.success(adapter?.bondedDevices.orEmpty().associate { it.address to (it.name ?: it.address) })
+                    } catch (_: SecurityException) {
+                        result.error("permission", "Allow nearby devices to list headphones.", null)
+                    }
+                } else if (call.method == "allowed") {
+                    if (call.arguments is List<*>) {
+                        prefs.edit().putStringSet("allowed", (call.arguments as List<*>).filterIsInstance<String>().toSet()).apply()
+                    }
+                    result.success(prefs.getStringSet("allowed", null).orEmpty().toList())
+                } else if (call.method == "needsPermission") {
                     result.success(android.os.Build.VERSION.SDK_INT >= 31)
                 } else if (call.method == "bluetooth") {
                     prefs.edit().putBoolean("enabled", call.arguments == true).apply()
@@ -39,6 +76,7 @@ class PlaybackWidgetPlugin : FlutterPlugin {
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        audio?.unregisterAudioDeviceCallback(callback)
         PlaybackWidget.channel?.setMethodCallHandler(null)
         PlaybackWidget.channel = null
         PlaybackWidget.update(binding.applicationContext, emptyMap<String, Any>())

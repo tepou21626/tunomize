@@ -1,9 +1,12 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'playback_motion.dart';
 
-String titleInitial(String title) =>
-    title.trim().isEmpty ? '#' : title.trim().characters.first.toUpperCase();
+String titleInitial(String title) {
+  final key = sortKey(title);
+  return key.isEmpty ? '#' : key.characters.first.toUpperCase();
+}
 
 class IndexedScroll extends StatefulWidget {
   const IndexedScroll({

@@ -24,7 +24,7 @@ class BluetoothReceiver : BroadcastReceiver() {
         val handler = Handler(Looper.getMainLooper())
         // ACL connects before the audio profile becomes available.
         fun checkRoute(attempt: Int) {
-            if (!prefs.getBoolean("enabled", false)) {
+            if (!prefs.getBoolean("enabled", false) || prefs.getStringSet("allowed", null)?.let { it.isNotEmpty() && address !in it } == true) {
                 pending.finish()
                 return
             }

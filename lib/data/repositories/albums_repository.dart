@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -27,6 +28,11 @@ class AlbumsRepository extends ChangeNotifier {
   // Keep completed covers separate from the small queue of pending file reads.
   final _covers = <String, Uint8List?>{};
   int _coverBytes = 0;
+  int get cacheBytes => _coverBytes;
+  void clearCache() {
+    _covers.clear();
+    _coverBytes = 0;
+  }
 
   void _forgetCover(String key) {
     _coverBytes -= _covers.remove(key)?.lengthInBytes ?? 0;
@@ -170,9 +176,7 @@ class AlbumsRepository extends ChangeNotifier {
     }
 
     final keys = groups.keys.toList()
-      ..sort(
-        (a, b) => names[a]!.toLowerCase().compareTo(names[b]!.toLowerCase()),
-      );
+      ..sort((a, b) => sortKey(names[a]!).compareTo(sortKey(names[b]!)));
     _albumsByName = {
       for (final key in keys)
         key: Album.ordered(

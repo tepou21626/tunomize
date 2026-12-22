@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:math';
 import 'package:tunomize/domain/smart_shuffle.dart';
 import 'dart:async';
@@ -74,6 +75,7 @@ class _Player extends Fake implements MusicPlayerService {
 }
 
 class _Storage extends Fake implements StorageService {
+  int saves = 0;
   Map<String, dynamic>? state;
   @override
   Future<Map<String, dynamic>?> loadPlaybackState() async =>
@@ -94,7 +96,9 @@ class _Storage extends Fake implements StorageService {
     List<int>? sourceOrder,
     String shuffleMode = 'random',
     List<String> recentPlays = const [],
-  }) async {}
+  }) async {
+    saves++;
+  }
 }
 
 class _Files extends Fake implements FileService {
@@ -103,8 +107,11 @@ class _Files extends Fake implements FileService {
 }
 
 class _Tracks extends Fake implements TracksRepository {
+  int plays = 0;
   @override
-  Future<void> recordTrackPlayed(Track track) async {}
+  Future<void> recordTrackPlayed(Track track) async {
+    plays++;
+  }
 }
 
 class _Playlists extends Fake implements PlaylistsRepository {
@@ -123,6 +130,8 @@ void main() {
     duration: const Duration(minutes: 1),
   );
   late _Player player;
+  late _Tracks library;
+  late _Storage storage;
   late PlaybackRepository repo;
   late PlayerViewModel vm;
   setUp(() {
@@ -130,8 +139,8 @@ void main() {
     repo = PlaybackRepository(
       fileService: _Files(),
       musicPlayerService: player,
-      storageService: _Storage(),
-      tracksRepository: _Tracks(),
+      storageService: storage = _Storage(),
+      tracksRepository: library = _Tracks(),
       playlistsRepository: _Playlists(),
     );
     vm = PlayerViewModel(playbackRepository: repo);
@@ -143,6 +152,27 @@ void main() {
     });
   });
 
+  tearDown(() => options.values.clear());
+  test(
+    'disabled resume ignores saved queue and stops writing snapshots',
+    () async {
+      options.values[Option.resume] = 0;
+      await repo.restoreLastTrack([track]);
+      expect(repo.queue, isEmpty);
+      await repo.setQueue([track]);
+      await repo.savePlaybackState();
+      expect(storage.saves, 0);
+      expect(library.plays, 1);
+    },
+  );
+  test('private playback skips counts and playback snapshots', () async {
+    options.values[Option.private] = 1;
+    await repo.setQueue([track]);
+    await repo.savePlaybackState();
+    expect(player.starts, 1);
+    expect(storage.saves, 0);
+    expect(library.plays, 0);
+  });
   test(
     'enqueue starts paused and appends through shuffle without restarting',
     () async {

@@ -1,3 +1,5 @@
+import 'preview_cache.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -34,6 +36,9 @@ class LrcLib {
   Future<Object?> _get(String path, [Map<String, String>? query]) async {
     final wait = cooldown;
     if (wait != null) throw LyricsError(wait);
+    if (Option.offline.enabled) {
+      throw const LyricsError("Offline-only mode is enabled.");
+    }
     final connection = client ?? http.Client();
     try {
       final response = await connection
@@ -135,11 +140,24 @@ class LrcLib {
     return matches;
   }
 
+  final cache = <int, LyricsDocument>{};
   Future<LyricsDocument> fetch(int id) async {
+    if (cache.containsKey(id)) return cache[id]!;
+    final saved = await PreviewCache.lyrics.read(id.toString());
+    if (saved != null) {
+      try {
+        return LyricsDocument(utf8.decode(saved));
+      } on FormatException {
+        /* Fetch a new copy. */
+      }
+    }
     final data = await _get('/api/get/$id');
     if (data case {'syncedLyrics': String source}) {
       try {
-        return LyricsDocument(source);
+        final doc = LyricsDocument(source);
+        if (cache.length >= 30) cache.remove(cache.keys.first);
+        await PreviewCache.lyrics.store(id.toString(), utf8.encode(source));
+        return cache[id] = doc;
       } on FormatException catch (e) {
         throw LyricsError('Cannot load these lyrics. ${e.message}');
       }

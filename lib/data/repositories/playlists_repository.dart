@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:async';
 import 'package:tunomize/domain/models/smart_rule.dart';
 import 'package:flutter/foundation.dart';
@@ -360,9 +361,7 @@ class PlaylistsRepository extends ChangeNotifier {
         _tracks().where((track) => track.playCount > 0).toList()..sort((a, b) {
           final byCount = b.playCount.compareTo(a.playCount);
           if (byCount != 0) return byCount;
-          final byTitle = a.title.toLowerCase().compareTo(
-            b.title.toLowerCase(),
-          );
+          final byTitle = sortKey(a.title).compareTo(sortKey(b.title));
           return byTitle != 0 ? byTitle : a.path.compareTo(b.path);
         });
     final paths = rankedTracks

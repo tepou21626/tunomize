@@ -41,6 +41,13 @@ class TracksRepository {
   final ValueNotifier<int> _playCountRevision = ValueNotifier(0);
   late final Future<void> _initialized;
 
+  void resetCounts() {
+    for (final t in _tracks) {
+      t.playCount = 0;
+    }
+    _playCountRevision.value++;
+  }
+
   List<Track> get tracks => _tracks;
   ValueNotifier<bool> get isInit => _isInit;
   ValueListenable<int> get playCountRevision => _playCountRevision;

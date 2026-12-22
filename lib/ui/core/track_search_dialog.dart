@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/hover_text.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,7 +81,7 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
             final aStarts = a.title.toLowerCase().startsWith(query);
             final bStarts = b.title.toLowerCase().startsWith(query);
             if (aStarts != bStarts) return aStarts ? -1 : 1;
-            return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+            return sortKey(a.title).compareTo(sortKey(b.title));
           });
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),

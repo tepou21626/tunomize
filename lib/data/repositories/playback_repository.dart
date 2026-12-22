@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/domain/smart_shuffle.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
@@ -96,6 +97,7 @@ class PlaybackRepository {
   /// loaded into the audio player but playback remains paused.
   Future<void> restoreLastTrack(List<Track> libraryTracks) async {
     if (_selection != 0 || _currentTrack.value != null) return;
+    if (!Option.resume.enabled) return;
     final savedState = await _storageService.loadPlaybackState();
     if (_selection != 0) return;
     if (savedState != null) {
@@ -254,7 +256,13 @@ class PlaybackRepository {
   late final ValueNotifier<double> _currentVolume;
   int _lastSavedPositionSeconds = -5;
 
+  Future<void> clearRecent() async {
+    _recent.clear();
+    await savePlaybackState();
+  }
+
   Future<void> savePlaybackState() async {
+    if (!Option.resume.enabled || Option.private.enabled) return;
     final track = _currentTrack.value;
     if (track == null && _selection == 0) return;
     if (track != null) _storageService.saveSelectedTrack(track);
@@ -467,6 +475,7 @@ class PlaybackRepository {
   }
 
   void _rememberPlay(Track track) {
+    if (Option.private.enabled) return;
     _recent
       ..remove(track.path)
       ..add(track.path);
@@ -476,6 +485,7 @@ class PlaybackRepository {
 
   Future<void> _recordPlay(Track track, int selection) async {
     try {
+      if (Option.private.enabled) return;
       await _tracksRepository.recordTrackPlayed(track);
       if (selection == _selection) _currentTrack.value = track.clone();
       await _playlistsRepository.refreshMostPlayed();

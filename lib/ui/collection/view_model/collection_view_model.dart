@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/data/services/batch_tags.dart';
@@ -43,7 +44,16 @@ class CollectionViewModel extends ChangeNotifier {
   String? _selectedAlbumName;
 
   List<Track>? _sorted;
-  List<Track> get tracks => _sorted ??= sortedSongs(_tracksRepository.tracks);
+  bool? _sortedIgnoringArticles;
+  List<Track> get tracks {
+    final ignoreArticles = Option.articles.enabled;
+    if (_sortedIgnoringArticles != ignoreArticles) {
+      _sorted = null;
+      _sortedIgnoringArticles = ignoreArticles;
+    }
+    return _sorted ??= sortedSongs(_tracksRepository.tracks);
+  }
+
   bool get isInitialized => _tracksRepository.isInit.value;
 
   List<Artist> get artists => _artistsRepository.artists;

@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
 
@@ -5,9 +6,7 @@ enum PlaylistSort { original, title, year, added }
 
 List<Track> sortedPlaylist(List<Track> source, PlaylistSort sort) {
   if (sort == PlaylistSort.original) return source;
-  final titles = {
-    for (final song in source) song.path: song.title.trim().toLowerCase(),
-  };
+  final titles = {for (final song in source) song.path: sortKey(song.title)};
   return [...source]..sort((a, b) {
     final result = switch (sort) {
       PlaylistSort.year => (a.year?.year ?? 10000).compareTo(

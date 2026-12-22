@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -24,6 +28,75 @@ Future<RestorePlan> _read(
   List<Playlist> lists,
 ) => Isolate.run(() => RestorePlan.read(bytes, tracks, lists));
 
+Future<File> automaticFile() async =>
+    File('${(await getApplicationSupportDirectory()).path}/tunomize-auto.json');
+
+class BackupSchedule {
+  BackupSchedule(BuildContext context)
+    : tracks = context.read<TracksRepository>(),
+      lists = context.read<PlaylistsRepository>(),
+      log = context.read<ListeningLog>(),
+      settings = context.read<SettingsViewModel>() {
+    options.addListener(check);
+    timer = Timer.periodic(const Duration(minutes: 30), (_) => check());
+    check();
+  }
+  final TracksRepository tracks;
+  final PlaylistsRepository lists;
+  final ListeningLog log;
+  final SettingsViewModel settings;
+  late final Timer timer;
+  bool busy = false;
+  final status = ValueNotifier<String>('No automatic backup yet');
+  void dispose() {
+    timer.cancel();
+    options.removeListener(check);
+  }
+
+  Future<void> check() async {
+    if (busy || !Option.backups.enabled) return;
+    busy = true;
+    try {
+      final dest = await automaticFile();
+      if (await dest.exists()) {
+        final date = await dest.lastModified();
+        status.value =
+            'Last backup: ${date.toLocal().toString().split(".").first}';
+        if (DateTime.now().difference(date) <
+            Duration(days: Option.backups.value == 1 ? 1 : 7)) {
+          return;
+        }
+      }
+      await Future.wait([
+        tracks.initialized,
+        lists.initialized,
+        settings.ready,
+      ]);
+      if (tracks.audioAccessDenied.value || tracks.tracks.isEmpty) {
+        status.value = 'Waiting for music library';
+        return;
+      }
+      final bytes = await _encode(
+        tracks.tracks,
+        lists.playlists,
+        await log.days(),
+        settings.backupPreferences(),
+      );
+      if (!Option.backups.enabled) return;
+      final staged = File('${dest.path}.tmp');
+      await staged.writeAsBytes(bytes, flush: true);
+      await staged.rename(dest.path);
+      status.value =
+          'Last backup: ${DateTime.now().toString().split(".").first}';
+    } catch (e) {
+      status.value = 'Backup failed. Will retry automatically.';
+      debugPrint('Auto backup: $e');
+    } finally {
+      busy = false;
+    }
+  }
+}
+
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
   @override
@@ -33,7 +106,7 @@ class BackupScreen extends StatefulWidget {
 class _BackupScreenState extends State<BackupScreen> {
   bool working = false;
   String? message;
-  Future<void> run(bool restore) async {
+  Future<void> run(bool restore, {bool automatic = false}) async {
     if (working) return;
     final tracks = context.read<TracksRepository>();
     final lists = context.read<PlaylistsRepository>();
@@ -68,18 +141,29 @@ class _BackupScreenState extends State<BackupScreen> {
         if (uri != null) message = 'Backup saved.';
         return;
       }
-      final file = await FilePicker.pickFile(
-        dialogTitle: 'Choose a Tunomize backup',
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-      );
-      if (file == null) return;
       final buffer = BytesBuilder(copy: false);
-      await for (final chunk in file.readAsByteStream()) {
-        if (buffer.length + chunk.length > backupLimit) {
-          throw const FormatException('Backup exceeds 64 MB.');
+      if (automatic) {
+        final backup = await automaticFile();
+        if (!await backup.exists()) {
+          message = 'No automatic backup yet.';
+          return;
         }
-        buffer.add(chunk);
+        if (await backup.length() > backupLimit) throw const FormatException();
+        buffer.add(await backup.readAsBytes());
+      } else {
+        final file = await FilePicker.pickFile(
+          dialogTitle: 'Choose a Tunomize backup',
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+        );
+        if (file == null) return;
+
+        await for (final chunk in file.readAsByteStream()) {
+          if (buffer.length + chunk.length > backupLimit) {
+            throw const FormatException('Backup exceeds 64 MB.');
+          }
+          buffer.add(chunk);
+        }
       }
       final plan = await _read(
         buffer.takeBytes(),
@@ -217,6 +301,11 @@ class _BackupScreenState extends State<BackupScreen> {
                 onPressed: working ? null : () => run(true),
               ),
               const SizedBox(height: 16),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.history),
+                label: const Text('Restore latest automatic backup'),
+                onPressed: working ? null : () => run(true, automatic: true),
+              ),
               if (working) const LinearProgressIndicator(),
               if (message != null)
                 Semantics(liveRegion: true, child: Text(message!)),

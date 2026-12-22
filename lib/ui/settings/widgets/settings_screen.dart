@@ -1,3 +1,4 @@
+import 'extra_settings.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
@@ -286,6 +287,7 @@ class _GeneralSettings extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
+        const ExtraSettings(),
         Text('System playlists', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         for (final item in <(String, int, IconData, ValueChanged<int>)>[
@@ -423,6 +425,7 @@ class _AppearanceSettings extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        const PlayerAppearance(),
         Text('Theme', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         Card(

@@ -23,6 +23,7 @@ class _SectionRevealState extends State<SectionReveal>
     if (motionDuration(context) == Duration.zero) {
       _timeline.value = 1;
     } else if (_timeline.isDismissed) {
+      _timeline.duration = motionDuration(context, 420);
       _timeline.forward();
     }
   }

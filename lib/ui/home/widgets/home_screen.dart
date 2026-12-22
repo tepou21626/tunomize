@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/tunomize_brand.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
@@ -80,6 +81,16 @@ class HomeScreen extends StatelessWidget {
                 ? result.data ?? settings.seed
                 : settings.seed;
             return MaterialApp(
+              builder: (ctx, child) {
+                final mq = MediaQuery.of(ctx);
+                return MediaQuery(
+                  data: mq.copyWith(
+                    disableAnimations:
+                        mq.disableAnimations || !Option.motion.enabled,
+                  ),
+                  child: child!,
+                );
+              },
               themeAnimationCurve: Curves.easeInOutCubic,
               themeAnimationDuration: motionDuration(context, 420),
               title: constants.APP_NAME,

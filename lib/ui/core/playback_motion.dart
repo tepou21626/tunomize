@@ -1,10 +1,13 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 Duration motionDuration(BuildContext context, [int ms = 260]) =>
-    MediaQuery.disableAnimationsOf(context)
+    !Option.motion.enabled || MediaQuery.disableAnimationsOf(context)
     ? Duration.zero
-    : Duration(milliseconds: ms);
+    : Duration(
+        milliseconds: (ms * [0, 0.75, 1, 0.45][Option.motion.value]).round(),
+      );
 
 class PlaybackWave extends StatelessWidget {
   const PlaybackWave({super.key, required this.playing, required this.color});
@@ -40,8 +43,15 @@ class _PlaybackCanvasState extends State<PlaybackCanvas>
   late final _phase = AnimationController(vsync: this, duration: widget.period);
 
   void _sync() {
-    final animate = widget.playing && !MediaQuery.disableAnimationsOf(context);
-    if (animate && !_phase.isAnimating) _phase.repeat();
+    final animate =
+        Option.motion.value >= 2 &&
+        widget.playing &&
+        !MediaQuery.disableAnimationsOf(context);
+    if (animate && !_phase.isAnimating) {
+      _phase.repeat(
+        period: Option.motion.value == 3 ? widget.period ~/ 2 : widget.period,
+      );
+    }
     if (!animate) _phase.stop();
   }
 

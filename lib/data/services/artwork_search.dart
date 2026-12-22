@@ -1,3 +1,5 @@
+import 'preview_cache.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -18,9 +20,16 @@ class ArtworkSearch {
   static DateTime _nextSearch = DateTime.fromMillisecondsSinceEpoch(0);
 
   Future<Uint8List?> _get(Uri uri, String source, {bool image = false}) async {
+    if (image) {
+      final cached = await PreviewCache.artwork.read(uri.toString());
+      if (cached != null) return cached;
+    }
     final request = http.Request('GET', uri)
       ..headers['User-Agent'] =
           'Tunomize/1.1 ( https://github.com/tepou21626/tunomize )';
+    if (Option.offline.enabled) {
+      throw const ArtworkSearchError("Offline-only mode is enabled.");
+    }
     final response = await client.send(request);
     final status = response.statusCode;
     if (status != 200) {
@@ -48,7 +57,9 @@ class ArtworkSearch {
     if (bytes.isEmpty) {
       throw ArtworkSearchError('$source returned an empty response.');
     }
-    return bytes.takeBytes();
+    final data = bytes.takeBytes();
+    if (image) await PreviewCache.artwork.store(uri.toString(), data);
+    return data;
   }
 
   Future<Map<String, dynamic>> _json(Uri uri, String source) async {

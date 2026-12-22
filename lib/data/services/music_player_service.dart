@@ -1,6 +1,8 @@
+import 'package:tunomize/data/services/options.dart';
 import 'dart:async';
 import 'dart:io';
 import 'equalizer.dart';
+import 'audio_profile.dart';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:just_audio/just_audio.dart';
@@ -13,6 +15,35 @@ class MusicPlayerService {
     _listen(_player);
   }
   final AudioPlayer Function() _createPlayer;
+  final _profiles = Expando<AudioProfile>();
+  double _gain(AudioPlayer p) =>
+      Option.normalize.enabled ? (_profiles[p]?.gain ?? 1) : 1;
+  Duration? _end(AudioPlayer player, Duration? duration) {
+    final tail = _profiles[player]?.outro ?? Duration.zero;
+    return duration != null && tail < duration ? duration - tail : duration;
+  }
+
+  Future<Duration?> _load(AudioPlayer p, String path, int generation) async {
+    final profile = Option.normalize.enabled || Option.silence.enabled
+        ? await analyzeTrack(path)
+        : unchanged;
+    if (generation != _generation || p != _player) return null;
+    _profiles[p] = Option.silence.enabled
+        ? profile
+        : (gain: profile.gain, intro: Duration.zero, outro: Duration.zero);
+    if (profile != unchanged || p.volume != _volume * _mix) {
+      await p.setVolume(_volume * _mix * _gain(p));
+    }
+    if (generation != _generation) return null;
+    final duration = await p.setFilePath(path);
+    if (generation == _generation &&
+        Option.silence.enabled &&
+        profile.intro > Duration.zero) {
+      await p.seek(profile.intro);
+    }
+    return _end(p, duration);
+  }
+
   AudioPlayer _player;
   // Avoid ExoPlayer's encoded offload path on devices that fail on resume.
   static AudioPlayer _create() => AudioPlayer(
@@ -46,10 +77,22 @@ class MusicPlayerService {
     source
         .createPositionStream(minPeriod: interval, maxPeriod: interval)
         .listen((p) {
-          if (source == _visible) _positions.add(p);
+          if (source != _visible) return;
+          _positions.add(p);
+          final end = source.duration;
+          final tail = _profiles[source]?.outro ?? Duration.zero;
+          if (tail > Duration.zero &&
+              end != null &&
+              end > tail &&
+              p >= end - tail &&
+              p < end &&
+              source.playing &&
+              _outgoing == null) {
+            unawaited(source.seek(end));
+          }
         });
     source.durationStream.listen((d) {
-      if (source == _visible) _durations.add(d);
+      if (source == _visible) _durations.add(_end(source, d));
     });
     source.playerStateStream.listen((state) {
       if (source != _visible) return;
@@ -93,10 +136,10 @@ class MusicPlayerService {
         unawaited(old.dispose());
       }
       _mix = 1;
-      unawaited(_player.setVolume(_volume));
+      unawaited(_player.setVolume(_volume * _gain(_player)));
       final handoff = _handoff;
       _handoff = null;
-      handoff?.call(_player.position, _player.duration);
+      handoff?.call(_player.position, _end(_player, _player.duration));
     }
   }
 
@@ -123,7 +166,7 @@ class MusicPlayerService {
       // A pause during handoff may already have ended the overlap.
       await incoming.setVolume(_volume * _mix);
       if (incoming != _player || generation != _generation) return null;
-      return await incoming.setFilePath(track.path);
+      return await _load(incoming, track.path, generation);
     } catch (_) {
       if (generation == _generation && old == _outgoing) cancelBlend();
       rethrow;
@@ -135,7 +178,7 @@ class MusicPlayerService {
     final old = _outgoing;
     if (old != null && _timer == null) {
       final start = old.position;
-      final end = old.duration ?? (start + _overlap);
+      final end = _end(old, old.duration) ?? (start + _overlap);
       final span = (end - start).inMicroseconds;
       _timer = Timer.periodic(const Duration(milliseconds: 35), (_) {
         final position = old.position;
@@ -162,8 +205,8 @@ class MusicPlayerService {
   Future<void> setVolume(double volume) {
     _volume = volume;
     final old = _outgoing;
-    if (old != null) unawaited(old.setVolume(volume * (1 - _mix)));
-    return _player.setVolume(volume * _mix);
+    if (old != null) unawaited(old.setVolume(volume * (1 - _mix) * _gain(old)));
+    return _player.setVolume(volume * _mix * _gain(_player));
   }
 
   Future<Duration?> selectTrack(Track track) {
@@ -178,11 +221,15 @@ class MusicPlayerService {
     // Load local files through the player's file source instead of converting
     // the path to a file:// URL (which can be rejected by some platform
     // player backends).
-    return _player.setFilePath(file.path);
+    return _load(_player, file.path, _generation);
   }
 
   Future<void> adjustPosition(Duration? targetPosition) {
     cancelBlend();
-    return _player.seek(targetPosition);
+    return _player.seek(
+      Option.silence.enabled && targetPosition == Duration.zero
+          ? (_profiles[_player]?.intro ?? Duration.zero)
+          : targetPosition,
+    );
   }
 }
