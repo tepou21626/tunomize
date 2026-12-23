@@ -49,7 +49,7 @@ class TrackSortButton extends StatelessWidget {
     ],
     builder: (context, controller, _) => Tooltip(
       message: tooltip,
-      child: TextButton.icon(
+      child: FilledButton.tonalIcon(
         icon: const Icon(Icons.sort),
         label: OverflowLabel(
           labels[sort]!,

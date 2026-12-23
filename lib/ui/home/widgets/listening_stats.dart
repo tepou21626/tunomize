@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'home_tile.dart';
 import 'package:material_ui/material_ui.dart';
@@ -221,9 +222,9 @@ class _ListeningStatsState extends State<ListeningStats> {
                 },
               ),
               const SizedBox(height: 18),
-              Text(
+              const SectionTitle(
                 'Lifetime in your library',
-                style: theme.textTheme.titleLarge,
+                Icons.insights_rounded,
               ),
               const SizedBox(height: 8),
               Text(

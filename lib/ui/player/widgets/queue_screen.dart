@@ -118,8 +118,39 @@ class QueueScreen extends StatelessWidget {
               Expanded(
                 child: LibraryPanel(
                   child: tracks.isEmpty
-                      ? const Center(
-                          child: Text('Play a song to start your queue.'),
+                      ? Center(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircleAvatar(
+                                  radius: 32,
+                                  backgroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.primaryContainer,
+                                  foregroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimaryContainer,
+                                  child: const Icon(
+                                    Icons.queue_music_rounded,
+                                    size: 32,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Your queue is empty',
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Play a song to start your queue.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
                         )
                       : IndexedScroll(
                           initialIndex: current ?? 0,
@@ -137,6 +168,7 @@ class QueueScreen extends StatelessWidget {
                               return ListTile(
                                 key: ValueKey((track.path, index)),
                                 selected: index == current,
+                                mouseCursor: SystemMouseCursors.click,
                                 leading: ReorderableDragStartListener(
                                   index: index,
                                   child: const DesktopHover(
@@ -149,6 +181,11 @@ class QueueScreen extends StatelessWidget {
                                 ),
                                 title: OverflowLabel(
                                   track.title,
+                                  style: index == current
+                                      ? const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        )
+                                      : null,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),

@@ -1,11 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
-import 'package:tunomize/domain/models/track.dart';
-import 'package:tunomize/ui/core/playback_motion.dart';
-import 'package:tunomize/ui/player/player_view_model.dart';
+import 'package:tunomize/ui/core/music_canvas.dart';
 
 class MusicBackground extends StatelessWidget {
   const MusicBackground({super.key, this.preview});
@@ -15,19 +12,10 @@ class MusicBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final status = context.select(
-      (PlayerViewModel player) => player.selectedTrackStatus,
-    );
-    return IgnorePointer(
-      child: ListenableBuilder(
-        listenable: Listenable.merge([status, preview]),
-        builder: (context, _) => PlaybackCanvas(
-          playing: status.value == TrackStatus.PLAYING ||
-              (preview?.active ?? false),
-          period: const Duration(seconds: 28),
-          painter: (phase) => _MusicPainter(phase, colors),
-        ),
-      ),
+    return MusicCanvas(
+      preview: preview,
+      period: const Duration(seconds: 28),
+      painter: (phase) => _MusicPainter(phase, colors),
     );
   }
 }

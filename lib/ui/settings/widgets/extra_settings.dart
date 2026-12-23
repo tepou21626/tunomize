@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/data/services/bluetooth_volume.dart';
 import 'package:tunomize/data/services/preview_cache.dart';
 import 'dart:convert';
@@ -130,24 +131,87 @@ Widget choice(Option option, String title, List<String> labels) => Builder(
   },
 );
 
+class SettingSlider extends StatelessWidget {
+  const SettingSlider(
+    this.title, {
+    super.key,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+    this.min = 0,
+    this.unit = '',
+  });
+  final String title, unit;
+  final int min, max, value;
+  final ValueChanged<int> onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final display = '$value$unit';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: theme.textTheme.bodyLarge)),
+              const SizedBox(width: 8),
+              DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: const StadiumBorder(),
+                  color: colors.primaryContainer,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  child: Text(
+                    display,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Semantics(
+            label: title,
+            child: Slider(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+              min: min.toDouble(),
+              max: max.toDouble(),
+              divisions: max - min,
+              value: value.toDouble(),
+              label: display,
+              onChanged: (v) => onChanged(v.round()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class PlayerAppearance extends StatelessWidget {
   const PlayerAppearance({super.key});
   @override
   Widget build(BuildContext context) {
     context.watch<SettingsViewModel>();
-    Widget slider(Option o, String title, String unit) => ListTile(
-      title: Text('$title · ${o.value}$unit'),
-      subtitle: Slider(
-        value: o.value.toDouble(),
-        max: o.max.toDouble(),
-        divisions: o.max,
-        onChanged: (v) => o.set(v.round()),
-      ),
+    Widget slider(Option o, String title, String unit) => SettingSlider(
+      title,
+      unit: unit,
+      value: o.value,
+      max: o.max,
+      onChanged: o.set,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Now playing', style: Theme.of(context).textTheme.titleLarge),
+        const SectionTitle('Now playing', Icons.album_rounded),
+        const SizedBox(height: 8),
         Card(
           child: Column(
             children: [
@@ -394,12 +458,22 @@ class ExtraSettings extends StatelessWidget {
         if (o == Option.articles && context.mounted) refresh(context);
       }),
     );
-    Widget group(String name, List<Widget> items) => Column(
+    Widget group(
+      String name,
+      IconData icon,
+      List<Widget> items, {
+      bool alternate = false,
+    }) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(name, style: Theme.of(context).textTheme.titleLarge),
+        SectionTitle(name, icon, alternate: alternate),
         const SizedBox(height: 8),
-        Card(child: Column(children: items)),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(children: items),
+          ),
+        ),
         const SizedBox(height: 24),
       ],
     );
@@ -440,7 +514,7 @@ class ExtraSettings extends StatelessWidget {
     );
     return Column(
       children: [
-        group('Playback', [
+        group('Playback', Icons.graphic_eq_rounded, [
           ...playback,
           if (guard != null) _ProtectionSettings(guard),
           if (Platform.isAndroid && settings.bluetooth)
@@ -466,7 +540,7 @@ class ExtraSettings extends StatelessWidget {
               'Resume when wired headphones connect while Tunomize is running.',
             ),
         ]),
-        group('Library and display', [
+        group('Library and display', Icons.library_music_rounded, [
           toggle(
             Option.slideText,
             'Slide overflowing text',
@@ -480,8 +554,8 @@ class ExtraSettings extends StatelessWidget {
           toggle(Option.highlight, 'Highlight active lyrics line'),
           toggle(Option.lyricsAwake, 'Keep screen awake during lyrics'),
           toggle(Option.playingAwake, 'Keep screen awake during playback'),
-        ]),
-        group('Privacy and storage', [
+        ], alternate: true),
+        group('Privacy and storage', Icons.shield_rounded, [
           toggle(
             Option.private,
             'Private listening mode',
@@ -535,7 +609,7 @@ class ExtraSettings extends StatelessWidget {
             ),
           ),
         ]),
-        group('Backups and reset', [
+        group('Backups and reset', Icons.restore_rounded, [
           choice(Option.backups, 'Automatic backups', [
             'Off',
             'Daily',
@@ -568,7 +642,7 @@ class ExtraSettings extends StatelessWidget {
               if (context.mounted) refresh(context);
             },
           ),
-        ]),
+        ], alternate: true),
       ],
     );
   }

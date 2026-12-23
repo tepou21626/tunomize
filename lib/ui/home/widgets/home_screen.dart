@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/brand_surface.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/tunomize_brand.dart';
@@ -302,12 +303,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
     final colors = Theme.of(context).colorScheme;
+    final preview = _selectedIndex == 5 ? context.read<StudioPreview>() : null;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
+        flexibleSpace: BrandSurface(preview: preview),
+        actionsPadding: const EdgeInsetsDirectional.only(end: 12),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Player and home',
+            style: IconButton.styleFrom(
+              backgroundColor: colors.surface,
+              foregroundColor: colors.primary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
             icon: const Icon(Icons.tune_rounded),
             onSelected: _action,
             itemBuilder: (context) => [
@@ -370,9 +381,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          MusicBackground(
-            preview: _selectedIndex == 5 ? context.read<StudioPreview>() : null,
-          ),
+          MusicBackground(preview: preview),
           Provider<OpenCollection>.value(
             value: _openCollection,
             child: Column(
@@ -415,6 +424,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       ),
       drawer: MainDrawer(
+        preview: preview,
         selectedIndex: _selectedIndex,
         onItemClicked: _onItemClicked,
       ),
@@ -423,7 +433,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 }
 
 ThemeData appTheme(Color seed, Brightness brightness) {
-  final colors = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+  final colors = ColorScheme.fromSeed(
+    seedColor: seed,
+    brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
+  );
   final cursor = windowsClickCursor;
   final motion = ButtonStyle(
     mouseCursor: cursor,
@@ -442,6 +456,51 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     ),
 
     hoverColor: hover,
+    dividerTheme: DividerThemeData(
+      color: colors.outlineVariant.withValues(alpha: .68),
+      thickness: 1,
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: colors.primary,
+      subtitleTextStyle: TextStyle(
+        color: colors.onSurfaceVariant,
+        fontSize: 14,
+        height: 1.35,
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      shape: const StadiumBorder(),
+      backgroundColor: colors.surfaceContainerLow,
+      selectedColor: colors.primaryContainer,
+      checkmarkColor: colors.onPrimaryContainer,
+      side: WidgetStateBorderSide.resolveWith(
+        (states) => BorderSide(
+          color: states.contains(WidgetState.selected)
+              ? colors.primary.withValues(alpha: .42)
+              : colors.outlineVariant,
+        ),
+      ),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    sliderTheme: SliderThemeData(
+      trackHeight: 6,
+      inactiveTrackColor: colors.surfaceContainerHighest,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    ),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+      ),
+    ),
     iconButtonTheme: IconButtonThemeData(style: motion),
     filledButtonTheme: FilledButtonThemeData(style: motion),
     textButtonTheme: TextButtonThemeData(style: motion),
@@ -455,11 +514,15 @@ ThemeData appTheme(Color seed, Brightness brightness) {
         borderSide: BorderSide(color: colors.outlineVariant),
       ),
     ),
-    popupMenuTheme: PopupMenuThemeData(mouseCursor: cursor),
+    popupMenuTheme: PopupMenuThemeData(
+      mouseCursor: cursor,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      color: colors.surfaceContainerLow,
+    ),
     switchTheme: SwitchThemeData(mouseCursor: cursor),
     scaffoldBackgroundColor: colors.surface,
     appBarTheme: AppBarTheme(
-      backgroundColor: colors.surface.withValues(alpha: .55),
+      backgroundColor: colors.surface.withValues(alpha: .84),
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       centerTitle: false,
@@ -473,6 +536,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     cardTheme: CardThemeData(
       color: colors.surfaceContainerLow,
       elevation: 0,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: .6)),
         borderRadius: BorderRadius.circular(20),
@@ -480,6 +544,18 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     ),
     tabBarTheme: TabBarThemeData(
       dividerColor: Colors.transparent,
+      indicatorSize: TabBarIndicatorSize.tab,
+      indicator: BoxDecoration(
+        color: colors.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      labelColor: colors.onPrimaryContainer,
+      unselectedLabelColor: colors.onSurfaceVariant,
+      labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+      unselectedLabelStyle: const TextStyle(
+        fontWeight: FontWeight.w600,
+        fontSize: 14,
+      ),
       overlayColor: hover == null
           ? null
           : WidgetStateProperty.resolveWith(

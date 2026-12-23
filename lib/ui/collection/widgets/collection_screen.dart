@@ -19,6 +19,9 @@ class CollectionScreen extends StatelessWidget {
         appBar: AppBar(
           toolbarHeight: 0,
           bottom: const TabBar(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            indicatorPadding: EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+            splashBorderRadius: BorderRadius.all(Radius.circular(16)),
             labelPadding: EdgeInsets.symmetric(horizontal: 4),
             tabs: [
               Tab(icon: Icon(Icons.music_note_rounded), text: 'Songs'),

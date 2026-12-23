@@ -1,4 +1,5 @@
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
+import 'package:flutter/rendering.dart'
+    show RenderShiftedBox, RenderParagraph, BoxParentData;
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/data/services/options.dart';
 
@@ -34,39 +35,8 @@ class OverflowLabel extends StatelessWidget {
             MediaQuery.disableAnimationsOf(context)) {
           return label;
         }
-        return LayoutBuilder(
-          builder: (context, box) {
-            if (!box.hasBoundedWidth || box.maxWidth == 0) return label;
-            final direction = Directionality.of(context);
-            final painter = TextPainter(
-              text: TextSpan(
-                text: text,
-                style: DefaultTextStyle.of(context).style.merge(style),
-              ),
-              textDirection: direction,
-              textScaler: MediaQuery.textScalerOf(context),
-              maxLines: maxLines,
-              ellipsis: '…',
-            )..layout(maxWidth: box.maxWidth);
-            final distance = painter.maxIntrinsicWidth - box.maxWidth;
-            final slides = painter.didExceedMaxLines && distance >= 1;
-            painter.dispose();
-            if (!slides) return label;
-            return ClipRect(
-              child: OverflowBox(
-                alignment: AlignmentDirectional.centerStart,
-                maxWidth: double.infinity,
-                fit: OverflowBoxFit.deferToChild,
-                child: _Slide(
-                  key: ValueKey((text, distance)),
-                  distance: direction == TextDirection.ltr
-                      ? -distance
-                      : distance,
-                  child: Text(text, style: style, maxLines: 1, softWrap: false),
-                ),
-              ),
-            );
-          },
+        return ClipRect(
+          child: _Slide(key: ValueKey(text), child: label),
         );
       },
     );
@@ -74,20 +44,16 @@ class OverflowLabel extends StatelessWidget {
 }
 
 class _Slide extends StatefulWidget {
-  const _Slide({super.key, required this.distance, required this.child});
-  final double distance;
+  const _Slide({super.key, required this.child});
   final Widget child;
+
   @override
   State<_Slide> createState() => _SlideState();
 }
 
 class _SlideState extends State<_Slide> with SingleTickerProviderStateMixin {
-  late final controller = AnimationController(
-    vsync: this,
-    duration: Duration(
-      milliseconds: 2000 + (widget.distance.abs() * 32).round(),
-    ),
-  )..repeat(reverse: true);
+  late final controller = AnimationController(vsync: this);
+
   @override
   void dispose() {
     controller.dispose();
@@ -95,19 +61,108 @@ class _SlideState extends State<_Slide> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
+  Widget build(BuildContext context) => _Viewport(
+    controller: controller,
+    direction: Directionality.of(context),
     child: widget.child,
-    builder: (context, child) {
+  );
+}
+
+class _Viewport extends SingleChildRenderObjectWidget {
+  const _Viewport({
+    required this.controller,
+    required this.direction,
+    required super.child,
+  });
+  final AnimationController controller;
+  final TextDirection direction;
+
+  @override
+  _RenderSlide createRenderObject(BuildContext context) =>
+      _RenderSlide(controller, direction);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSlide renderObject) {
+    renderObject.direction = direction;
+  }
+}
+
+/// Chips, dialogs and tabs can ask for intrinsic sizes or dry baselines before
+/// layout. Delegate those requests to the same Text used when sliding is off.
+class _RenderSlide extends RenderShiftedBox {
+  _RenderSlide(this.controller, this._direction) : super(null) {
+    controller.addListener(_position);
+  }
+  final AnimationController controller;
+  TextDirection _direction;
+  double _distance = 0;
+
+  set direction(TextDirection value) {
+    if (_direction == value) return;
+    _direction = value;
+    markNeedsLayout();
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      child!.getDryLayout(constraints);
+
+  @override
+  void performLayout() {
+    final label = child!;
+    label.layout(constraints, parentUsesSize: true);
+    size = label.size;
+    // Preserve the normal label's footprint, even when it has several lines.
+    var distance = 0.0;
+    if (size.width > 0 &&
+        constraints.hasBoundedWidth &&
+        label is RenderParagraph &&
+        label.didExceedMaxLines) {
+      label.layout(
+        constraints.copyWith(maxWidth: double.infinity),
+        parentUsesSize: true,
+      );
+      distance = label.size.width - size.width;
+    }
+    if (distance < 1) {
+      controller.stop();
+      _distance = 0;
+    } else if (_distance != distance) {
+      _distance = distance;
+      controller.duration = Duration(
+        milliseconds: 2000 + (distance * 32).round(),
+      );
+      // Hold both ends, then restart immediately without a return trip.
+      controller.repeat();
+    }
+    _position();
+  }
+
+  // Move only the painted text. The enclosing hover and tap target stays put.
+  void _position() {
+    final label = child;
+    if (label == null || !hasSize || !label.hasSize) return;
+    var dx = 0.0;
+    if (_distance > 0) {
       final pause = 1000 / controller.duration!.inMilliseconds;
       final progress = ((controller.value - pause) / (1 - 2 * pause)).clamp(
         0.0,
         1.0,
       );
-      return Transform.translate(
-        offset: Offset(widget.distance * progress, 0),
-        child: child,
-      );
-    },
-  );
+      dx =
+          -_distance *
+          (_direction == TextDirection.ltr ? progress : 1 - progress);
+    }
+    (label.parentData! as BoxParentData).offset = Offset(
+      dx,
+      (size.height - label.size.height) / 2,
+    );
+    markNeedsPaint();
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_position);
+    super.dispose();
+  }
 }

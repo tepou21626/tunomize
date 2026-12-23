@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'extra_settings.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
@@ -41,32 +42,47 @@ class SettingsScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text('Settings'),
           bottom: const TabBar(
+            labelPadding: EdgeInsets.symmetric(horizontal: 4),
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            indicatorPadding: EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+            splashBorderRadius: BorderRadius.all(Radius.circular(16)),
             tabs: [
               Tab(icon: Icon(Icons.settings_rounded), text: 'General'),
-              Tab(icon: Icon(Icons.palette_rounded), text: 'Appearance'),
+              Tab(
+                icon: Icon(Icons.palette_rounded),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Appearance'),
+                ),
+              ),
               Tab(icon: Icon(Icons.info_rounded), text: 'About'),
             ],
           ),
         ),
-        body: TabBarView(
-          children: [
-            const _GeneralSettings(),
-            const _AppearanceSettings(),
-            FutureBuilder<PackageInfo>(
-              future: PackageInfo.fromPlatform(),
-              builder: (context, snapshot) {
-                const message = 'Thanks for listening with Tunomize.';
-                final version = snapshot.data?.version;
-                return _SettingsPlaceholder(
-                  icon: Icons.favorite_rounded,
-                  title: 'Made for music lovers',
-                  subtitle: version == null
-                      ? message
-                      : '$message\nVersion $version',
-                );
-              },
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: TabBarView(
+              children: [
+                const _GeneralSettings(),
+                const _AppearanceSettings(),
+                FutureBuilder<PackageInfo>(
+                  future: PackageInfo.fromPlatform(),
+                  builder: (context, snapshot) {
+                    const message = 'Thanks for listening with Tunomize.';
+                    final version = snapshot.data?.version;
+                    return _SettingsPlaceholder(
+                      icon: Icons.favorite_rounded,
+                      title: 'Made for music lovers',
+                      subtitle: version == null
+                          ? message
+                          : '$message\nVersion $version',
+                    );
+                  },
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -240,15 +256,13 @@ class _GeneralSettings extends StatelessWidget {
               onChanged: (v) => settings.setFade(v, settings.seconds),
             ),
             if (settings.fade)
-              ListTile(
-                title: Text('Duration · ${settings.seconds} s'),
-                subtitle: Slider(
-                  min: 1,
-                  max: 12,
-                  divisions: 11,
-                  value: settings.seconds.toDouble(),
-                  onChanged: (v) => settings.setFade(true, v.round()),
-                ),
+              SettingSlider(
+                'Duration',
+                unit: ' s',
+                min: 1,
+                max: 12,
+                value: settings.seconds,
+                onChanged: (seconds) => settings.setFade(true, seconds),
               ),
             if (Platform.isAndroid)
               SwitchListTile(
@@ -282,7 +296,7 @@ class _GeneralSettings extends StatelessWidget {
               ),
           ],
         ),
-        Text('System playlists', style: Theme.of(context).textTheme.titleLarge),
+        const SectionTitle('System playlists', Icons.queue_music_rounded),
         const SizedBox(height: 8),
         for (final item in <(String, int, IconData, ValueChanged<int>)>[
           (
@@ -325,7 +339,11 @@ class _GeneralSettings extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 24),
-        Text('Music library', style: Theme.of(context).textTheme.titleLarge),
+        const SectionTitle(
+          'Music library',
+          Icons.folder_rounded,
+          alternate: true,
+        ),
         const SizedBox(height: 8),
         Card(
           child: Column(
@@ -420,7 +438,7 @@ class _AppearanceSettings extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       children: [
         const PlayerAppearance(),
-        Text('Theme', style: Theme.of(context).textTheme.titleLarge),
+        const SectionTitle('Theme', Icons.dark_mode_rounded, alternate: true),
         const SizedBox(height: 8),
         Card(
           child: SwitchListTile.adaptive(
@@ -448,7 +466,7 @@ class _AppearanceSettings extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        Text('Color palette', style: Theme.of(context).textTheme.titleLarge),
+        const SectionTitle('Color palette', Icons.palette_rounded),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,

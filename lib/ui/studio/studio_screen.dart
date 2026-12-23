@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -134,12 +135,7 @@ class _StudioScreenState extends State<StudioScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Studio',
-                style: theme.textTheme.headlineLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              const SectionTitle('Studio', Icons.graphic_eq_rounded),
               const SizedBox(height: 16),
               Card(
                 color: colors.primaryContainer,

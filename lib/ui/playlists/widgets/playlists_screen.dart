@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
@@ -55,6 +56,14 @@ class PlaylistsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: TabBar(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    indicatorPadding: const EdgeInsets.symmetric(
+                      horizontal: 3,
+                      vertical: 4,
+                    ),
+                    splashBorderRadius: const BorderRadius.all(
+                      Radius.circular(16),
+                    ),
                     isScrollable: true,
                     tabs: [
                       const Tab(text: 'Overview'),
@@ -164,17 +173,21 @@ class _Overview extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        Text(
+        SectionTitle(
           'System playlists',
-          style: Theme.of(context).textTheme.headlineSmall,
+          Icons.auto_awesome_rounded,
+          alternate: false,
+          count: systemPlaylists.length,
         ),
         const SizedBox(height: 12),
         for (var i = 0; i < systemPlaylists.length; i++)
           _playlistCard(context, systemPlaylists[i], i + 1),
         const SizedBox(height: 20),
-        Text(
+        SectionTitle(
           'Your playlists',
-          style: Theme.of(context).textTheme.headlineSmall,
+          Icons.queue_music_rounded,
+          alternate: true,
+          count: userPlaylists.length,
         ),
         const SizedBox(height: 12),
         for (var i = 0; i < userPlaylists.length; i++)
@@ -211,6 +224,11 @@ class _Overview extends StatelessWidget {
             ? SystemPlaylistIcon(playlist)
             : PlaylistArtwork(playlist),
         title: HoverText(playlist.name),
+        mouseCursor: SystemMouseCursors.click,
+        trailing: Icon(
+          Icons.chevron_right_rounded,
+          color: Theme.of(context).colorScheme.primary,
+        ),
         subtitle: HoverText(
           '${playlist.rule == null ? "" : "Smart · "}${playlist.trackPaths.length} tracks',
         ),

@@ -12,13 +12,13 @@ class LibraryPanel extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      color: colors.surface.withValues(alpha: .55),
+      color: colors.surface.withValues(alpha: .84),
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       child: ListTileTheme.merge(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        selectedTileColor: colors.secondaryContainer.withValues(alpha: .72),
-        selectedColor: colors.onSecondaryContainer,
+        selectedTileColor: colors.primaryContainer,
+        selectedColor: colors.onPrimaryContainer,
         child: child,
       ),
     );

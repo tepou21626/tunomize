@@ -1,3 +1,5 @@
+import 'package:tunomize/data/services/studio_preview.dart';
+import 'package:tunomize/ui/core/brand_surface.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
 import 'tunomize_brand.dart';
 import 'package:tunomize/assets/constants.dart' show APP_NAME;
@@ -5,11 +7,13 @@ import 'package:material_ui/material_ui.dart';
 
 class MainDrawer extends StatelessWidget {
   final int selectedIndex;
+  final StudioPreview? preview;
   final void Function(int) onItemClicked;
 
   const MainDrawer({
     super.key,
     required this.selectedIndex,
+    this.preview,
     required this.onItemClicked,
   });
 
@@ -23,11 +27,16 @@ class MainDrawer extends StatelessWidget {
           builder: (reveal) => ListView(
             padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
             children: <Widget>[
-              const Padding(
-                padding: EdgeInsets.fromLTRB(12, 4, 12, 16),
-                child: TunomizeBrand(APP_NAME),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: BrandSurface(
+                  preview: preview,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                    child: TunomizeBrand(APP_NAME),
+                  ),
+                ),
               ),
-              Divider(height: 1, color: colors.outlineVariant),
               const SizedBox(height: 18),
               _DrawerItem(
                 icon: Icons.home_rounded,
@@ -119,8 +128,9 @@ class _DrawerItem extends StatelessWidget {
       child: Material(
         clipBehavior: Clip.antiAlias,
         borderRadius: BorderRadius.circular(16),
-        color: selected ? colors.primaryContainer : Colors.transparent,
+        color: selected ? colors.primary : Colors.transparent,
         child: ListTile(
+          mouseCursor: SystemMouseCursors.click,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -128,20 +138,18 @@ class _DrawerItem extends StatelessWidget {
           trailing: selected
               ? Icon(
                   Icons.graphic_eq_rounded,
-                  color: colors.onPrimaryContainer,
+                  color: colors.onPrimary,
                   size: 20,
                 )
               : null,
           leading: Icon(
             icon,
-            color: selected
-                ? colors.onPrimaryContainer
-                : colors.onSurfaceVariant,
+            color: selected ? colors.onPrimary : colors.onSurfaceVariant,
           ),
           title: Text(
             label,
             style: TextStyle(
-              color: selected ? colors.onPrimaryContainer : colors.onSurface,
+              color: selected ? colors.onPrimary : colors.onSurface,
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
             ),
           ),

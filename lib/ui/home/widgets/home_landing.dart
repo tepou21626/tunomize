@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'home_tile.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
@@ -92,7 +93,15 @@ class HomeLanding extends StatelessWidget {
               spacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(label, style: Theme.of(context).textTheme.titleLarge),
+                SectionTitle(
+                  label,
+                  genreName != null
+                      ? Icons.category_rounded
+                      : page == 3
+                      ? Icons.queue_music_rounded
+                      : Icons.wb_sunny_rounded,
+                  alternate: genreName != null,
+                ),
                 if (genreName != null)
                   DesktopHover.item(
                     child: ActionChip(
@@ -195,9 +204,10 @@ class HomeLanding extends StatelessWidget {
         'Last played playlist': [
           Padding(
             padding: const EdgeInsets.only(top: 24, bottom: 12),
-            child: Text(
+            child: const SectionTitle(
               'Last played playlist',
-              style: Theme.of(context).textTheme.titleLarge,
+              Icons.history_rounded,
+              alternate: true,
             ),
           ),
           HomeTile(

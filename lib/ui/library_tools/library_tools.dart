@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
@@ -128,12 +129,7 @@ class LibraryTools extends StatelessWidget {
           builder: (reveal) => ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text(
-                'Library tools',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              const SectionTitle('Library tools', Icons.folder_copy_rounded),
               const SizedBox(height: 20),
               LayoutBuilder(
                 builder: (_, box) {
