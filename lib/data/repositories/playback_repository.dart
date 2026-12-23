@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/bluetooth_volume.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/domain/smart_shuffle.dart';
 import 'dart:async';
@@ -87,6 +88,17 @@ class PlaybackRepository {
     });
   }
 
+  BluetoothVolume? protection;
+  Future<void> enableBluetoothProtection() async {
+    final guard = protection = BluetoothVolume(
+      volume: _currentVolume,
+      apply: _musicPlayerService.setVolume,
+      pause: pause,
+      isPlaying: () => _status.value == TrackStatus.PLAYING,
+    );
+    await guard.load();
+  }
+
   int crossfadeSeconds = 0;
   bool _completed = false;
   bool _loading = false;
@@ -157,9 +169,15 @@ class PlaybackRepository {
           final volume = savedVolume
               .clamp(0.0, _currentVolume.value)
               .toDouble();
-          await _musicPlayerService.setVolume(volume);
+          if (protection != null) {
+            await protection!.restore(savedVolume.clamp(0.0, 1.0));
+          } else {
+            await _musicPlayerService.setVolume(volume);
+          }
           if (_selection != 0) return;
-          if (volume < _currentVolume.value) _currentVolume.value = volume;
+          if (protection == null && volume < _currentVolume.value) {
+            _currentVolume.value = volume;
+          }
         }
         try {
           final duration = await _musicPlayerService.selectTrack(
@@ -276,7 +294,7 @@ class PlaybackRepository {
       shuffleMode: shuffleMode.value.name,
       recentPlays: _recent.toList(),
       positionMilliseconds: _activeTrackPosition.value.inMilliseconds,
-      volume: _currentVolume.value,
+      volume: protection?.savedVolume ?? _currentVolume.value,
     );
   }
 
@@ -520,8 +538,7 @@ class PlaybackRepository {
       if (selection != _selection) return;
       _loading = false;
       if (!_playWhenReady) return;
-      play();
-      await _recordPlay(track, selection);
+      await _startPlayback(selection, record: true);
     } catch (error, stackTrace) {
       if (selection != _selection) return;
       _loading = false;
@@ -581,7 +598,7 @@ class PlaybackRepository {
     if (!_loading) unawaited(_startPlayback(_selection));
   }
 
-  Future<void> _startPlayback(int selection) async {
+  Future<void> _startPlayback(int selection, {bool record = false}) async {
     try {
       if (_completed ||
           (_activeTrackDuration.value > Duration.zero &&
@@ -589,9 +606,27 @@ class PlaybackRepository {
         await _musicPlayerService.adjustPosition(Duration.zero);
       }
       if (selection != _selection || !_playWhenReady) return;
-      _rememberPlay(_queue[currentIndex.value!]);
+      final guard = protection;
+      if (guard != null) {
+        if (!await guard.prepare() ||
+            selection != _selection ||
+            !_playWhenReady) {
+          return;
+        }
+        guard.startFade();
+      }
+      final song = _queue[currentIndex.value!];
+      _rememberPlay(song);
       // just_audio's play future can stay pending until playback stops.
-      await _musicPlayerService.play();
+      unawaited(
+        _musicPlayerService.play().catchError((Object error) {
+          if (selection == _selection) {
+            debugPrint('Could not start playback: $error');
+            pause();
+          }
+        }),
+      );
+      if (record) await _recordPlay(song, selection);
     } catch (error) {
       if (selection == _selection) {
         debugPrint('Could not start playback: $error');
@@ -615,15 +650,14 @@ class PlaybackRepository {
     savePlaybackState();
   }
 
-  Future<void> lowerBluetoothVolume() async {
-    if (_currentVolume.value <= 0.2) return;
-    _currentVolume.value = 0.2;
-    await _musicPlayerService.setVolume(0.2);
-  }
-
   void setVolume(double targetVolume) {
-    _musicPlayerService.setVolume(targetVolume);
-    _currentVolume.value = targetVolume;
+    final value = targetVolume.clamp(0.0, 1.0);
+    if (protection != null) {
+      protection!.adjust(value);
+    } else {
+      _musicPlayerService.setVolume(value);
+      _currentVolume.value = value;
+    }
     savePlaybackState();
   }
 }

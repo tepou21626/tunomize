@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/bluetooth_volume.dart';
 import 'package:tunomize/data/services/preview_cache.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -167,6 +168,93 @@ class PlayerAppearance extends StatelessWidget {
   }
 }
 
+class _ProtectionSettings extends StatelessWidget {
+  const _ProtectionSettings(this.guard);
+  final BluetoothVolume guard;
+  @override
+  Widget build(BuildContext context) {
+    final smart = guard.mode == Protection.smart;
+    final setting = smart ? Option.bluetoothThreshold : Option.bluetoothLimit;
+    return Column(
+      children: [
+        choice(Option.bluetoothProtection, 'Bluetooth volume protection', [
+          'Off',
+          'Smart protection',
+          'Fixed limit',
+        ]),
+        if (guard.mode != Protection.off) ...[
+          ListTile(
+            title: Text(
+              smart ? 'Media volume threshold' : 'Tunomize volume limit',
+            ),
+            subtitle: Text(
+              smart
+                  ? 'On connection or resume, pause above this Android media level. New devices start at up to 15% app volume. Adjust the player slider to remember a level for this device.'
+                  : 'Cap the player slider on every Bluetooth output. Android media volume stays unchanged.',
+            ),
+          ),
+          _VolumeLimit(key: ValueKey(setting), setting: setting),
+          if (smart)
+            ValueListenableBuilder(
+              valueListenable: guard.active,
+              builder: (context, output, _) {
+                final address = output?.address;
+                if (address == null) return const SizedBox.shrink();
+                return ValueListenableBuilder(
+                  valueListenable: guard.carSelected,
+                  builder: (context, selected, _) => SwitchListTile(
+                    value: selected,
+                    title: const Text('Treat this device as a car'),
+                    subtitle: Text(
+                      'Skip the threshold for $address. Only enable for car speakers.',
+                    ),
+                    onChanged: (value) => guard.setCar(address, value),
+                  ),
+                );
+              },
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _VolumeLimit extends StatefulWidget {
+  const _VolumeLimit({super.key, required this.setting});
+  final Option setting;
+  @override
+  State<_VolumeLimit> createState() => _VolumeLimitState();
+}
+
+class _VolumeLimitState extends State<_VolumeLimit> {
+  double? drag;
+  @override
+  Widget build(BuildContext context) {
+    final value = drag ?? widget.setting.value.toDouble();
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 20),
+      child: Row(
+        children: [
+          Expanded(
+            child: Slider(
+              max: 100,
+              divisions: 100,
+              value: value,
+              label: '${value.round()}%',
+              onChanged: (v) => setState(() => drag = v),
+              onChangeEnd: (v) {
+                widget.setting.set(v.round());
+                setState(() => drag = null);
+              },
+            ),
+          ),
+          Text('${value.round()}%'),
+        ],
+      ),
+    );
+  }
+}
+
 class ExtraSettings extends StatelessWidget {
   const ExtraSettings({super.key, required this.playback});
   final List<Widget> playback;
@@ -257,6 +345,9 @@ class ExtraSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsViewModel>();
+    final guard = Platform.isAndroid
+        ? context.read<PlaybackRepository>().protection
+        : null;
     final albums = context.read<AlbumsRepository>();
     final images = PaintingBinding.instance.imageCache;
     final lyrics = LrcLib.shared.cache.values.fold<int>(
@@ -351,6 +442,7 @@ class ExtraSettings extends StatelessWidget {
       children: [
         group('Playback', [
           ...playback,
+          if (guard != null) _ProtectionSettings(guard),
           if (Platform.isAndroid && settings.bluetooth)
             ListTile(
               title: const Text('Choose Bluetooth devices'),
@@ -468,6 +560,7 @@ class ExtraSettings extends StatelessWidget {
             'Keep your music folders, playlists, saved files and listening history.',
             () async {
               await settings.reset();
+              await guard?.reset();
               equalizer.update(false, PlaybackEq.presets['Flat']!);
               await (await SharedPreferences.getInstance()).remove(
                 'player.visualizer',

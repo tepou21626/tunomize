@@ -14,17 +14,16 @@ class PlaybackHandler extends BaseAudioHandler {
   File? _artwork;
   String? _artworkTrack;
 
-  void connectHomeWidget([Future<void> Function()? autoplay]) {
+  void connectHomeWidget([Future<void> Function(String?)? autoplay]) {
     const channel = MethodChannel('tunomize/widget');
     channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'bluetoothRoute':
-          await _repository?.lowerBluetoothVolume();
+          await _repository?.protection?.routeChanged();
         case 'bluetoothAutoplay':
-          await _repository?.lowerBluetoothVolume();
-          await autoplay?.call();
+          await autoplay?.call(call.arguments as String?);
         case 'autoplay':
-          await autoplay?.call();
+          await autoplay?.call(null);
         case 'shuffle':
           _repository?.toggleShuffle();
         case 'repeat':

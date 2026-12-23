@@ -22,11 +22,41 @@ import java.util.concurrent.Executors
 class PlaybackWidgetPlugin : FlutterPlugin {
     private var audio: android.media.AudioManager? = null
     private var router: MediaRouter? = null
+    private val bluetoothOutputs = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER,
+        AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_BROADCAST)
+
+    // Connected devices are not necessarily the selected media output.
+    @Suppress("DEPRECATION")
+    private fun sample(manager: android.media.AudioManager): Map<String, Any?> {
+        val outputs = manager.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+            .filter { it.type in bluetoothOutputs }
+        val selected = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val attributes = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()
+            manager.getAudioDevicesForAttributes(attributes)
+        } else emptyList()
+        val active = selected.filter { it.type in bluetoothOutputs }
+        val legacy = router?.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_AUDIO)
+        val bluetooth = if (selected.isNotEmpty()) active.isNotEmpty()
+            else legacy?.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_BLUETOOTH ||
+                (outputs.isNotEmpty() && manager.isBluetoothA2dpOn)
+        val device = if (active.isNotEmpty()) active.singleOrNull() else outputs.singleOrNull()
+        val address = if (bluetooth && android.os.Build.VERSION.SDK_INT >= 28)
+            device?.address?.uppercase()?.takeIf {
+                android.bluetooth.BluetoothAdapter.checkBluetoothAddress(it) &&
+                    it != "00:00:00:00:00:00" && it != "02:00:00:00:00:00"
+            } else null
+        val stream = android.media.AudioManager.STREAM_MUSIC
+        return mapOf("bluetooth" to bluetooth, "address" to address,
+            "id" to if (bluetooth) device?.id else null,
+            "level" to manager.getStreamVolume(stream), "max" to manager.getStreamMaxVolume(stream))
+    }
+
     private val routes = object : MediaRouter.SimpleCallback() {
         override fun onRouteSelected(router: MediaRouter, type: Int, route: MediaRouter.RouteInfo) {
-            if (route.deviceType == MediaRouter.RouteInfo.DEVICE_TYPE_BLUETOOTH) {
-                PlaybackWidget.channel?.invokeMethod("bluetoothRoute", null)
-            }
+            PlaybackWidget.channel?.invokeMethod("bluetoothRoute", null)
         }
     }
 
@@ -40,8 +70,6 @@ class PlaybackWidgetPlugin : FlutterPlugin {
  router = (context.getSystemService(Context.MEDIA_ROUTER_SERVICE) as MediaRouter).also {
      it.addCallback(MediaRouter.ROUTE_TYPE_LIVE_AUDIO, routes)
  }
- val bluetoothOutputs = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-     AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER, AudioDeviceInfo.TYPE_HEARING_AID)
  val wired = setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
      android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_USB_HEADSET)
  // The first callback also includes devices that were already connected.
@@ -49,6 +77,9 @@ class PlaybackWidgetPlugin : FlutterPlugin {
  callback = object : android.media.AudioDeviceCallback() {
      override fun onAudioDevicesRemoved(devices: Array<out android.media.AudioDeviceInfo>) {
          devices.forEach { known.remove(it.id) }
+         if (devices.any { it.type in bluetoothOutputs }) {
+             PlaybackWidget.channel?.invokeMethod("bluetoothRoute", null)
+         }
      }
      override fun onAudioDevicesAdded(devices: Array<out android.media.AudioDeviceInfo>) {
          val added = devices.filter { it.isSink && known.add(it.id) }
@@ -64,7 +95,17 @@ class PlaybackWidgetPlugin : FlutterPlugin {
  PlaybackWidget.channel = MethodChannel(binding.binaryMessenger, "tunomize/widget").apply {
             setMethodCallHandler { call, result ->
                 val prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
-                if (call.method == "output") {
+                if (call.method == "mediaOutput") {
+                    try {
+                        result.success(sample(manager))
+                    } catch (error: RuntimeException) {
+                        result.error("route", "Unable to read media output", null)
+                    }
+                } else if (call.method == "volumeWarning") {
+                    android.widget.Toast.makeText(context, call.arguments as String,
+                        android.widget.Toast.LENGTH_LONG).show()
+                    result.success(null)
+                } else if (call.method == "output") {
                     try {
                         val opened = android.os.Build.VERSION.SDK_INT >= 34 &&
                             android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher()

@@ -109,14 +109,24 @@ Future<void> main() async {
               playbackRepository,
               context.read<MusicPlayerService>(),
             );
+            final protectionReady = Platform.isAndroid
+                ? playbackRepository.enableBluetoothProtection()
+                : Future<void>.value();
             final ready = tracksRepository.initialized.then((_) async {
+              await protectionReady;
               await playlistsRepository.refreshMostPlayed();
               await playbackRepository.restoreLastTrack(
                 tracksRepository.tracks,
               );
             });
-            handler?.connectHomeWidget(() async {
+            handler?.connectHomeWidget((address) async {
               await ready;
+              final guard = playbackRepository.protection;
+              if (address != null &&
+                  guard != null &&
+                  !await guard.prepare(autoplayAddress: address)) {
+                return;
+              }
               if (playbackRepository.currentTrack.value != null) {
                 playbackRepository.play();
               } else if (tracksRepository.tracks.isNotEmpty) {
@@ -129,8 +139,10 @@ Future<void> main() async {
 
         // ---------- VIEW MODELS ----------
         ChangeNotifierProvider(
-          create: (context) =>
-              StudioPreview(context.read<PlaybackRepository>()),
+          create: (context) => StudioPreview(
+            context.read<PlaybackRepository>(),
+            protection: context.read<PlaybackRepository>().protection,
+          ),
         ),
         ChangeNotifierProvider(
           create: (context) => CollectionViewModel(

@@ -160,13 +160,12 @@ void main() {
   });
 
   tearDown(() => options.values.clear());
-  test('Bluetooth handoffs only lower volume', () async {
-    await repo.lowerBluetoothVolume();
-    expect(player.volume, 0.2);
-    expect(repo.currentVolume.value, 0.2);
-    repo.setVolume(0.05);
-    await repo.lowerBluetoothVolume();
-    expect(player.volume, 0.05);
+  test('manual volume cannot exceed unity', () {
+    repo.setVolume(1.2);
+    expect(player.volume, 1);
+    expect(repo.currentVolume.value, 1);
+    repo.setVolume(-1);
+    expect(player.volume, 0);
   });
   test('Cache usage scales with at most four digits', () {
     expect(cacheSizeLabel(1023), '1023 B');

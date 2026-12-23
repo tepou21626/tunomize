@@ -1,3 +1,4 @@
+import 'bluetooth_volume.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -8,7 +9,7 @@ import 'mp3_gain.dart';
 
 /// Shared across Studio visits so the Windows audio backend stays alive.
 class StudioPreview extends ChangeNotifier {
-  StudioPreview(this._main, {AudioPlayer? player})
+  StudioPreview(this._main, {AudioPlayer? player, this.protection})
     : _player =
           player ??
           AudioPlayer(
@@ -18,7 +19,7 @@ class StudioPreview extends ChangeNotifier {
                 ),
           ) {
     _main.status.addListener(_mainChanged);
-    _main.currentVolume.addListener(_volumeChanged);
+    _volume.addListener(_volumeChanged);
     _states = _player.playerStateStream.listen((_) {
       if (!active || loading) return;
       // A paused event from loading can arrive after play() has started.
@@ -31,6 +32,9 @@ class StudioPreview extends ChangeNotifier {
     });
   }
 
+  final BluetoothVolume? protection;
+  ValueListenable<double> get _volume =>
+      protection?.effective ?? _main.currentVolume;
   final PlaybackRepository _main;
   final AudioPlayer _player;
   late final StreamSubscription<PlayerState> _states;
@@ -51,7 +55,12 @@ class StudioPreview extends ChangeNotifier {
   }
 
   void _volumeChanged() {
-    if (active) unawaited(_player.setVolume(_main.currentVolume.value));
+    // A route handoff silences previews too. Require a new preview tap.
+    if (active && !loading && protection != null && _volume.value == 0) {
+      pause();
+      return;
+    }
+    if (active) unawaited(_player.setVolume(_volume.value));
   }
 
   void pause() {
@@ -118,7 +127,16 @@ class StudioPreview extends ChangeNotifier {
       if (!newSource || position != Duration.zero) {
         await _player.seek(position);
       }
-      await _player.setVolume(_main.currentVolume.value);
+      final guard = protection;
+      if (guard != null) {
+        if (!await guard.prepare()) {
+          if (id == _request) pause();
+          return;
+        }
+        if (id != _request) return;
+        guard.startFade();
+      }
+      await _player.setVolume(_volume.value);
       if (id != _request) return;
       loading = false;
       unawaited(_player.play().catchError((Object e) => _fail(id, e)));
@@ -163,7 +181,7 @@ class StudioPreview extends ChangeNotifier {
   @override
   void dispose() {
     _main.status.removeListener(_mainChanged);
-    _main.currentVolume.removeListener(_volumeChanged);
+    _volume.removeListener(_volumeChanged);
     unawaited(_states.cancel());
     reset();
     unawaited(_pending.then((_) => _player.dispose()));

@@ -53,7 +53,7 @@ class BluetoothReceiver : BroadcastReceiver() {
                     }
                     // Keep the process alive while Dart restores the queue on a cold start.
                     handler.postDelayed({ finish() }, 3500)
-                    PlaybackWidget.channel?.invokeMethod("bluetoothAutoplay", null, object : MethodChannel.Result {
+                    PlaybackWidget.channel?.invokeMethod("bluetoothAutoplay", address, object : MethodChannel.Result {
                         override fun success(result: Any?) = finish()
                         override fun error(code: String, message: String?, details: Any?) = finish()
                         override fun notImplemented() = finish()

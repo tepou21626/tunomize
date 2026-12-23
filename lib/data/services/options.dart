@@ -5,6 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum Option {
   resume(1),
   wired,
+  bluetoothProtection(1, 2),
+  bluetoothThreshold(70, 100),
+  bluetoothLimit(30, 100),
   silence,
   blur(16, 40),
   intensity(0, 60),
