@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 
@@ -28,7 +29,7 @@ class HomeTile extends StatelessWidget {
           mouseCursor: SystemMouseCursors.click,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           leading: leading,
-          title: Text(
+          title: OverflowLabel(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

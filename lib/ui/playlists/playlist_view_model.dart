@@ -54,6 +54,9 @@ class PlaylistViewModel extends ChangeNotifier {
       .where((playlist) => !playlist.isSystemPlaylist && playlist.rule == null)
       .toList();
   bool isLiked(Track track) => _repository.isLiked(track);
+  Future<void> likeTracks(List<Track> tracks) => _repository.likeTracks(tracks);
+  Future<void> addTracks(Playlist playlist, List<Track> tracks) =>
+      _repository.addTracks(playlist, tracks);
   Future<void> toggleLiked(Track track) => _repository.toggleLiked(track);
   Playlist? get activePlaylist {
     final queuePaths = _playback.queue.map((track) => track.path).toList();

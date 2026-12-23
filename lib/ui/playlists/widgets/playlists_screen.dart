@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/collection/widgets/collection_detail_header.dart';
@@ -45,40 +46,44 @@ class PlaylistsScreen extends StatelessWidget {
       );
       return DefaultTabController(
         key: ValueKey(count),
-        length: count + 2,
+        length: count + 1,
         animationDuration: motionDuration(context, 320),
         initialIndex: selectedIndex < 0 ? 0 : selectedIndex + 1,
         child: Column(
           children: [
-            TabBar(
-              isScrollable: true,
-              tabs: [
-                const Tab(text: 'Overview'),
-                for (final playlist in orderedPlaylists)
-                  Tab(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (playlist.isSystemPlaylist) ...[
-                          SystemPlaylistIcon(playlist, compact: true),
-                          const SizedBox(width: 6),
-                        ] else if (playlist.rule != null) ...[
-                          const Icon(Icons.auto_awesome, size: 18),
-                          const SizedBox(width: 6),
-                        ] else if (playlist.image != null) ...[
-                          PlaylistArtwork(playlist, size: 22),
-                          const SizedBox(width: 6),
-                        ],
-                        HoverText(playlist.name),
-                      ],
-                    ),
+            Row(
+              children: [
+                Expanded(
+                  child: TabBar(
+                    isScrollable: true,
+                    tabs: [
+                      const Tab(text: 'Overview'),
+                      for (final playlist in orderedPlaylists)
+                        Tab(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (playlist.isSystemPlaylist) ...[
+                                SystemPlaylistIcon(playlist, compact: true),
+                                const SizedBox(width: 6),
+                              ] else if (playlist.rule != null) ...[
+                                const Icon(Icons.auto_awesome, size: 18),
+                                const SizedBox(width: 6),
+                              ] else if (playlist.image != null) ...[
+                                PlaylistArtwork(playlist, size: 22),
+                                const SizedBox(width: 6),
+                              ],
+                              HoverText(playlist.name),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-                Tab(
-                  child: IconButton(
-                    tooltip: 'Create playlist',
-                    icon: const Icon(Icons.add),
-                    onPressed: () => createPlaylist(context),
-                  ),
+                ),
+                IconButton(
+                  tooltip: 'Create playlist',
+                  icon: const Icon(Icons.add),
+                  onPressed: () => createPlaylist(context),
                 ),
               ],
             ),
@@ -90,8 +95,10 @@ class PlaylistsScreen extends StatelessWidget {
                     userPlaylists: userPlaylists,
                   ),
                   for (final playlist in orderedPlaylists)
-                    _PlaylistPage(playlist: playlist),
-                  const SizedBox.shrink(),
+                    TrackSelection(
+                      key: ValueKey(playlist.id),
+                      child: _PlaylistPage(playlist: playlist),
+                    ),
                 ],
               ),
             ),
@@ -247,56 +254,59 @@ class _PlaylistPageState extends State<_PlaylistPage>
       final theme = Theme.of(context);
       void play() => vm.play(playlist, index, displayed: tracks);
       void edit() => editPlayerTrack(context, track);
-      return DesktopHover.item(
+      return SelectableTrack(
+        track: track,
         key: ValueKey(track.path),
-        child: Card(
-          margin: const EdgeInsets.symmetric(vertical: 5),
-          color: theme.colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
+        child: DesktopHover.item(
+          child: Card(
+            margin: const EdgeInsets.symmetric(vertical: 5),
+            color: theme.colorScheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
 
-          child: InkWell(
-            hoverDuration: hoverDuration(context),
-            borderRadius: BorderRadius.circular(18),
-            mouseCursor: windowsClickCursor,
-            onTap: play,
-            child: SongRowContent(
-              track: track,
-              position: index + 1,
-              reorderable: manual,
-              leading: SongRowArtwork(track: track, colorIndex: index),
-              title: desktop
-                  ? PlayerLink(
-                      track.title,
-                      popOnHover: true,
-                      style: theme.textTheme.titleMedium,
-                      onTap: edit,
-                    )
-                  : TrackTitleWidget(track: track),
-              showYear: sort == PlaylistSort.year,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
-                    onPressed: () => vm.toggleLiked(track),
-                    icon: Icon(
-                      vm.isLiked(track)
-                          ? Icons.favorite
-                          : Icons.favorite_border,
-                      color: vm.isLiked(track)
-                          ? Theme.of(context).colorScheme.error
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (!playlist.isSystemPlaylist && playlist.rule == null)
+            child: InkWell(
+              hoverDuration: hoverDuration(context),
+              borderRadius: BorderRadius.circular(18),
+              mouseCursor: windowsClickCursor,
+              onTap: play,
+              child: SongRowContent(
+                track: track,
+                position: index + 1,
+                reorderable: manual,
+                leading: SongRowArtwork(track: track, colorIndex: index),
+                title: desktop
+                    ? PlayerLink(
+                        track.title,
+                        popOnHover: true,
+                        style: theme.textTheme.titleMedium,
+                        onTap: edit,
+                      )
+                    : TrackTitleWidget(track: track),
+                showYear: sort == PlaylistSort.year,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     IconButton(
-                      icon: const Icon(Icons.remove_circle_outline),
-                      tooltip: 'Remove from playlist',
-                      onPressed: () => vm.removeTrack(playlist, track),
+                      tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
+                      onPressed: () => vm.toggleLiked(track),
+                      icon: Icon(
+                        vm.isLiked(track)
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        color: vm.isLiked(track)
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                ],
+                    if (!playlist.isSystemPlaylist && playlist.rule == null)
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline),
+                        tooltip: 'Remove from playlist',
+                        onPressed: () => vm.removeTrack(playlist, track),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -432,7 +442,12 @@ class _PlaylistPageState extends State<_PlaylistPage>
               builder: (_, constraints) {
                 leadingExtent = constraints.precedingScrollExtent;
                 return SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    0,
+                    12,
+                    TrackSelection.active(context) ? 96 : 0,
+                  ),
                   sliver: manual
                       ? SliverReorderableList(
                           itemExtent: extent,
@@ -471,6 +486,13 @@ class _PlaylistPageState extends State<_PlaylistPage>
 }
 
 Future<void> addToPlaylist(BuildContext context, Track track) async {
+  await addTracksToPlaylist(context, [track]);
+}
+
+Future<bool> addTracksToPlaylist(
+  BuildContext context,
+  List<Track> tracks,
+) async {
   final vm = context.read<PlaylistViewModel>();
   var id = vm.userPlaylists.isEmpty
       ? await createPlaylist(context)
@@ -492,12 +514,13 @@ Future<void> addToPlaylist(BuildContext context, Track track) async {
           ),
         );
   if (id == -1 && context.mounted) id = await createPlaylist(context);
-  if (id == null || !context.mounted) return;
+  if (id == null || id == -1) return false;
   final playlist = vm.playlists.firstWhere((item) => item.id == id);
-  await vm.addTrack(playlist, track);
+  await vm.addTracks(playlist, tracks);
   if (context.mounted) {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
   }
+  return true;
 }

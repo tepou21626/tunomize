@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'extra_settings.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
@@ -371,7 +372,7 @@ class _GeneralSettings extends StatelessWidget {
               ...settings.musicDirectories.asMap().entries.map(
                 (entry) => ListTile(
                   leading: const SizedBox(width: 24),
-                  title: Text(
+                  title: OverflowLabel(
                     entry.value,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

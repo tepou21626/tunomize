@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'dart:io';
 import 'artwork_editor.dart';
 import 'dart:typed_data';
@@ -158,7 +159,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Text(
+                          OverflowLabel(
                             widget.track.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

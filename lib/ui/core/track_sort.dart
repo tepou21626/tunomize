@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -50,7 +51,7 @@ class TrackSortButton extends StatelessWidget {
       message: tooltip,
       child: TextButton.icon(
         icon: const Icon(Icons.sort),
-        label: Text(
+        label: OverflowLabel(
           labels[sort]!,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

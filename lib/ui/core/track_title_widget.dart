@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/ui/core/hover_text.dart';
 import 'desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +46,7 @@ class _TrackTitleWidgetState extends State<TrackTitleWidget> {
                 onEnter: (_) => setState(() => _isHovering = true),
                 onExit: (_) => setState(() => _isHovering = false),
                 cursor: SystemMouseCursors.click,
-                child: Text(
+                child: OverflowLabel(
                   widget.track.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

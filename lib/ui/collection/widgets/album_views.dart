@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
+import 'package:tunomize/ui/core/track_selection.dart';
 import 'dart:math';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/album_accent.dart';
@@ -161,7 +163,7 @@ class _AlbumCardState extends State<_AlbumCard> {
                             ? Theme.of(context).colorScheme.primary
                             : colors.onSurface,
                       ),
-                      child: Text(
+                      child: OverflowLabel(
                         album.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -255,7 +257,9 @@ class AlbumDetailView extends StatelessWidget {
   final Album album;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TrackSelection(child: _content(context));
+  Widget _content(BuildContext context) {
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, _) {
         final songs = album.songs;

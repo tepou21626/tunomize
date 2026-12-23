@@ -351,6 +351,12 @@ class ExtraSettings extends StatelessWidget {
       children: [
         group('Playback', [
           ...playback,
+          if (Platform.isAndroid && settings.bluetooth)
+            ListTile(
+              title: const Text('Choose Bluetooth devices'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => run(() => devices(context)),
+            ),
           toggle(
             Option.silence,
             'Skip silence',
@@ -367,14 +373,13 @@ class ExtraSettings extends StatelessWidget {
               'Headphone autoplay',
               'Resume when wired headphones connect while Tunomize is running.',
             ),
-          if (Platform.isAndroid && settings.bluetooth)
-            ListTile(
-              title: const Text('Choose Bluetooth devices'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => run(() => devices(context)),
-            ),
         ]),
         group('Library and display', [
+          toggle(
+            Option.slideText,
+            'Slide overflowing text',
+            'Scroll long labels horizontally. Turn off to show an ellipsis.',
+          ),
           toggle(
             Option.articles,
             'Ignore articles when sorting',

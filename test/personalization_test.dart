@@ -120,7 +120,17 @@ void main() {
       final mix = repo.playlists.firstWhere((p) => p.name == 'Mix');
       expect(repo.tracksFor(mix), isEmpty);
       await repo.toggleLiked(song);
-      await repo.toggleLiked(library.last);
+      await repo.likeTracks(library);
+      expect(library.every(repo.isLiked), isTrue);
+      await repo.create('Manual');
+      await repo.addTracks(
+        repo.playlists.firstWhere((p) => p.name == 'Manual'),
+        [...library, song],
+      );
+      expect(repo.playlists.firstWhere((p) => p.name == 'Manual').trackPaths, [
+        'a',
+        'b',
+      ]);
       expect(repo.tracksFor(mix), [song]);
       expect(repo.playlists.firstWhere((p) => p.id == mix.id).trackPaths, [
         'a',

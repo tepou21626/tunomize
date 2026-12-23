@@ -64,6 +64,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      if (id == 2) {
+        await tester.drag(find.byType(TabBarView), const Offset(-650, 0));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('PLAYLIST'), findsOneWidget);
       expect(find.text('0 songs'), findsOneWidget);
       expect(find.byTooltip('Play shuffled'), findsOneWidget);

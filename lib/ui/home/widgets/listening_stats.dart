@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'home_tile.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -247,10 +248,15 @@ class _ListeningStatsState extends State<ListeningStats> {
                     ),
                 ],
               ),
-              if (group == 3)
-                const Text('Each tag on a song receives its plays.'),
-              if (group == 2)
-                const Text('Each genre on a song receives its plays.'),
+              if (group >= 2)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    group == 3
+                        ? 'Each tag on a song receives its plays.'
+                        : 'Each genre on a song receives its plays.',
+                  ),
+                ),
               if ((group == 0 ? songs.length : ranked.length) == 0)
                 const Padding(
                   padding: EdgeInsets.all(20),
@@ -263,13 +269,13 @@ class _ListeningStatsState extends State<ListeningStats> {
               )
                 ListTile(
                   leading: Text('${i + 1}'),
-                  title: Text(
+                  title: OverflowLabel(
                     group == 0 ? songs[i].title : names[ranked[i]]!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: group == 0
-                      ? Text(
+                      ? OverflowLabel(
                           songs[i].artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

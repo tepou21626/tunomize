@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'desktop_hover.dart';
 import 'playback_motion.dart';
@@ -25,7 +26,7 @@ class _HoverTextState extends State<HoverText> {
 
   @override
   Widget build(BuildContext context) {
-    final label = Text(
+    final label = OverflowLabel(
       widget.text,
       style: widget.style,
       maxLines: widget.maxLines,

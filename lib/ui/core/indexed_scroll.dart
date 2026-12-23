@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,7 +124,7 @@ class _IndexedScrollState extends State<IndexedScroll> {
                                   ),
                                   child: Center(
                                     widthFactor: 1,
-                                    child: Text(
+                                    child: OverflowLabel(
                                       widget.label(
                                         ((pos.pixels -
                                                     (widget.leadingExtent

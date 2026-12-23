@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/ui/core/library_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -305,7 +306,7 @@ class _GenreTabViewState extends State<GenreTabView>
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
+                child: OverflowLabel(
                   '${matches.length} ${matches.length == 1 ? "song" : "songs"}',
                   overflow: TextOverflow.ellipsis,
                 ),

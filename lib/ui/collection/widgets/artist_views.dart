@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
+import 'package:tunomize/ui/core/track_selection.dart';
 import 'dart:math';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/artist_edit_action_widget.dart';
@@ -142,7 +144,7 @@ class _ArtistCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Text(
+                OverflowLabel(
                   artist.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -226,7 +228,9 @@ class ArtistDetailView extends StatelessWidget {
   final Artist artist;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TrackSelection(child: _content(context));
+  Widget _content(BuildContext context) {
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, _) => CustomScrollView(
         slivers: [

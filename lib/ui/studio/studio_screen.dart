@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -179,7 +180,7 @@ class _StudioScreenState extends State<StudioScreen>
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
+                                  OverflowLabel(
                                     song.title,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
@@ -188,7 +189,7 @@ class _StudioScreenState extends State<StudioScreen>
                                       color: colors.onPrimaryContainer,
                                     ),
                                   ),
-                                  Text(
+                                  OverflowLabel(
                                     song.artist,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,

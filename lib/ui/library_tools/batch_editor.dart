@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -225,7 +226,7 @@ class _BatchEditorState extends State<BatchEditor> {
                                 return CheckboxListTile(
                                   value: selected.contains(song.path),
                                   title: Text(song.title),
-                                  subtitle: Text(
+                                  subtitle: OverflowLabel(
                                     [
                                       song.artist,
                                       if (song.album != null) song.album!,
@@ -302,6 +303,7 @@ class _FieldsState extends State<_Fields> {
       content: SizedBox(
         width: 380,
         child: Column(
+          spacing: 16,
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
@@ -376,13 +378,16 @@ class _AddTagsState extends State<_AddTags> {
     return AlertDialog(
       title: const Text('Add library tags'),
       scrollable: true,
-      content: TextField(
-        decoration: const InputDecoration(
-          labelText: 'Add tags',
-          hintText: 'Workout, Road trip',
-          helperText: 'Keeps existing tags. Library only',
+      content: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: TextField(
+          decoration: const InputDecoration(
+            labelText: 'Add tags',
+            hintText: 'Workout, Road trip',
+            helperText: 'Keeps existing tags. Library only',
+          ),
+          onChanged: (s) => setState(() => labels = s),
         ),
-        onChanged: (s) => setState(() => labels = s),
       ),
 
       actions: [

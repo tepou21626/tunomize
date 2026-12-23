@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'hover_text.dart';
 import 'playback_motion.dart';
@@ -72,7 +73,7 @@ class AnimatedLinkLabel extends StatelessWidget {
           Color.lerp(colors.tertiary, colors.primary, t),
           t,
         );
-        final label = Text(
+        final label = OverflowLabel(
           text,
           style: style.copyWith(
             color: color,

@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'home_tile.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/hover_title.dart';
@@ -96,7 +97,10 @@ class HomeLanding extends StatelessWidget {
                   DesktopHover.item(
                     child: ActionChip(
                       mouseCursor: windowsClickCursor,
-                      label: Text(genreName, overflow: TextOverflow.ellipsis),
+                      label: OverflowLabel(
+                        genreName,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       onPressed: () =>
                           context.read<OpenCollection>()(3, genreName),
                     ),
@@ -177,7 +181,10 @@ class HomeLanding extends StatelessWidget {
                   avatar: list.isSystemPlaylist
                       ? SystemPlaylistIcon(list, compact: true)
                       : PlaylistArtwork(list, size: 20),
-                  label: Text(list.name, overflow: TextOverflow.ellipsis),
+                  label: OverflowLabel(
+                    list.name,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   onPressed: () => onPlaylist(list.id),
                 ),
               ),
@@ -411,7 +418,7 @@ class _Spotlight extends StatelessWidget {
                                           ),
                                         )
                                       else
-                                        Text(
+                                        OverflowLabel(
                                           (empty
                                               ? 'Choose a music folder in settings.'
                                               : '${songs.length} ${songs.length == 1 ? "song" : "songs"} in your library'),

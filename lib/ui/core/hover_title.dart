@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'desktop_hover.dart';
 
@@ -27,7 +28,7 @@ class _HoverTitleState extends State<HoverTitle> {
   Widget build(BuildContext context) {
     final duration = hoverDuration(context);
     if (widget.onTap == null) {
-      return Text(
+      return OverflowLabel(
         widget.name,
         style: widget.style,
         maxLines: 2,
@@ -51,7 +52,7 @@ class _HoverTitleState extends State<HoverTitle> {
             style: widget.style.copyWith(
               color: hovered ? widget.accent : widget.style.color,
             ),
-            child: Text(
+            child: OverflowLabel(
               widget.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

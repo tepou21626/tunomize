@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
@@ -33,7 +34,7 @@ class TrackListView extends StatefulWidget {
   const TrackListView({super.key, this.source});
   final List<Track>? source;
 
-  static const listPadding = EdgeInsets.fromLTRB(16, 12, 16, 24);
+  static const listPadding = EdgeInsets.fromLTRB(16, 12, 16, 96);
 
   @override
   State<TrackListView> createState() => _TrackListViewState();
@@ -74,7 +75,9 @@ class _TrackListViewState extends State<TrackListView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TrackSelection(child: _content(context));
+  Widget _content(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, build) {
@@ -205,25 +208,26 @@ class _TrackListViewState extends State<TrackListView> {
                 fit: StackFit.expand,
                 children: [
                   list,
-                  FloatingLibraryActions(
-                    children: [
-                      FloatingActionButton(
-                        heroTag: null,
-                        tooltip: 'Shuffle all songs',
-                        onPressed: () =>
-                            viewModel.playCollection(tracks, shuffled: true),
-                        child: const Icon(Icons.shuffle_rounded),
-                      ),
-                      FloatingActionButton.extended(
-                        heroTag: null,
-                        tooltip: 'Play all songs',
-                        onPressed: () =>
-                            viewModel.playCollection(tracks, shuffled: false),
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: const Text('Play all'),
-                      ),
-                    ],
-                  ),
+                  if (!TrackSelection.active(context))
+                    FloatingLibraryActions(
+                      children: [
+                        FloatingActionButton(
+                          heroTag: null,
+                          tooltip: 'Shuffle all songs',
+                          onPressed: () =>
+                              viewModel.playCollection(tracks, shuffled: true),
+                          child: const Icon(Icons.shuffle_rounded),
+                        ),
+                        FloatingActionButton.extended(
+                          heroTag: null,
+                          tooltip: 'Play all songs',
+                          onPressed: () =>
+                              viewModel.playCollection(tracks, shuffled: false),
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: const Text('Play all'),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),

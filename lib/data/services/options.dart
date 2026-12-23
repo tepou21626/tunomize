@@ -9,6 +9,7 @@ enum Option {
   blur(16, 40),
   intensity(0, 60),
   motion(2, 3),
+  slideText,
   articles,
   highlight(1),
   lyricsAwake,

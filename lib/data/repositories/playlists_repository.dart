@@ -291,11 +291,22 @@ class PlaylistsRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addTrack(Playlist playlist, Track track) async {
+  Future<void> addTrack(Playlist playlist, Track track) =>
+      addTracks(playlist, [track]);
+  Future<void> likeTracks(List<Track> tracks) async {
+    await _initialized;
+    final liked = _playlists.firstWhere((p) => p.isLikedSongs);
+    await _setPaths(liked, [...liked.trackPaths, ...tracks.map((t) => t.path)]);
+  }
+
+  Future<void> addTracks(Playlist playlist, List<Track> tracks) async {
     if (_isSystemPlaylist(playlist)) {
       throw StateError('Songs cannot be added manually to system playlists.');
     }
-    await _setPaths(playlist, [...playlist.trackPaths, track.path]);
+    await _setPaths(playlist, [
+      ...playlist.trackPaths,
+      ...tracks.map((t) => t.path),
+    ]);
   }
 
   Future<void> removeTrack(Playlist playlist, Track track) async {

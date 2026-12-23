@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'dart:ui' as ui;
 import 'package:tunomize/data/services/options.dart';
 import 'dart:math' as math;
@@ -160,7 +161,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
                     ? CrossAxisAlignment.start
                     : CrossAxisAlignment.center,
                 children: [
-                  Text(
+                  OverflowLabel(
                     song?.title ?? 'Choose a song in Library',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -171,7 +172,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
                             ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   if (song != null)
-                    Text(
+                    OverflowLabel(
                       song.artist,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

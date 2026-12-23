@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/domain/smart_shuffle.dart';
 import 'package:tunomize/ui/core/library_panel.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
@@ -146,12 +147,12 @@ class QueueScreen extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                title: Text(
+                                title: OverflowLabel(
                                   track.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                subtitle: Text(
+                                subtitle: OverflowLabel(
                                   track.artist,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

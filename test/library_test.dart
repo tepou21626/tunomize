@@ -1,3 +1,7 @@
+import 'package:tunomize/domain/models/playlist.dart';
+import 'package:tunomize/ui/core/track_selection.dart';
+import 'package:tunomize/ui/core/overflow_label.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
@@ -45,6 +49,30 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
 }
 
 class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
+  List<Track> liked = [];
+  @override
+  Future<void> likeTracks(List<Track> tracks) async {
+    liked = tracks;
+  }
+
+  @override
+  final playlists = <Playlist>[
+    const Playlist(id: 1, name: 'Existing', trackPaths: []),
+  ];
+  @override
+  List<Playlist> get userPlaylists => playlists;
+  @override
+  Future<void> create(String name) async {
+    playlists.add(Playlist(id: 2, name: name, trackPaths: []));
+    notifyListeners();
+  }
+
+  final added = <String, List<String>>{};
+  @override
+  Future<void> addTracks(Playlist playlist, List<Track> tracks) async {
+    added[playlist.name] = tracks.map((t) => t.title).toList();
+  }
+
   Track? toggled;
   @override
   Future<void> toggleLiked(Track track) async {
@@ -57,6 +85,116 @@ class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
 }
 
 void main() {
+  testWidgets('add both selected songs to existing or new playlist', (
+    tester,
+  ) async {
+    final lists = _Lists();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CollectionViewModel>.value(value: _Library()),
+          ChangeNotifierProvider<PlaylistViewModel>.value(value: lists),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: TrackSelection(
+              child: Column(
+                children: [
+                  TrackListItemWidget(trackIndex: 0),
+                  TrackListItemWidget(trackIndex: 1),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final name in ['Existing', 'New mix']) {
+      await tester.longPress(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(find.text('Blue Meridian')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Add to playlist'));
+      await tester.pumpAndSettle();
+      if (name == 'Existing') {
+        await tester.tap(find.text(name));
+      } else {
+        await tester.tap(find.text('+ Create playlist'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), name);
+        await tester.tap(find.text('Create'));
+      }
+      await tester.pumpAndSettle();
+      expect(lists.added[name], ['After Hours', 'Blue Meridian']);
+      expect(find.byTooltip('Clear selection'), findsNothing);
+    }
+  });
+
+  testWidgets(
+    'long press selects and taps toggle without opening song details',
+    (tester) async {
+      final lists = _Lists();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<CollectionViewModel>.value(
+              value: _Library(),
+            ),
+            ChangeNotifierProvider<PlaylistViewModel>.value(value: lists),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: TrackSelection(
+                child: Column(
+                  children: [
+                    TrackListItemWidget(trackIndex: 0),
+                    TrackListItemWidget(trackIndex: 1),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Add to playlist'), findsOneWidget);
+      await tester.tapAt(tester.getCenter(find.text('Blue Meridian')));
+      await tester.pumpAndSettle();
+      expect(find.text('2'), findsOneWidget);
+      await tester.tap(find.byTooltip('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getCenter(find.text('After Hours')));
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      await tester.tap(find.byTooltip('Like selected songs'));
+      await tester.pumpAndSettle();
+      expect(lists.liked.single.title, 'Blue Meridian');
+      expect(find.byTooltip('Clear selection'), findsNothing);
+    },
+  );
+  testWidgets('long labels slide only when enabled', (tester) async {
+    const label = 'A very long track title';
+    addTearDown(() => options.values.remove(Option.slideText));
+    Widget app() => MaterialApp(
+      home: Center(child: SizedBox(width: 80, child: OverflowLabel(label))),
+    );
+    await tester.pumpWidget(app());
+    expect(
+      tester.widget<Text>(find.text(label)).overflow,
+      TextOverflow.ellipsis,
+    );
+    options.values[Option.slideText] = 1;
+    await tester.pumpWidget(app());
+    final start = tester.getTopLeft(find.text(label));
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.getTopLeft(find.text(label)).dx, lessThan(start.dx));
+  });
+
   testWidgets(
     'batch editing keeps filtered selections and cancels before writing',
     (tester) async {

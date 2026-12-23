@@ -92,11 +92,11 @@ class _EditorState extends State<_Editor> {
       content: SizedBox(
         width: 400,
         child: Column(
+          spacing: 16,
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             field('Playlist name', name, (v) => name = v),
-            const SizedBox(height: 16),
             const Text(
               'Songs must match all rules. Leave a field blank to include any value.',
             ),
