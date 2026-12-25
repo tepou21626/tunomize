@@ -6,6 +6,50 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 
 void main() {
+  testWidgets('genre suggestions fit one row and scroll beyond 120 pixels', (
+    tester,
+  ) async {
+    final track = Track(
+      title: 'Song',
+      artist: 'Artist',
+      path: 'song.mp3',
+      duration: Duration.zero,
+    );
+    final draft = track.clone();
+    final formKey = GlobalKey<FormState>();
+    Future<void> showGenres(int count) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: TrackInfoWidget(
+              track: draft,
+              originalTrack: track,
+              formKey: formKey,
+              albumSuggestions: const [],
+              artistSuggestions: const [],
+              genreSuggestions: List.generate(count, (i) => 'Genre $i'),
+            ),
+          ),
+        ),
+      ),
+    );
+    final picker = find
+        .ancestor(
+          of: find.text('Genre 0'),
+          matching: find.byType(SingleChildScrollView),
+        )
+        .first;
+    await showGenres(1);
+    expect(
+      tester.getSize(picker).height,
+      tester.getSize(find.byType(FilterChip)).height,
+    );
+    await showGenres(80);
+    expect(tester.getSize(picker).height, 120);
+    final scroll = tester.widget<SingleChildScrollView>(picker).controller!;
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+  });
+
   testWidgets('track details show the local date and time added', (
     tester,
   ) async {

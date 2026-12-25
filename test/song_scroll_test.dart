@@ -83,8 +83,16 @@ void main() {
     await tester.pumpWidget(row(0));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsOneWidget);
+    final preview = tester.element(find.byType(Image));
     await tester.pumpWidget(row(0));
     await tester.pumpAndSettle();
+    expect(library.fallbacks, ['0']);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.byType(Image), findsNWidgets(2));
+    expect(tester.element(find.byType(Image).first), same(preview));
+    final image = tester.widget<Image>(find.byType(Image).last);
+    expect((image.image as ResizeImage).policy, ResizeImagePolicy.fit);
     expect(library.fallbacks, ['0']);
     library.cached = library.embedded;
     await tester.pumpWidget(row(1));
@@ -230,9 +238,15 @@ void main() {
       ),
     );
     expect(library.requests, contains('0'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(library.fallbacks, contains('0'));
+    expect(library.fallbacks, isNot(contains('9')));
+    library.fallbacks.clear();
     final drag = await tester.startGesture(const Offset(300, 500));
     await drag.moveBy(const Offset(0, -40));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(library.fallbacks, isEmpty);
     await drag.moveBy(const Offset(0, -1600));
     await tester.pump();
     expect(
@@ -248,5 +262,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 120));
     expect(library.requests, isNot(contains('22')));
     expect(library.requests, contains('42'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(library.fallbacks, contains('42'));
+    expect(library.fallbacks, isNot(contains('22')));
   });
 }

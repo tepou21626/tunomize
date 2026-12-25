@@ -403,8 +403,11 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
         ),
       ),
       if (suggestions.isNotEmpty)
-        SizedBox(
-          height: 120,
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: tags ? 120 : 0,
+            maxHeight: 120,
+          ),
           child: Scrollbar(
             controller: scroll,
             child: SingleChildScrollView(
@@ -412,6 +415,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
               primary: false,
               child: Wrap(
                 spacing: 6,
+                runSpacing: 6,
                 children: [
                   for (final genre in suggestions)
                     FilterChip(
