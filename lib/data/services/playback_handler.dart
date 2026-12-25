@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -10,6 +11,8 @@ import 'package:tunomize/data/services/music_player_service.dart';
 /// Shares the app's single player and queue with Android for the engine lifetime.
 class PlaybackHandler extends BaseAudioHandler {
   PlaybackRepository? _repository;
+  // Android can send transport commands before the first Flutter frame.
+  final _ready = Completer<void>();
   bool _stopped = true;
   File? _artwork;
   String? _artworkTrack;
@@ -68,8 +71,17 @@ class PlaybackHandler extends BaseAudioHandler {
         .listen((_) => publish());
   }
 
-  void attach(PlaybackRepository repository, MusicPlayerService player) {
+  void attach(
+    PlaybackRepository repository,
+    MusicPlayerService player, {
+    Future<void>? ready,
+  }) {
     _repository = repository;
+    _ready.complete(
+      ready?.catchError((Object error) {
+        debugPrint('Could not restore the Android playback queue: $error');
+      }),
+    );
     repository.queueChanged.addListener(_publishQueue);
     _publishQueue();
     // The repository updates the index before the track, including duplicates.
@@ -101,6 +113,10 @@ class PlaybackHandler extends BaseAudioHandler {
           androidCompactActionIndices: const [0, 1, 2],
           systemActions: const {MediaAction.seek},
           processingState: switch (state.processingState) {
+            // Publishing idle shuts down Android's media session. Keep it
+            // available across source changes until an explicit stop.
+            ProcessingState.idle when repository.currentTrack.value != null =>
+              AudioProcessingState.loading,
             ProcessingState.idle => AudioProcessingState.idle,
             ProcessingState.loading => AudioProcessingState.loading,
             ProcessingState.buffering => AudioProcessingState.buffering,
@@ -216,22 +232,31 @@ class PlaybackHandler extends BaseAudioHandler {
     }
   }
 
-  @override
-  Future<void> play() async {
-    if (_repository?.currentTrack.value != null) _repository!.play();
+  // A user-selected track can already be playing during library startup.
+  Future<PlaybackRepository> _transport() async {
+    if (_repository?.currentTrack.value == null) await _ready.future;
+    return _repository!;
   }
 
   @override
-  Future<void> pause() async => _repository?.pause();
+  Future<void> play() async => (await _transport()).play();
+
   @override
-  Future<void> seek(Duration position) async => _repository?.seek(position);
+  Future<void> pause() async => (await _transport()).pause();
+
   @override
-  Future<void> skipToNext() async => _repository?.nextTrack();
+  Future<void> seek(Duration position) async =>
+      (await _transport()).seek(position);
+
+  @override
+  Future<void> skipToNext() async => (await _transport()).nextTrack();
+
   @override
   Future<void> skipToQueueItem(int index) async =>
-      _repository?.playAtIndex(index);
+      (await _transport()).playAtIndex(index);
+
   @override
-  Future<void> skipToPrevious() async => _repository?.previousTrack();
+  Future<void> skipToPrevious() async => (await _transport()).previousTrack();
 
   @override
   Future<dynamic> customAction(

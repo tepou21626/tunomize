@@ -27,6 +27,29 @@ class _Files extends FileService {
   ];
 }
 
+class _BlockedFiles extends FileService {
+  bool granted = false;
+  bool allow = false;
+  final requests = <List<String>>[];
+  @override
+  Future<bool> requestGenreWrites(List<String> paths) async {
+    requests.add(paths);
+    return granted = allow;
+  }
+
+  @override
+  Future<void> replaceGenres(
+    String path,
+    List<String> expected,
+    List<String> replacement,
+  ) async {
+    if (!granted) {
+      throw FileSystemException("blocked", path, const OSError("denied", 13));
+    }
+    await super.replaceGenres(path, expected, replacement);
+  }
+}
+
 class _Folders extends Fake implements StorageService {
   List<String> paths = [];
   @override
@@ -42,7 +65,7 @@ void main() {
       final db = await service.database;
       addTearDown(db.close);
       await service.createTables(db, 11);
-      final files = FileService();
+      final files = _BlockedFiles();
       final dir = Directory('build/test-fixtures/genre-tags').absolute
         ..createSync(recursive: true);
       for (final name in ['one', 'two', 'three']) {
@@ -86,7 +109,18 @@ void main() {
       expect(tagged.tags, ['Jazz']);
       expect(tagged.genres, contains('Rock'));
       expect(files.loadTrackDataFromPath(tagged.path).genres, contains('Rock'));
-      expect(await repo.deleteGenre('jazz'), isEmpty);
+      expect(await repo.deleteGenre("jazz"), hasLength(2));
+      expect(
+        files.requests.single,
+        unorderedEquals(
+          repo.tracks.where((t) => t.title != "three").map((t) => t.path),
+        ),
+      );
+      expect(tagged.genres, contains("Jazz"));
+      expect(files.loadTrackDataFromPath(tagged.path).genres, contains("Jazz"));
+      files.allow = true;
+      expect(await repo.deleteGenre("jazz"), isEmpty);
+      expect(files.requests, hasLength(2));
       expect(tagged.tags, ['Jazz']);
       expect(
         (await db.query(
@@ -114,13 +148,13 @@ void main() {
       await db.execute(
         "CREATE TRIGGER fail_write BEFORE UPDATE ON trackMetadata BEGIN SELECT RAISE(ABORT, 'test'); END",
       );
-      expect(await repo.deleteGenre('Rock'), [rock]);
+      expect((await repo.deleteGenre("Rock")).keys, [rock]);
       expect(rock.genres, ['Rock']);
       expect(files.loadTrackDataFromPath(rock.path).genres, ['Rock']);
       await db.execute('DROP TRIGGER fail_write');
       final external = rock.clone()..genres = ['Rock', 'Folk'];
       expect(files.editTrackMetadata(rock.path, external), isTrue);
-      expect(await repo.deleteGenre('Rock'), [rock]);
+      expect((await repo.deleteGenre("Rock")).keys, [rock]);
       expect(files.loadTrackDataFromPath(rock.path).genres, external.genres);
     },
   );

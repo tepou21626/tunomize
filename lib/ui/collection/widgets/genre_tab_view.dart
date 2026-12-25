@@ -47,6 +47,7 @@ class _GenreTabViewState extends State<GenreTabView>
         )
         .length;
     var saving = false;
+    var reason = "Check file access and rescan your library.";
     final failures = await showDialog<int>(
       context: context,
       barrierDismissible: false,
@@ -86,9 +87,13 @@ class _GenreTabViewState extends State<GenreTabView>
                         update(() => saving = true);
                         int result;
                         try {
-                          result = kind == _Kind.tag
-                              ? await library.deleteTag(name)
-                              : await library.deleteGenre(name);
+                          if (kind == _Kind.tag) {
+                            result = await library.deleteTag(name);
+                          } else {
+                            final errors = await library.deleteGenre(name);
+                            result = errors.length;
+                            reason = errors.toSet().join(" ");
+                          }
                         } catch (_) {
                           result = -1;
                         }
@@ -107,7 +112,7 @@ class _GenreTabViewState extends State<GenreTabView>
       -1 =>
         'Could not finish updating "$name". Rescan your library and try again.',
       _ =>
-        'Could not update $failures ${failures == 1 ? "song" : "songs"}. Check file access and rescan your library.',
+        'Could not update $failures ${failures == 1 ? "song" : "songs"}. $reason',
     };
     ScaffoldMessenger.of(
       context,

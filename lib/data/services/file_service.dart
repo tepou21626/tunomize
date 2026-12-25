@@ -9,6 +9,10 @@ import 'package:flutter/foundation.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
 
+class GenreConflict implements Exception {
+  const GenreConflict();
+}
+
 class FileService {
   Future<bool> deleteAudio(String path) async {
     try {
@@ -163,29 +167,32 @@ class FileService {
     }
   });
 
-  Future<bool> replaceGenres(
+  Future<void> replaceGenres(
     String path,
     List<String> expected,
     List<String> replacement,
   ) => Isolate.run(() {
-    try {
-      withTagFile(
-        File(path),
-        (source) => updateMetadata(source, (metadata) {
-          if (metadata is! Mp3Metadata ||
-              !listEquals(metadata.genres, expected)) {
-            throw StateError('Genre tags changed since the last scan.');
-          }
-          metadata.contentType = null;
-          metadata.setGenres(replacement);
-        }),
-      );
-      return true;
-    } catch (error) {
-      debugPrint('Could not update genres for $path: $error');
-      return false;
-    }
+    withTagFile(
+      File(path),
+      (source) => updateMetadata(source, (metadata) {
+        if (metadata is! Mp3Metadata ||
+            !listEquals(metadata.genres, expected)) {
+          throw const GenreConflict();
+        }
+        metadata.contentType = null;
+        metadata.setGenres(replacement);
+      }),
+    );
   });
+
+  Future<bool> requestGenreWrites(List<String> paths) async {
+    if (!Platform.isAndroid) return false;
+    if (paths.length == 1) return requestTrackWrite(paths.single);
+    return await const MethodChannel(
+          'tunomize/write',
+        ).invokeMethod<bool>('requestWrites', paths) ??
+        false;
+  }
 
   Future<bool> requestTrackWrite(String path) async {
     if (!Platform.isAndroid) return false;

@@ -360,33 +360,84 @@ class TracksRepository {
     return true;
   }
 
-  Future<List<Track>> deleteGenre(String name) async {
+  Future<Map<Track, String>> deleteGenre(String name) async {
     await initialized;
     final key = name.trim().toLowerCase();
-    final failed = <Track>[];
+    final failed = <Track, String>{};
     if (key.isEmpty) return failed;
-    for (final track in [..._tracks]) {
+    final blocked = <Track>[];
+    Future<void> update(Track track, {bool retry = false}) async {
       final before = track.genres;
-      if (before == null) continue;
+      if (before == null) return;
       final after = before
           .where((tag) => tag.trim().toLowerCase() != key)
           .toList();
-      if (after.length == before.length) continue;
+      if (after.length == before.length) return;
       try {
-        if (!await _fileService.replaceGenres(track.path, before, after)) {
-          failed.add(track);
+        await _fileService.replaceGenres(track.path, before, after);
+      } on GenreConflict {
+        failed[track] = 'Tags changed. Rescan your library.';
+        return;
+      } on FileSystemException catch (e) {
+        if ({1, 13}.contains(e.osError?.errorCode)) {
+          if (!retry) {
+            blocked.add(track);
+          } else {
+            failed[track] = 'Write access still blocked.';
+          }
+        } else {
+          failed[track] = e.osError?.message ?? 'File unavailable.';
+        }
+        return;
+      } catch (e) {
+        debugPrint('Could not update genres for ${track.path}: $e');
+        failed[track] = 'Could not edit MP3 tags.';
+        return;
+      }
+      try {
+        await _databaseService.updateTrackGenres(track.path, after);
+        track.genres = after;
+      } catch (e) {
+        debugPrint('Could not save genres: $e');
+        failed[track] = 'Library update failed.';
+        try {
+          await _fileService.replaceGenres(track.path, after, before);
+        } catch (e) {
+          failed[track] = 'File and library may differ. Rescan your library.';
+        }
+      }
+    }
+
+    for (final track in [..._tracks]) {
+      await update(track);
+    }
+    if (blocked.isNotEmpty) {
+      final size =
+          Platform.isAndroid &&
+              (await DeviceInfoPlugin().androidInfo).version.sdkInt < 30
+          ? 1
+          : 500;
+      for (var i = 0; i < blocked.length; i += size) {
+        final batch = blocked.skip(i).take(size).toList();
+        try {
+          if (!await _fileService.requestGenreWrites(
+            batch.map((t) => t.path).toList(),
+          )) {
+            for (final track in blocked.skip(i)) {
+              failed[track] = 'Write access not granted.';
+            }
+            break;
+          }
+        } catch (e) {
+          debugPrint('Could not request write access: $e');
+          for (final track in batch) {
+            failed[track] = 'Could not request write access.';
+          }
           continue;
         }
-        try {
-          await _databaseService.updateTrackGenres(track.path, after);
-        } catch (_) {
-          await _fileService.replaceGenres(track.path, after, before);
-          rethrow;
+        for (final track in batch) {
+          await update(track, retry: true);
         }
-        track.genres = after;
-      } catch (error) {
-        debugPrint('Could not remove genre from ${track.path}: $error');
-        failed.add(track);
       }
     }
     _publishBatch();

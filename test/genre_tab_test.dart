@@ -16,9 +16,9 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
   final tracks = <Track>[];
   String? removed;
   @override
-  Future<int> deleteGenre(String name) async {
+  Future<List<String>> deleteGenre(String name) async {
     removed = name;
-    return 0;
+    return [];
   }
 
   List<Track>? queue;

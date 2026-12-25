@@ -100,7 +100,7 @@ class CollectionViewModel extends ChangeNotifier {
     return saved;
   }
 
-  Future<int> deleteGenre(String name) async {
+  Future<List<String>> deleteGenre(String name) async {
     final failures = await _tracksRepository.deleteGenre(name);
     final current = _playbackRepository.currentTrack.value;
     if (current != null) {
@@ -109,7 +109,7 @@ class CollectionViewModel extends ChangeNotifier {
           .firstOrNull;
       if (updated != null) _playbackRepository.refreshTrackMetadata(updated);
     }
-    return failures.length;
+    return failures.values.toList();
   }
 
   Future<bool> editArtist({

@@ -44,19 +44,19 @@ class MainActivity : AudioServiceActivity() {
         return ContentUris.withAppendedId(audio, id)
     }
 
-    private fun requestWrite(path: String, result: MethodChannel.Result) {
+    private fun requestWrite(paths: List<String>, result: MethodChannel.Result) {
         if (pendingWrite != null || Build.VERSION.SDK_INT < 29) {
             result.success(false)
             return
         }
         try {
-            val uri = audioUri(path)
+            val uris = paths.map(::audioUri)
             val sender = if (Build.VERSION.SDK_INT >= 30) {
-                MediaStore.createWriteRequest(contentResolver, listOf(uri)).intentSender
+                MediaStore.createWriteRequest(contentResolver, uris).intentSender
             } else {
                 try {
                     // Android 10 supplies the consent dialog through the access exception.
-                    checkNotNull(contentResolver.openFileDescriptor(uri, "rw")).close()
+                    checkNotNull(contentResolver.openFileDescriptor(uris.single(), "rw")).close()
                     result.success(true)
                     return
                 } catch (e: android.app.RecoverableSecurityException) {
@@ -138,8 +138,11 @@ class MainActivity : AudioServiceActivity() {
         navigation = MethodChannel(messenger, "tunomize/navigation")
         handlePlayerTap(intent)
         MethodChannel(messenger, "tunomize/write").setMethodCallHandler { call, result ->
-            if (call.method == "requestWrite") requestWrite(call.arguments as String, result)
-            else result.notImplemented()
+            when (call.method) {
+                "requestWrite" -> requestWrite(listOf(call.arguments as String), result)
+                "requestWrites" -> requestWrite(call.arguments<List<String>>()!!, result)
+                else -> result.notImplemented()
+            }
         }
         MethodChannel(messenger, "tunomize/delete").setMethodCallHandler { call, result ->
             if (call.method == "delete") requestDelete(call.arguments as String, result)

@@ -105,10 +105,6 @@ Future<void> main() async {
               tracksRepository: tracksRepository,
               playlistsRepository: playlistsRepository,
             );
-            handler?.attach(
-              playbackRepository,
-              context.read<MusicPlayerService>(),
-            );
             final protectionReady = Platform.isAndroid
                 ? playbackRepository.enableBluetoothProtection()
                 : Future<void>.value();
@@ -119,6 +115,11 @@ Future<void> main() async {
                 tracksRepository.tracks,
               );
             });
+            handler?.attach(
+              playbackRepository,
+              context.read<MusicPlayerService>(),
+              ready: ready,
+            );
             handler?.connectHomeWidget((address) async {
               await ready;
               final guard = playbackRepository.protection;

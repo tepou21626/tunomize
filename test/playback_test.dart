@@ -524,6 +524,49 @@ void main() {
     },
   );
 
+  test('Android controls an active track during library startup', () async {
+    final ready = Completer<void>();
+    final handler = PlaybackHandler()
+      ..attach(repo, player, ready: ready.future);
+    await repo.setQueue([track]);
+    final pause = handler.pause();
+    await Future<void>.delayed(Duration.zero);
+    expect(handler.playbackState.value.playing, isFalse);
+    ready.complete();
+    await pause;
+  });
+
+  test('Android play waits for the saved queue on cold start', () async {
+    final handler = PlaybackHandler();
+    final ready = Completer<void>();
+    final play = handler.play();
+    handler.attach(repo, player, ready: ready.future);
+    await repo.enqueue(track);
+    expect(player.starts, 0);
+    ready.complete();
+    await play;
+    expect(player.starts, 1);
+  });
+
+  test('Android media buttons survive a transient idle player', () async {
+    final handler = PlaybackHandler()..attach(repo, player);
+    await repo.setQueue([track, track.clone()..path = 'b']);
+    player.events.add(PlayerState(false, ProcessingState.idle));
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.loading,
+    );
+    player.events.add(PlayerState(true, ProcessingState.ready));
+    await handler.click(MediaButton.media);
+    expect(handler.playbackState.value.playing, isFalse);
+    await handler.click(MediaButton.media);
+    expect(handler.playbackState.value.playing, isTrue);
+    await handler.click(MediaButton.next);
+    expect(repo.currentIndex.value, 1);
+    await handler.click(MediaButton.previous);
+    expect(repo.currentIndex.value, 0);
+  });
+
   test('Android controls share the app queue and playback state', () async {
     final handler = PlaybackHandler()..attach(repo, player);
     await repo.setQueue([track, track.clone()..path = 'b']);
