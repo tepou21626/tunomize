@@ -72,8 +72,9 @@ class RestorePlan {
   factory RestorePlan.read(
     Uint8List bytes,
     List<Track> library,
-    List<Playlist> current,
-  ) {
+    List<Playlist> current, {
+    Map<String, String>? syncPaths,
+  }) {
     if (bytes.length > backupLimit) {
       throw const FormatException('Backup exceeds 64 MB.');
     }
@@ -105,7 +106,9 @@ class RestorePlan {
         final key = (_name(path), _number(row['seconds']));
         final plays = _number(row['plays']);
         String? target;
-        if (paths.contains(path)) {
+        if (syncPaths != null) {
+          target = syncPaths[path];
+        } else if (paths.contains(path)) {
           target = path;
         } else if (sources[key] == 1 &&
             byName[key]?.length == 1 &&
@@ -122,6 +125,7 @@ class RestorePlan {
         }
       }
       final existing = {for (final p in current) p.name: p};
+      final byLabel = {for (final p in current) p.name.toLowerCase(): p};
       final reserved = {
         Playlist.likedSongsName,
         Playlist.mostPlayedName,
@@ -146,6 +150,12 @@ class RestorePlan {
         final rule = row['rule'] == null
             ? null
             : SmartRule.decode(row['rule'] as String);
+        if (syncPaths != null &&
+            rule == null &&
+            paths.isEmpty &&
+            (row['paths'] as List).isNotEmpty) {
+          continue;
+        }
         final image = row['image'] == null
             ? null
             : base64Decode(row['image'] as String);
@@ -153,6 +163,23 @@ class RestorePlan {
           throw const FormatException();
         }
         var label = name;
+        if (syncPaths != null && !reserved.contains(name.toLowerCase())) {
+          final old = byLabel[name.toLowerCase()];
+          if (old != null) {
+            if (old.rule?.encode() == rule?.encode()) {
+              plan.lists.add(
+                Playlist(
+                  id: old.id,
+                  name: name,
+                  trackPaths: paths.toList(),
+                  image: image,
+                  rule: rule,
+                ),
+              );
+            }
+            continue;
+          }
+        }
         var suffix = 1;
         while (existing.containsKey(label) ||
             reserved.contains(label.toLowerCase())) {
@@ -210,6 +237,29 @@ class RestorePlan {
       }
 
       for (final p in lists) {
+        if (p.id != 0) {
+          final before = await txn.query(
+            'playlist_tracks',
+            where: 'playlistId=?',
+            whereArgs: [p.id],
+            orderBy: 'position',
+          );
+          final known = before.map((r) => r['trackPath']).toSet();
+          append(
+            p.id,
+            p.trackPaths.where((path) => !known.contains(path)),
+            before.isEmpty ? 0 : (before.last['position'] as int) + 1,
+          );
+          if (p.image != null) {
+            batch.update(
+              'playlists',
+              {'image': p.image},
+              where: 'id=? AND image IS NULL',
+              whereArgs: [p.id],
+            );
+          }
+          continue;
+        }
         final id = await txn.insert('playlists', {
           'name': p.name,
           'smartRule': p.rule?.encode(),

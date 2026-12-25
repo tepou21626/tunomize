@@ -398,6 +398,31 @@ class DatabaseService {
   }
 
   Future<Map<String, Uint8List?>> getArtistImages() => _readImages('artists');
+  Future<Uint8List?> artistImage(String name) async =>
+      _readImage(await database, 'artists', name);
+
+  Future<Map<String, String>> picturedArtists() async => {
+    for (final row in await (await database).query(
+      'artists',
+      columns: ['name'],
+      where: 'image IS NOT NULL',
+    ))
+      (row['name'] as String).trim().toLowerCase(): row['name'] as String,
+  };
+
+  Future<void> addMissingArtistImage(String name, Uint8List image) async {
+    await (await database).transaction((txn) async {
+      await txn.rawInsert('INSERT OR IGNORE INTO artists(name) VALUES (?)', [
+        name,
+      ]);
+      await txn.update(
+        'artists',
+        {'image': image},
+        where: 'name=? AND image IS NULL',
+        whereArgs: [name],
+      );
+    });
+  }
 
   Future<void> cacheArtistImage(String name, Uint8List image) async {
     final db = await database;

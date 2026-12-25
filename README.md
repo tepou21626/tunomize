@@ -10,14 +10,26 @@ The screenshots show Flutter widgets populated with sample tracks.
 
 ## Transfer music between devices
 
-Connect both devices to the same local network or hotspot. Keep Tunomize open on both devices and go to **Library tools → Device transfer**.
+Connect both devices to the same local network or hotspot. On both devices go to **Library tools → Device transfer**.
 
 1. Choose **Send music** on either device. Select songs individually, search by album or artist, or add songs from a playlist. With an empty search, **Select results** selects the whole library.
 2. Choose the sender's local network address and tap **Share**. On Windows, allow incoming connections on your private network if prompted.
 3. Choose **Receive music** on the other device. Scan the QR code on Android, or enter the displayed address including the port and the certificate fingerprint. Approve the request on the sender only if the codes match.
 4. Review the missing songs and start the transfer. Files go into **Music/Tunomize**. To copy in the other direction, start a new session with the roles reversed.
 
-Tunomize streams MP3s directly over HTTPS. It compares SHA-256 hashes, skips identical files and keeps both copies when different files share a name. If a connection drops, reconnect and repeat the selection. Completed files stay on disk and the interrupted song starts over. Playlist membership, playback state and deletions stay local.
+Tunomize streams MP3s directly over HTTPS. It compares SHA-256 hashes, skips identical files and keeps both copies when different files share a name. If a connection drops, reconnect and repeat the selection. Completed files stay on disk and the interrupted song starts over.
+
+After approval, choose **Continue in background** or leave the transfer screen. Reopen **Device transfer** for progress, pause or cancellation. Android runs an ongoing transfer service so you can switch apps or lock the screen. Keep both devices connected and the Windows computer awake. Closing the app, removing it from Android's recent apps, or an operating system timeout can interrupt a transfer. Reconnect to skip completed songs.
+
+### Merge library data
+
+Enable **Share library data** on the sender and **Merge library data** on the receiver. If the music already exists on both devices, you can merge without copying any MP3s. To merge changes back, repeat with the roles reversed.
+
+- Songs match by identical file contents, even across different folders. Editing embedded tags changes the file hash.
+- Likes are combined. Matching playlists keep their order and append missing songs. Existing covers, artist images and timestamped LRC files are kept. On Android, received lyrics are stored privately in Tunomize.
+- Sharing selected songs includes their playlist memberships and play counts. Sharing the whole library also includes smart playlist rules and daily listening totals. When rules conflict, the receiver keeps its rule.
+- Each song's play count and each day's plays and listening time keep the higher value. Repeating a transfer will not inflate totals. Independent listening on both devices can be undercounted because existing history cannot identify overlapping plays.
+- Deletions, playback state and settings stay local.
 
 ## Set up a development environment
 

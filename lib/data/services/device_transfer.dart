@@ -80,6 +80,7 @@ class SharedSong {
 }
 
 class SongIndex {
+  final data = <String, Future<Uint8List> Function()>{};
   final files = <String, File>{};
   final songs = <SharedSong>[];
   static Future<SongIndex> build(
@@ -170,9 +171,19 @@ class TransferHost {
       if (token != _token) return;
       if (path == '/v1/library') {
         response.statusCode = 200;
+        if (index.data.containsKey('manifest')) {
+          response.headers.set('x-tunomize-data', '1');
+        }
         response.headers.contentType = ContentType.json;
         response.add(utf8.encode(jsonEncode(index.songs)));
         status('Connected. Waiting for selection...');
+      } else if (path.startsWith('/v1/data/')) {
+        final read = index.data[path.substring('/v1/data/'.length)];
+        if (read == null) return;
+        final bytes = await read();
+        response.statusCode = 200;
+        response.contentLength = bytes.length;
+        response.add(bytes);
       } else if (path.startsWith('/v1/song/')) {
         final file = index.files[path.substring(9)];
         if (file == null) return;
@@ -232,16 +243,28 @@ class TransferClient {
     return response;
   }
 
-  Future<List<SharedSong>> library() async {
-    final response = await _get('library');
+  bool hasData = false;
+  Future<Uint8List> data(String key, int limit) async {
+    return _bytes(await _get('data/$key'), limit);
+  }
+
+  Future<Uint8List> _bytes(HttpClientResponse response, int limit) async {
     final buffer = BytesBuilder(copy: false);
     await for (final bytes in response.timeout(const Duration(seconds: 30))) {
-      if (buffer.length + bytes.length > 32 * 1024 * 1024) {
+      if (buffer.length + bytes.length > limit) {
         throw const FormatException('Library too large');
       }
       buffer.add(bytes);
     }
-    final list = jsonDecode(utf8.decode(buffer.takeBytes())) as List;
+    return buffer.takeBytes();
+  }
+
+  Future<List<SharedSong>> library() async {
+    final response = await _get('library');
+    hasData = response.headers.value('x-tunomize-data') == '1';
+    final list =
+        jsonDecode(utf8.decode(await _bytes(response, 32 * 1024 * 1024)))
+            as List;
     final seen = <String>{};
     return list
         .map((e) => SharedSong.read(e as Map))

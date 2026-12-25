@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tunomize/data/services/device_transfer.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -18,6 +19,7 @@ void main() {
       );
       final index = await SongIndex.build([track, track], (_) {});
       expect(index.songs, hasLength(1));
+      index.data['manifest'] = () async => Uint8List.fromList([1, 2, 3]);
       String? allowed;
       final host = await TransferHost.open(
         InternetAddress.loopbackIPv4,
@@ -41,6 +43,13 @@ void main() {
       final receiver = client(host.pin.substring(0, 16));
       allowed = receiver.code;
       final song = (await receiver.library()).single;
+      expect(receiver.hasData, isTrue);
+      await expectLater(
+        other.data('manifest', 10),
+        throwsA(isA<HttpException>()),
+      );
+      expect(await receiver.data('manifest', 10), [1, 2, 3]);
+      await expectLater(receiver.data('manifest', 2), throwsFormatException);
       await expectLater(other.library(), throwsA(isA<HttpException>()));
       expect(song.filename, 'music.mp3');
       expect(

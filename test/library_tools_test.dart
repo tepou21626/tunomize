@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:tunomize/data/services/library_sync.dart';
+import 'package:tunomize/data/services/device_transfer.dart';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -13,8 +16,10 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/domain/models/smart_rule.dart';
 
 class _Database extends DatabaseService {
+  _Database([String path = inMemoryDatabasePath])
+    : database = databaseFactoryFfi.openDatabase(path);
   @override
-  final database = databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+  final Future<Database> database;
 }
 
 Track song(String path) => Track(
@@ -36,6 +41,75 @@ void main() {
     addTearDown(db.close);
     await service.createTables(db, 12);
   });
+  test(
+    'sync uses content IDs, preserves local data and is repeatable',
+    () async {
+      final source = song('${folder.path}/source.mp3')..playCount = 8;
+      final local = song('${folder.path}/local.mp3');
+      await File(source.path).writeAsString('fixture');
+      await File('${folder.path}/source.lrc').writeAsString('[00:01]test');
+      final index = await SongIndex.build([source], (_) {});
+      final id = index.songs.single.hash;
+      final sender = _Database('${folder.path}/sender.db');
+      final senderDb = await sender.database;
+      addTearDown(senderDb.close);
+      await sender.createTables(senderDb, 13);
+      await sender.cacheArtistImage('Sky', Uint8List.fromList([1, 2]));
+      final lists = [
+        Playlist(id: 1, name: 'Mix', trackPaths: [source.path, 'private.mp3']),
+        SystemPlaylist(
+          id: 2,
+          name: Playlist.likedSongsName,
+          trackPaths: [source.path],
+        ),
+        const Playlist(id: 3, name: 'Private', trackPaths: ['private.mp3']),
+      ];
+      await shareLibraryData(
+        index,
+        [source],
+        lists,
+        sender,
+        [
+          {'day': '2026-01-01', 'millis': 400, 'plays': 4},
+        ],
+        full: false,
+      );
+      final bytes = await index.data['manifest']!();
+      expect(utf8.decode(bytes), isNot(contains('source.mp3')));
+      expect(utf8.decode(bytes), isNot(contains('Private')));
+      await db.insert('tracks', {'id': 1, 'path': local.path});
+      final repo = PlaylistsRepository(
+        databaseService: service,
+        tracks: () => [local],
+      );
+      addTearDown(repo.dispose);
+      await repo.initialized;
+      await repo.create('Mix');
+      for (var i = 0; i < 2; i++) {
+        final sync = LibrarySync.read(bytes, {id: local}, repo.playlists);
+        expect(sync.plan.days, isEmpty);
+        await sync.plan.merge(service);
+        await sync.copyAssets(
+          service,
+          (key, limit) => index.data[key]!(),
+          () {},
+        );
+        expect(sync.images, 1 - i);
+        expect(sync.lyrics, 1 - i);
+        await repo.initialize();
+        expect(repo.playlists.singleWhere((p) => p.name == 'Mix').trackPaths, [
+          local.path,
+        ]);
+        expect(repo.isLiked(local), isTrue);
+        expect((await db.query('trackMetadata')).single['playCount'], 8);
+        final file = File('${folder.path}/local.lrc');
+        expect(await file.readAsString(), i == 0 ? '[00:01]test' : 'existing');
+        expect(await service.artistImage('Sky'), i == 0 ? [1, 2] : [3]);
+        await file.writeAsString('existing');
+        await service.cacheArtistImage('Sky', Uint8List.fromList([3]));
+      }
+    },
+  );
   test(
     'duplicate scan separates byte matches from same-size recordings',
     () async {

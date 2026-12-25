@@ -37,6 +37,11 @@ class ArtistsRepository extends ChangeNotifier {
 
   void refresh() => _onTracksChanged();
 
+  Future<void> reloadImages() async {
+    _cacheLoaded = false;
+    await _loadCachedImages();
+  }
+
   Future<bool> updateArtist({
     required Artist artist,
     required String newName,

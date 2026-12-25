@@ -134,6 +134,25 @@ class MainActivity : AudioServiceActivity() {
             flutterEngine.plugins.add(PlaybackWidgetPlugin())
         }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        val app = applicationContext
+        TransferService.events = MethodChannel(messenger, "tunomize/transfer").apply {
+            setMethodCallHandler { call, result ->
+                val service = Intent(app, TransferService::class.java)
+                try {
+                    when (call.method) {
+                        "start" -> {
+                            if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(service)
+                            else app.startService(service)
+                        }
+                        "stop" -> app.stopService(service)
+                        else -> return@setMethodCallHandler result.notImplemented()
+                    }
+                    result.success(null)
+                } catch (e: Exception) {
+                    result.error("transfer", e.message, null)
+                }
+            }
+        }
         // A dedicated channel buffers a cold-start tap until HomePage is ready.
         navigation = MethodChannel(messenger, "tunomize/navigation")
         handlePlayerTap(intent)

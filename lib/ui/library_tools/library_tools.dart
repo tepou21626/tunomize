@@ -97,7 +97,7 @@ class LibraryTools extends StatelessWidget {
         colors.primary,
         Icons.devices,
         'Device transfer',
-        'Send or receive MP3s over HTTPS on your local network.',
+        'Transfer MP3s and merge library data over your local network.',
         const DeviceTransferScreen(),
       ),
       (

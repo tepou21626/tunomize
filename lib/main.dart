@@ -14,6 +14,7 @@ import 'package:tunomize/data/repositories/playlists_repository.dart';
 import 'package:tunomize/data/repositories/artists_repository.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
 import 'package:tunomize/data/services/database_service.dart';
+import 'package:tunomize/ui/library_tools/device_transfer_screen.dart';
 import 'package:tunomize/data/services/file_service.dart';
 import 'package:tunomize/data/services/music_player_service.dart';
 import 'package:tunomize/data/services/playback_handler.dart';
@@ -49,6 +50,10 @@ Future<void> main() async {
       providers: [
         // ------------ SERVICES ------------
 
+        Provider(
+          create: (_) => TransferSessions(),
+          dispose: (_, sessions) => sessions.dispose(),
+        ),
         Provider(create: (context) => FileService()),
         Provider(create: (context) => MusicPlayerService()),
         Provider(create: (context) => DatabaseService()),
