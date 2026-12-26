@@ -28,8 +28,10 @@ class EqualizerDialog extends StatelessWidget {
             children: [
               if (eq.deviceProfile)
                 const Text('Saved for this Bluetooth device'),
-              if (Platform.isWindows)
+              if (Platform.isWindows) ...[
                 const Text('Tap a frequency to adjust its center and Q.'),
+                const SizedBox(height: 12),
+              ],
               Wrap(
                 spacing: 6,
                 children: [

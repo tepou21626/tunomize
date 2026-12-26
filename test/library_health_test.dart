@@ -118,7 +118,7 @@ void main() {
     b.discNumber = 1;
     expect(inspectLibrary([a, b])[HealthIssue.gaps], [a, b]);
   });
-  testWidgets('suggestion changes draft only and manual swaps refresh fields', (
+  testWidgets('suggestion changes draft only without a manual swap menu', (
     tester,
   ) async {
     final original = song(), draft = original.clone();
@@ -143,12 +143,7 @@ void main() {
     expect(draft.artist, 'Band');
     expect(original.title, 'Band');
     expect(find.textContaining('Filename suggests'), findsNothing);
-    await tester.tap(find.text('Swap fields'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(FieldSwap.artistAlbum.label));
-    await tester.pumpAndSettle();
-    expect(draft.album, 'Band');
-    expect(draft.artist, 'Record');
+    expect(find.text('Swap fields'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

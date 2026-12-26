@@ -126,25 +126,6 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
                       icon: const Icon(Icons.auto_fix_high),
                       label: Text("Filename suggests ${suggestion.label}"),
                     ),
-                  PopupMenuButton<FieldSwap>(
-                    tooltip: "Swap fields",
-                    onSelected: (swap) => _changeNames(swap.apply),
-                    itemBuilder: (_) => [
-                      for (final swap in FieldSwap.values)
-                        PopupMenuItem(value: swap, child: Text(swap.label)),
-                    ],
-                    child: const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.swap_horiz),
-                          SizedBox(width: 6),
-                          Text("Swap fields"),
-                        ],
-                      ),
-                    ),
-                  ),
                 ],
               );
             },

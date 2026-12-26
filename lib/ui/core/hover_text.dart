@@ -73,6 +73,7 @@ class CenterReveal extends StatelessWidget {
     return t == 0
         ? label
         : Stack(
+            fit: StackFit.passthrough,
             alignment: Alignment.bottomCenter,
             children: [
               ShaderMask(

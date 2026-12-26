@@ -149,6 +149,7 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                         color: colors.onSurfaceVariant,
                       ),
                     ),
+                    const SizedBox(height: 6),
                     Wrap(
                       spacing: 4,
                       children: [

@@ -144,6 +144,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
     final playlists = context.watch<PlaylistViewModel?>();
     final compact = widget.onRestore != null;
     final theme = Theme.of(context);
+    final modeSpacing = theme.platform == TargetPlatform.windows ? 8.0 : 0.0;
     final colors = theme.colorScheme;
     return Scaffold(
       body: _background(
@@ -323,11 +324,13 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       },
                     ),
                   controls,
-                  if (song != null)
+                  if (song != null) ...[
+                    const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: modeSpacing,
                       children: [
-                        if (playback != null) const QueueModes(),
+                        if (playback != null) QueueModes(spacing: modeSpacing),
                         if (playlists != null)
                           IconButton(
                             tooltip: playlists.isLiked(song)
@@ -340,6 +343,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
                           ),
                       ],
                     ),
+                  ],
                 ],
               );
               return Column(

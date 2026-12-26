@@ -155,43 +155,51 @@ class MusicNavigation extends StatelessWidget {
     if (sidebar) {
       return Material(
         color: colors.surfaceContainerLow,
-        child: SizedBox(
-          width: extended ? 224 : 72,
-          child: SafeArea(
-            top: false,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-              children: [
-                for (final item in [..._primary, ..._secondary]) ...[
-                  if (item == _secondary.first) const Divider(height: 28),
-                  if (extended)
-                    _DrawerItem(
-                      icon: item.icon,
-                      label: item.label,
-                      selected: selectedIndex == item.id,
-                      onTap: () => onItemClicked(item.id),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: IconButton.filledTonal(
-                        tooltip: item.label,
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size.square(48),
-                          backgroundColor: selectedIndex == item.id
-                              ? colors.primary
-                              : Colors.transparent,
-                          foregroundColor: selectedIndex == item.id
-                              ? colors.onPrimary
-                              : colors.onSurfaceVariant,
+        child: AnimatedSize(
+          duration: motionDuration(context, 240),
+          curve: Curves.easeInOutCubic,
+          alignment: AlignmentDirectional.centerStart,
+          child: SizedBox(
+            width: extended ? 224 : 72,
+            child: SafeArea(
+              top: false,
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 12,
+                ),
+                children: [
+                  for (final item in [..._primary, ..._secondary]) ...[
+                    if (item == _secondary.first) const Divider(height: 28),
+                    if (extended)
+                      _DrawerItem(
+                        icon: item.icon,
+                        label: item.label,
+                        selected: selectedIndex == item.id,
+                        onTap: () => onItemClicked(item.id),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: IconButton.filledTonal(
+                          tooltip: item.label,
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size.square(48),
+                            backgroundColor: selectedIndex == item.id
+                                ? colors.primary
+                                : Colors.transparent,
+                            foregroundColor: selectedIndex == item.id
+                                ? colors.onPrimary
+                                : colors.onSurfaceVariant,
+                          ),
+                          isSelected: selectedIndex == item.id,
+                          icon: Icon(item.icon),
+                          onPressed: () => onItemClicked(item.id),
                         ),
-                        isSelected: selectedIndex == item.id,
-                        icon: Icon(item.icon),
-                        onPressed: () => onItemClicked(item.id),
                       ),
-                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

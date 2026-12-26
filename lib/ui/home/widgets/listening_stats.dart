@@ -174,6 +174,7 @@ class _ListeningStatsState extends State<ListeningStats> {
                             title: const Text('Recaps and activity'),
                             children: [ListeningRecap(snapshot.requireData)],
                           ),
+                          const SizedBox(height: 12),
                           Wrap(
                             spacing: 8,
                             children: [

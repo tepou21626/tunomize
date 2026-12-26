@@ -187,7 +187,7 @@ class HomeLanding extends StatelessWidget {
           ),
         ),
         SizedBox(
-          height: 156 + MediaQuery.textScalerOf(context).scale(30),
+          height: _ShelfCard.height(context),
           child: HomeCardRow(
             itemCount: items.length,
             itemBuilder: (_, i) {
@@ -201,60 +201,35 @@ class HomeLanding extends StatelessWidget {
                 size: 124,
               );
               final album = albums && t.album?.trim().isNotEmpty == true;
-              return SizedBox(
-                width: 124,
-                child: InkWell(
-                  mouseCursor: WidgetStateMouseCursor.clickable,
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    if (portraits) {
-                      context.read<OpenCollection>()(1, t.artist);
-                    } else if (album) {
-                      context.read<OpenCollection>()(2, t.album!);
-                    } else {
-                      library.selectTrack(i, source: items);
-                    }
-                  },
-                  child: Column(
-                    crossAxisAlignment: portraits
-                        ? CrossAxisAlignment.center
-                        : CrossAxisAlignment.start,
-                    children: [
-                      if (portraits)
-                        ClipOval(
-                          child: portrait == null
-                              ? artwork
-                              : Image.memory(
-                                  portrait,
-                                  width: 124,
-                                  height: 124,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => artwork,
-                                ),
-                        )
-                      else
-                        artwork,
-                      const SizedBox(height: 8),
-                      Text(
-                        portraits
-                            ? t.artist
-                            : album
-                            ? t.album!
-                            : t.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      if (!portraits)
-                        Text(
-                          t.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
-                ),
+              return _ShelfCard(
+                title: portraits
+                    ? t.artist
+                    : album
+                    ? t.album!
+                    : t.title,
+                subtitle: portraits ? null : t.artist,
+                onTap: () {
+                  if (portraits) {
+                    context.read<OpenCollection>()(1, t.artist);
+                  } else if (album) {
+                    context.read<OpenCollection>()(2, t.album!);
+                  } else {
+                    library.selectTrack(i, source: items);
+                  }
+                },
+                artwork: portraits
+                    ? ClipOval(
+                        child: portrait == null
+                            ? artwork
+                            : Image.memory(
+                                portrait,
+                                width: 124,
+                                height: 124,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => artwork,
+                              ),
+                      )
+                    : artwork,
               );
             },
           ),
@@ -400,7 +375,7 @@ class HomeLanding extends StatelessWidget {
         heading('Playlists', 'View all', 3),
         if (order != null)
           SizedBox(
-            height: 140 + MediaQuery.textScalerOf(context).scale(18),
+            height: _ShelfCard.height(context),
             child: HomeCardRow(
               itemCount: math.min(playlists.length, 12),
               itemBuilder: (_, i) {
@@ -410,60 +385,42 @@ class HomeLanding extends StatelessWidget {
                     .whereType<Track>()
                     .take(4)
                     .toList();
-                return SizedBox(
-                  width: 120,
-                  child: InkWell(
-                    mouseCursor: WidgetStateMouseCursor.clickable,
-                    onTap: () => onPlaylist(list.id),
-                    borderRadius: BorderRadius.circular(18),
-                    child: Column(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: SizedBox.square(
-                            dimension: 120,
-                            child: list.image != null
-                                ? PlaylistArtwork(list, size: 120)
-                                : tracks.isEmpty
-                                ? ColoredBox(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.secondaryContainer,
-                                    child: Center(
-                                      child: list.isSystemPlaylist
-                                          ? SystemPlaylistIcon(list)
-                                          : const Icon(
-                                              Icons.queue_music_rounded,
-                                            ),
-                                    ),
-                                  )
-                                : tracks.length == 1
-                                ? TrackArtworkWidget(
-                                    track: tracks.first,
-                                    colorIndex: i,
-                                    size: 120,
-                                  )
-                                : Wrap(
-                                    children: [
-                                      for (int j = 0; j < 4; j++)
-                                        TrackArtworkWidget(
-                                          track: tracks[j % tracks.length],
-                                          colorIndex: i + j,
-                                          size: 60,
-                                        ),
-                                    ],
-                                  ),
+                return _ShelfCard(
+                  title: list.name,
+                  subtitle:
+                      "${list.trackPaths.length} ${list.trackPaths.length == 1 ? 'song' : 'songs'}",
+                  onTap: () => onPlaylist(list.id),
+                  artwork: SizedBox.square(
+                    dimension: 124,
+                    child: list.image != null
+                        ? PlaylistArtwork(list, size: 124)
+                        : tracks.isEmpty
+                        ? ColoredBox(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.secondaryContainer,
+                            child: Center(
+                              child: list.isSystemPlaylist
+                                  ? SystemPlaylistIcon(list)
+                                  : const Icon(Icons.queue_music_rounded),
+                            ),
+                          )
+                        : tracks.length == 1
+                        ? TrackArtworkWidget(
+                            track: tracks.first,
+                            colorIndex: i,
+                            size: 124,
+                          )
+                        : Wrap(
+                            children: [
+                              for (int j = 0; j < 4; j++)
+                                TrackArtworkWidget(
+                                  track: tracks[j % tracks.length],
+                                  colorIndex: i + j,
+                                  size: 62,
+                                ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          list.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                      ],
-                    ),
                   ),
                 );
               },
@@ -541,6 +498,67 @@ class HomeLanding extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ShelfCard extends StatelessWidget {
+  const _ShelfCard({
+    required this.title,
+    required this.subtitle,
+    required this.artwork,
+    required this.onTap,
+  });
+  final String title;
+  final String? subtitle;
+  final Widget artwork;
+  final VoidCallback onTap;
+  static double height(BuildContext context) =>
+      160 + MediaQuery.textScalerOf(context).scale(40);
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      width: 144,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          mouseCursor: windowsClickCursor,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: subtitle == null
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(15),
+                  child: artwork,
+                ),
+                const SizedBox(height: 10),
+                OverflowLabel(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 3),
+                  OverflowLabel(
+                    subtitle!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

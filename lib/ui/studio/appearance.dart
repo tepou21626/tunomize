@@ -212,6 +212,7 @@ class _Appearance extends StatelessWidget {
             slider('Background blur', Option.blur, ''),
             slider('Artwork corners', Option.corners, ' px'),
             Text('Layout density', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [
@@ -229,20 +230,24 @@ class _Appearance extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => transfer(context, false),
-                  icon: const Icon(Icons.file_open_outlined),
-                  label: const Text('Import theme'),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () => transfer(context, true),
-                  icon: const Icon(Icons.file_download_outlined),
-                  label: const Text('Export theme'),
-                ),
-              ],
+            Center(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                runSpacing: 8,
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => transfer(context, false),
+                    icon: const Icon(Icons.file_open_outlined),
+                    label: const Text('Import theme'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => transfer(context, true),
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: const Text('Export theme'),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -26,6 +26,7 @@ import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/home/widgets/home_landing.dart';
 import 'package:tunomize/ui/home/widgets/music_background.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
+import 'package:tunomize/ui/core/song_row_content.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
@@ -130,6 +131,36 @@ class _History extends Fake implements ListeningLog {
 }
 
 void main() {
+  testWidgets('artist stays left on hover without an album', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.windows),
+        home: Scaffold(
+          body: SizedBox(
+            width: 300,
+            child: SongMetadata(
+              track: Track(
+                title: 'Song',
+                artist: 'Band',
+                path: 'song',
+                duration: Duration.zero,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final artist = find.text('Band');
+    final start = tester.getTopLeft(artist);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(400, 400));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(start + const Offset(10, 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShaderMask), findsWidgets);
+    expect(tester.getTopLeft(artist).dx, closeTo(start.dx, 0.1));
+  });
+
   testWidgets(
     'Windows card rows scroll by mouse and release the wheel at the edge',
     (tester) async {
