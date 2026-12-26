@@ -80,7 +80,13 @@ class BackupSchedule {
         tracks.tracks,
         lists.playlists,
         await log.days(),
-        settings.backupPreferences(),
+        {
+          ...settings.backupPreferences(),
+          'events': [
+            for (final e in await log.database.playEvents())
+              [e['id'], e['path'], e['day']],
+          ],
+        },
       );
       if (!Option.backups.enabled) return;
       final staged = File('${dest.path}.tmp');
@@ -126,12 +132,13 @@ class _BackupScreenState extends State<BackupScreen> {
       ]);
       if (!restore) {
         final days = await log.days();
-        final bytes = await _encode(
-          tracks.tracks,
-          lists.playlists,
-          days,
-          settings.backupPreferences(),
-        );
+        final bytes = await _encode(tracks.tracks, lists.playlists, days, {
+          ...settings.backupPreferences(),
+          'events': [
+            for (final e in await db.playEvents())
+              [e['id'], e['path'], e['day']],
+          ],
+        });
         final uri = await FilePicker.saveFile(
           fileName: 'Tunomize-${DatabaseService.dayKey(DateTime.now())}.json',
           bytes: bytes,

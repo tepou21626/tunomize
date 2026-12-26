@@ -35,7 +35,7 @@ class DatabaseService {
     return factory.openDatabase(
       '$directory${Platform.pathSeparator}tunomize.db',
       options: OpenDatabaseOptions(
-        version: 13,
+        version: 14,
         onCreate: createTables,
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 13) {
@@ -79,6 +79,7 @@ class DatabaseService {
           if (oldVersion < 8) await fillMissingAddedDates(db);
           if (oldVersion < 11) await migrateTrackNumbers(db);
           if (oldVersion < 12) await migratePersonalization(db);
+          if (oldVersion < 14) await migratePlayEvents(db);
         },
       ),
     );
@@ -151,6 +152,8 @@ class DatabaseService {
 
   Future<void> dropTables(Database database) async {
     final db = database;
+    await db.execute('DROP TABLE IF EXISTS playEvents');
+    await db.execute('DROP TABLE IF EXISTS deletedAudio');
     await db.execute('DROP TABLE IF EXISTS trackArtwork');
     await db.execute(SqlUtils.SQL_COMMAND_DROP_TRACKS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_DROP_ARTISTS_TABLE);
@@ -173,7 +176,25 @@ class DatabaseService {
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLISTS_TABLE);
     await db.execute(SqlUtils.SQL_COMMAND_CREATE_PLAYLIST_TRACKS_TABLE);
     await migratePersonalization(db);
+    await migratePlayEvents(db);
   }
+
+  Future<void> migratePlayEvents(Database db) async {
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS deletedAudio(hash TEXT PRIMARY KEY, size INTEGER NOT NULL)',
+    );
+    await db.execute(
+      'CREATE TABLE playEvents(id TEXT PRIMARY KEY, path TEXT NOT NULL, day TEXT NOT NULL)',
+    );
+    await db.execute('CREATE INDEX playEvents_path ON playEvents(path,day)');
+    // Retry failed imports and invalid year values from the old ID3 reader.
+    await db.execute(
+      'UPDATE tracks SET modifiedAt=NULL WHERE id IN (SELECT trackId FROM trackMetadata WHERE durationMicros=0 OR year NOT BETWEEN 1000 AND 9999)',
+    );
+  }
+
+  Future<List<Map<String, Object?>>> playEvents() async =>
+      (await database).query('playEvents');
 
   Future<void> migratePersonalization(Database db) async {
     await db.execute('ALTER TABLE playlists ADD COLUMN smartRule TEXT');
@@ -301,7 +322,12 @@ class DatabaseService {
       );
       if (trackRows.isEmpty) return 0;
       final trackId = trackRows.first['id'] as int;
-      await _addDay(txn, dayKey(DateTime.now()), 0, 1);
+      final day = dayKey(DateTime.now());
+      await _addDay(txn, day, 0, 1);
+      await txn.rawInsert(
+        'INSERT INTO playEvents(id,path,day) VALUES(lower(hex(randomblob(16))),?,?)',
+        [path, day],
+      );
       await txn.insert('trackMetadata', {
         'trackId': trackId,
         'playCount': 0,

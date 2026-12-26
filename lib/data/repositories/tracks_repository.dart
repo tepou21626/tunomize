@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:tunomize/data/services/batch_tags.dart';
 import 'dart:convert';
 
@@ -177,7 +178,7 @@ class TracksRepository {
     final seen = <String>{};
     var complete = true;
     for (final directory in directories) {
-      await for (final file in _fileService.scanMp3Files(
+      await for (final file in _fileService.scanAudioFiles(
         directory,
         onIncomplete: () => complete = false,
       )) {
@@ -321,12 +322,29 @@ class TracksRepository {
     if (!_tracks.any((t) => t.path == path)) {
       throw StateError('Track no longer in library');
     }
+    String? hash;
+    int? size;
+    if (path.toLowerCase().endsWith('.mp3')) {
+      try {
+        final file = File(path);
+        size = await file.length();
+        hash = (await sha256.bind(file.openRead()).first).toString();
+      } on FileSystemException {
+        // Android may grant delete access without read access.
+      }
+    }
     if (!await _fileService.deleteAudio(path)) return false;
     _tracks.removeWhere((t) => t.path == path);
     _artPaths.remove(path);
     addedTimes.value = {...addedTimes.value}..remove(path);
     _publishBatch();
     await _databaseService.forgetFile(path);
+    if (hash != null) {
+      await (await _databaseService.database).rawInsert(
+        'INSERT OR REPLACE INTO deletedAudio(hash,size) VALUES(?,?)',
+        [hash, size],
+      );
+    }
     return true;
   }
 

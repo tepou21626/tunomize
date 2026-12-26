@@ -62,8 +62,13 @@ class RestorePlan {
   final lists = <Playlist>[];
   final likes = <String>{};
   final counts = <String, int>{};
+  late final Map<String, int> _incoming = Map.of(counts);
+  final events = <String, ({String path, String day})>{};
   final missing = <String>{};
   final days = <Map<String, Object>>[];
+  late final _dailyCounts = {
+    for (final row in days) row['day'] as String: row['plays'] as int,
+  };
   late final Map<String, dynamic> settings;
   late final DateTime created;
   int relocated = 0;
@@ -122,6 +127,24 @@ class RestorePlan {
           if (!used.add(target)) throw const FormatException();
           mapped[path] = target;
           plan.counts[target] = plays;
+        }
+      }
+      if (plan.settings.containsKey('events')) {
+        final times = <String, int>{};
+        for (final item in (plan.settings['events'] as List? ?? const [])) {
+          final path = mapped[item[1]];
+          if (path == null) continue;
+          final id = item[0] as String, day = item[2] as String;
+          if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(id) ||
+              !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day) ||
+              plan.events.containsKey(id)) {
+            throw const FormatException();
+          }
+          times[path] = (times[path] ?? 0) + 1;
+          if (times[path]! > plan.counts[path]!) {
+            plan.counts[path] = times[path]!;
+          }
+          plan.events[id] = (path: path, day: day);
         }
       }
       final existing = {for (final p in current) p.name: p};
@@ -226,6 +249,64 @@ class RestorePlan {
     final db = await service.database;
     await db.transaction((txn) async {
       final batch = txn.batch();
+      if (events.isNotEmpty) {
+        final localDays = <String, int>{},
+            remoteDays = <String, int>{},
+            addedDays = <String, int>{};
+        final known = <String>{};
+        final local = <String, int>{},
+            remote = <String, int>{},
+            added = <String, int>{};
+        for (final row in await txn.query('playEvents')) {
+          known.add(row['id'] as String);
+          final day = row['day'] as String;
+          localDays[day] = (localDays[day] ?? 0) + 1;
+          final path = row['path'] as String;
+          local[path] = (local[path] ?? 0) + 1;
+        }
+        for (final entry in events.entries) {
+          final path = entry.value.path;
+          final day = entry.value.day;
+          remoteDays[day] = (remoteDays[day] ?? 0) + 1;
+          remote[path] = (remote[path] ?? 0) + 1;
+          if (!known.add(entry.key)) continue;
+          addedDays[day] = (addedDays[day] ?? 0) + 1;
+          added[path] = (added[path] ?? 0) + 1;
+          batch.insert('playEvents', {
+            'id': entry.key,
+            'path': path,
+            'day': entry.value.day,
+          });
+        }
+        // Union tagged plays and retain the larger pre-event history.
+        if (days.isNotEmpty) {
+          final totals = {
+            for (final row in await txn.query('listeningDays'))
+              row['day']: row['plays'] as int,
+          };
+          for (final day in days) {
+            final key = day['day'] as String;
+            final old = (totals[key] ?? 0) - (localDays[key] ?? 0);
+            final incoming = _dailyCounts[key]! - (remoteDays[key] ?? 0);
+            day['plays'] =
+                (old > incoming ? old : incoming).clamp(0, 2147483647) +
+                (localDays[key] ?? 0) +
+                (addedDays[key] ?? 0);
+          }
+        }
+        for (final row in await txn.rawQuery(
+          'SELECT path,playCount FROM tracks JOIN trackMetadata ON tracks.id=trackMetadata.trackId',
+        )) {
+          final path = row['path'] as String;
+          if (!remote.containsKey(path)) continue;
+          final before = (row['playCount'] as int? ?? 0) - (local[path] ?? 0);
+          final incoming = _incoming[path]! - remote[path]!;
+          counts[path] =
+              (before > incoming ? before : incoming) +
+              (local[path] ?? 0) +
+              (added[path] ?? 0);
+        }
+      }
       void append(int id, Iterable<String> paths, int position) {
         for (final path in paths) {
           batch.insert('playlist_tracks', {

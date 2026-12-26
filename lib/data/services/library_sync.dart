@@ -19,6 +19,10 @@ Future<void> shareLibraryData(
   DatabaseService db,
   List<Map<String, Object?>> days, {
   required bool full,
+  List<Track> queue = const [],
+  int? current,
+  int positionMs = 0,
+  bool shareDeletions = false,
 }) async {
   final ids = {for (final e in index.files.entries) e.value.path: e.key};
   final artists = await db.picturedArtists();
@@ -60,7 +64,27 @@ Future<void> shareLibraryData(
     );
   }
   final bytes = encodeLibrary(shared, playlists, full ? days : [], {
+    if (full && shareDeletions)
+      'removed': [
+        for (final entry in await (await db.database).query('deletedAudio'))
+          if (!index.files.containsKey(entry['hash']))
+            [entry['hash'], entry['size']],
+      ],
+    if (current != null &&
+        current >= 0 &&
+        current < queue.length &&
+        ids.containsKey(queue[current].path))
+      'queue': {
+        'songs': [for (final t in queue) ids[t.path]],
+        'index': current,
+        'position': positionMs,
+      },
     'assets': index.data.keys.toList(),
+    'events': [
+      for (final event in await db.playEvents())
+        if (ids[event['path']] case final String id)
+          [event['id'], id, event['day']],
+    ],
   });
   index.data['manifest'] = () async => bytes;
 }

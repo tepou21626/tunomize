@@ -393,6 +393,8 @@ class ExtraSettings extends StatelessWidget {
     await log.flush();
     await db.transaction((txn) async {
       await txn.delete('listeningDays');
+      await txn.delete('playEvents');
+      await txn.delete('deletedAudio');
       await txn.update('trackMetadata', {'playCount': 0});
     });
     tracks.resetCounts();
@@ -523,6 +525,11 @@ class ExtraSettings extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => run(() => devices(context)),
             ),
+          toggle(
+            Option.replayGain,
+            'ReplayGain',
+            'Reduce loud tracks using MP3 ReplayGain tags from the next song. Quiet tracks are never boosted.',
+          ),
           toggle(
             Option.silence,
             'Skip silence',

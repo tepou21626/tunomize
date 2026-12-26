@@ -8,6 +8,21 @@ A local music player for Android and Windows, built with Flutter. Browse songs, 
 
 The screenshots show Flutter widgets populated with sample tracks.
 
+## Review and organize music
+
+Open **Library tools → Library health** to review missing details, inconsistent artist names, track numbering gaps and possible swaps between title, artist and album. Filename suggestions assume `Artist - Title`, optionally preceded by a track number. Check the proposed values before saving. Undo and redo apply to the current metadata draft. Use **Scan** to check the actual MP3 name tags, file availability, artwork and LRC files.
+
+The wrench opens **Library maintenance**. After a rescan, it can link a missing library record to a unique filename and duration match. Verify the two paths before combining their history. **Organize copies** exports to a new folder using a naming pattern. Choose a destination outside your scanned folders to avoid duplicates.
+
+The scanner includes MP3, FLAC, OGG, WAV and M4A. Playback depends on the platform decoder. Embedded tag editing, ReplayGain and device transfer are MP3 features.
+
+## Listening and discovery
+
+- **Discover** on Home builds local mixes from likes, album order, play counts and listening dates. Select a song before opening Discover to use it as the basis for song radio. Forgotten favorites and Time machine require dated plays recorded by this version.
+- Open **Listening statistics → Recaps and activity** for monthly and yearly activity, streaks and a PNG export. The lifetime charts include albums.
+- Tap **Play queue** to save or restore a named queue, import UTF-8 M3U/M3U8, export M3U8, set a sleep timer or mark an A–B loop during playback. Imports match library paths first and unique filenames second. Exports contain local file paths.
+- **ReplayGain** uses negative MP3 track gain values to lower playback volume. On Windows, tap a frequency in the equalizer to change its center and Q. On Android, identifiable Bluetooth outputs can have separate EQ settings when volume protection is active.
+
 ## Transfer music between devices
 
 Connect both devices to the same local network or hotspot. On both devices go to **Library tools → Device transfer**.
@@ -15,21 +30,24 @@ Connect both devices to the same local network or hotspot. On both devices go to
 1. Choose **Send music** on either device. Select songs individually, search by album or artist, or add songs from a playlist. With an empty search, **Select results** selects the whole library.
 2. Choose the sender's local network address and tap **Share**. On Windows, allow incoming connections on your private network if prompted.
 3. Choose **Receive music** on the other device. Scan the QR code on Android, or enter the displayed address including the port and the certificate fingerprint. Approve the request on the sender only if the codes match.
-4. Review the missing songs and start the transfer. Files go into **Music/Tunomize**. To copy in the other direction, start a new session with the roles reversed.
+4. Review the missing songs and start the transfer. Files go into **Music/Tunomize**. For two-way sync, select all MP3s, enable library data and opt in to **Two-way sync** on both devices. Each device must be able to accept incoming connections.
 
-Tunomize streams MP3s directly over HTTPS. It compares SHA-256 hashes, skips identical files and keeps both copies when different files share a name. If a connection drops, reconnect and repeat the selection. Completed files stay on disk and the interrupted song starts over.
+Nearby senders advertise a port over local UDP while waiting for approval. The last connected IP address can be recognized, but an address can be reassigned. Always check the fingerprint and pairing code. QR and manual entry also work on networks that block discovery.
+
+Tunomize streams MP3s directly over HTTPS. It compares SHA-256 hashes, skips identical files and keeps both copies when different files share a name. If a connection drops, reconnect and repeat the selection. Completed files stay on disk. When a partial file is available and the sender supports resuming, transfer continues from the saved offset. The completed file is verified before publication.
 
 After approval, choose **Continue in background** or leave the transfer screen. Reopen **Device transfer** for progress, pause or cancellation. Android runs an ongoing transfer service so you can switch apps or lock the screen. Keep both devices connected and the Windows computer awake. Closing the app, removing it from Android's recent apps, or an operating system timeout can interrupt a transfer. Reconnect to skip completed songs.
 
 ### Merge library data
 
-Enable **Share library data** on the sender and **Merge library data** on the receiver. If the music already exists on both devices, you can merge without copying any MP3s. To merge changes back, repeat with the roles reversed.
+Enable **Share library data** on the sender and **Merge library data** on the receiver. If the music already exists on both devices, you can merge without copying any MP3s.
 
 - Songs match by identical file contents, even across different folders. Editing embedded tags changes the file hash.
 - Likes are combined. Matching playlists keep their order and append missing songs. Existing covers, artist images and timestamped LRC files are kept. On Android, received lyrics are stored privately in Tunomize.
 - Sharing selected songs includes their playlist memberships and play counts. Sharing the whole library also includes smart playlist rules and daily listening totals. When rules conflict, the receiver keeps its rule.
-- Each song's play count and each day's plays and listening time keep the higher value. Repeating a transfer will not inflate totals. Independent listening on both devices can be undercounted because existing history cannot identify overlapping plays.
-- Deletions, playback state and settings stay local.
+- New plays have unique IDs and listening dates. Merging combines distinct plays and keeps the larger legacy play count. Daily listening time still uses the higher total.
+- Queue handoff is optional. When accepted, the receiver replaces its queue and loads the matched current song paused. Volume stays local.
+- Full shares can optionally include content IDs for MP3s deleted through Tunomize. Review matches under **Deleted on sender**. Each local deletion requires separate confirmation and takes effect immediately, even if you subsequently cancel the transfer.
 
 ## Set up a development environment
 

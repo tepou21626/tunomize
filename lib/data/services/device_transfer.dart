@@ -119,6 +119,13 @@ Future<String> _hash(String path) => Isolate.run(
 );
 
 class TransferHost {
+  void Function(TransferClient)? returnTransfer;
+  String prepareReturn() {
+    if (_token != null) throw StateError('Already paired');
+    _token = 'Bearer ${_secret()}';
+    return _token!;
+  }
+
   final HttpServer _server;
   final String pin;
   final SongIndex index;
@@ -171,6 +178,15 @@ class TransferHost {
       if (token != _token) return;
       if (path == '/v1/library') {
         response.statusCode = 200;
+        if (returnTransfer != null) {
+          response.headers.set(
+            'x-tunomize-peer',
+            request.connectionInfo!.remoteAddress.address,
+          );
+        }
+        if (returnTransfer != null) {
+          response.headers.set('x-tunomize-sync', '1');
+        }
         if (index.data.containsKey('manifest')) {
           response.headers.set('x-tunomize-data', '1');
         }
@@ -187,11 +203,42 @@ class TransferHost {
       } else if (path.startsWith('/v1/song/')) {
         final file = index.files[path.substring(9)];
         if (file == null) return;
-        response.contentLength = await file.length();
-        response.statusCode = 200;
+        final size = await file.length();
+        final start =
+            int.tryParse(request.headers.value('x-tunomize-offset') ?? '0') ??
+            0;
+        if (start < 0 || start >= size) return;
+        response.contentLength = size - start;
+        response.statusCode = start == 0 ? 200 : 206;
+        if (start > 0) {
+          response.headers.set(
+            'content-range',
+            'bytes $start-${size - 1}/$size',
+          );
+        }
         status('Sending ${file.uri.pathSegments.last}');
-        await response.addStream(file.openRead());
+        await response.addStream(file.openRead(start));
       } else if (path == '/v1/done') {
+        final callback = returnTransfer;
+        final port = int.tryParse(request.headers.value('x-return-port') ?? '');
+        final pin = request.headers.value('x-return-pin') ?? '';
+        final key = request.headers.value('x-return-key') ?? '';
+        final ip = request.connectionInfo?.remoteAddress.address;
+        if (callback != null &&
+            ip != null &&
+            port != null &&
+            port > 1023 &&
+            port <= 65535 &&
+            RegExp(r'^[a-f0-9]{64}$').hasMatch(pin) &&
+            RegExp(r'^Bearer [a-zA-Z0-9_-]{43}=$').hasMatch(key)) {
+          returnTransfer = null;
+          final reverse = TransferClient('$ip:$port', pin).._token = key;
+          response.statusCode = 200;
+          await response.close();
+          callback(reverse);
+          await close();
+          return;
+        }
         response.statusCode = 200;
         status('Transfer complete.');
         await response.close();
@@ -213,7 +260,9 @@ String _code(String token) =>
 
 class TransferClient {
   final HttpClient _http = HttpClient(context: SecurityContext());
-  final String _token = 'Bearer ${_secret()}';
+  String _token = 'Bearer ${_secret()}';
+  bool canReturn = false;
+  InternetAddress? localAddress;
   final String address;
   String get code => _code(_token);
   TransferClient(this.address, String pin) {
@@ -232,12 +281,23 @@ class TransferClient {
         _digest(cert.der).startsWith(pin);
   }
   void close() => _http.close(force: true);
-  Future<HttpClientResponse> _get(String path) async {
+  Future<HttpClientResponse> _get(
+    String path, {
+    int offset = 0,
+    TransferHost? reverse,
+  }) async {
     final request = await _http.getUrl(Uri.parse('https://$address/v1/$path'));
     request.followRedirects = false;
+    if (reverse != null) {
+      request.headers.set('x-return-port', reverse.port);
+      request.headers.set('x-return-pin', reverse.pin);
+      request.headers.set('x-return-key', reverse.prepareReturn());
+    }
+    if (offset > 0) request.headers.set('x-tunomize-offset', offset);
     request.headers.set('authorization', _token);
     final response = await request.close().timeout(const Duration(minutes: 2));
-    if (response.statusCode != 200) {
+    if (response.statusCode != 200 &&
+        !(offset > 0 && response.statusCode == 206)) {
       throw const HttpException('Transfer declined or unavailable.');
     }
     return response;
@@ -261,6 +321,20 @@ class TransferClient {
 
   Future<List<SharedSong>> library() async {
     final response = await _get('library');
+    canReturn = response.headers.value('x-tunomize-sync') == '1';
+
+    if (canReturn) {
+      final peer = response.headers.value('x-tunomize-peer');
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
+        includeLoopback: true,
+      );
+      localAddress = interfaces
+          .expand((i) => i.addresses)
+          .where((a) => a.address == peer)
+          .firstOrNull;
+      canReturn = localAddress != null;
+    }
     hasData = response.headers.value('x-tunomize-data') == '1';
     final list =
         jsonDecode(utf8.decode(await _bytes(response, 32 * 1024 * 1024)))
@@ -272,8 +346,8 @@ class TransferClient {
         .toList();
   }
 
-  Future<void> done() async {
-    await (await _get('done')).drain<void>();
+  Future<void> done({TransferHost? reverse}) async {
+    await (await _get('done', reverse: reverse)).drain<void>();
   }
 
   Future<void> receive(
@@ -282,22 +356,35 @@ class TransferClient {
     FutureOr<void> Function(int) progress,
     Future<void> Function(File) publish,
   ) async {
-    final response = await _get('song/${song.hash}');
-    if (response.contentLength != song.size) {
-      throw const FormatException('File size changed');
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(song.hash)) {
+      throw const FormatException('Invalid song');
     }
-    final dir = await temp.createTemp('tunomize-');
+    final file = File('${temp.path}/.tunomize-${song.hash}.part');
+    final type = await FileSystemEntity.type(file.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) {
+      await file.create(exclusive: true);
+    } else if (type != FileSystemEntityType.file) {
+      throw const FileSystemException('Invalid temporary file');
+    }
+    var keep = false;
     try {
-      final file = File('${dir.path}/song.part');
-      var count = 0;
-      final sink = await file.open(mode: FileMode.write);
+      var count = await file.length();
+      if (count >= song.size) count = 0;
+      final response = await _get('song/${song.hash}', offset: count);
+      if (response.statusCode == 200) count = 0;
+      if (response.contentLength != song.size - count) {
+        throw const FormatException('File size changed');
+      }
+      final sink = await file.open(
+        mode: count == 0 ? FileMode.write : FileMode.append,
+      );
       try {
         await for (final chunk in response.timeout(
           const Duration(seconds: 30),
         )) {
           count += chunk.length;
-          await progress(count);
           await sink.writeFrom(chunk);
+          await progress(count);
         }
       } finally {
         await sink.close();
@@ -306,8 +393,14 @@ class TransferClient {
         throw const FormatException('Song failed verification');
       }
       await publish(file);
+    } on IOException {
+      keep = true;
+      rethrow;
+    } on TimeoutException {
+      keep = true;
+      rethrow;
     } finally {
-      await dir.delete(recursive: true);
+      if (!keep && await file.exists()) await file.delete();
     }
   }
 }

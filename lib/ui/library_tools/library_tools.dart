@@ -1,3 +1,4 @@
+import 'library_health_screen.dart';
 import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
@@ -93,6 +94,13 @@ class LibraryTools extends StatelessWidget {
     }
 
     final cards = [
+      (
+        colors.primary,
+        Icons.health_and_safety_outlined,
+        "Library health",
+        "Find missing details, check files and review possible MP3 field swaps.",
+        const LibraryHealthScreen(),
+      ),
       (
         colors.primary,
         Icons.devices,

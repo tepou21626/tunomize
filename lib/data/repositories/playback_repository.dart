@@ -1,4 +1,5 @@
 import 'package:tunomize/data/services/bluetooth_volume.dart';
+import 'package:tunomize/data/services/equalizer.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/domain/smart_shuffle.dart';
 import 'dart:async';
@@ -12,7 +13,34 @@ import 'package:tunomize/data/services/storage_service.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
 import 'package:tunomize/data/repositories/playlists_repository.dart';
 
+enum SleepEnd { song, album, queue }
+
 class PlaybackRepository {
+  final stopAfter = ValueNotifier<SleepEnd?>(null);
+  final loop = ValueNotifier<(Duration, Duration?)?>(null);
+  Timer? _sleep;
+  final sleepUntil = ValueNotifier<DateTime?>(null);
+  void setSleep({SleepEnd? end, Duration? after}) {
+    _sleep?.cancel();
+    stopAfter.value = end;
+    sleepUntil.value = after == null ? null : DateTime.now().add(after);
+    if (end != null) loop.value = null;
+    if (after != null) {
+      _sleep = Timer(after, () {
+        sleepUntil.value = null;
+        pause();
+      });
+    }
+  }
+
+  bool get _stopHere {
+    final i = currentIndex.value;
+    if (i == null || stopAfter.value == null) return false;
+    if (i + 1 >= _queue.length || stopAfter.value == SleepEnd.song) return true;
+    return stopAfter.value == SleepEnd.album &&
+        (_queue[i].album == null || _queue[i].album != _queue[i + 1].album);
+  }
+
   PlaybackRepository({
     required FileService fileService,
     required MusicPlayerService musicPlayerService,
@@ -35,8 +63,19 @@ class PlaybackRepository {
     // Listen for playback events
     _musicPlayerService.positionStream.listen((position) {
       _activeTrackPosition.value = position;
+      final range = loop.value;
+      if (range != null &&
+          range.$2 != null &&
+          position >= range.$2! &&
+          !_loading &&
+          _playWhenReady) {
+        seek(range.$1);
+        return;
+      }
       final index = _currentIndex.value;
       if (crossfadeSeconds > 0 &&
+          !_stopHere &&
+          range == null &&
           !_loading &&
           !_fading &&
           !_fadeFailed &&
@@ -78,6 +117,15 @@ class PlaybackRepository {
       final selection = _selection;
       scheduleMicrotask(() {
         if (selection != _selection || !_completed || !_playWhenReady) return;
+        if (_stopHere) {
+          setSleep();
+          pause();
+          return;
+        }
+        if (loop.value?.$2 != null) {
+          seek(loop.value!.$1);
+          return;
+        }
         final index = _currentIndex.value;
         if (index != null && (index + 1 < _queue.length || repeat.value)) {
           nextTrack();
@@ -96,6 +144,12 @@ class PlaybackRepository {
       pause: pause,
       isPlaying: () => _status.value == TrackStatus.PLAYING,
     );
+    guard.active.addListener(() {
+      final output = guard.active.value;
+      unawaited(
+        equalizer.output(output?.bluetooth == true ? output?.address : null),
+      );
+    });
     await guard.load();
   }
 
@@ -327,6 +381,29 @@ class PlaybackRepository {
   }
 
   final queueChanged = ValueNotifier(0);
+  Future<void> acceptQueue(
+    List<Track> tracks,
+    int index,
+    Duration position,
+  ) async {
+    if (index < 0 || index >= tracks.length) return;
+    pause();
+    setSleep();
+    _queue
+      ..clear()
+      ..addAll(tracks);
+    _sourceOrder = null;
+    shuffle.value = false;
+    queueChanged.value++;
+    final expected = _selection + 1;
+    await playAtIndex(index, autoplay: false);
+    if (_selection == expected &&
+        position > Duration.zero &&
+        position < _activeTrackDuration.value) {
+      seek(position);
+    }
+  }
+
   final repeat = ValueNotifier(false);
   final shuffle = ValueNotifier(false);
   // Original slot per queued occurrence, including duplicate tracks.
@@ -487,6 +564,7 @@ class PlaybackRepository {
   }
 
   void _showTrack(int index, Duration position, Duration duration) {
+    loop.value = null;
     _fadeFailed = false;
     _lastSavedPositionSeconds = position.inSeconds;
     _currentIndex.value = index;

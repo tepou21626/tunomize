@@ -10,7 +10,13 @@ import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/core/track_info_widget.dart';
 
 class EditTrackDialogWidget extends StatefulWidget {
-  const EditTrackDialogWidget({super.key, required this.track});
+  const EditTrackDialogWidget({
+    super.key,
+    required this.track,
+    this.writeLibraryDetails = false,
+  });
+
+  final bool writeLibraryDetails;
 
   final Track track;
 
@@ -19,7 +25,46 @@ class EditTrackDialogWidget extends StatefulWidget {
 }
 
 class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
-  final _formKey = GlobalKey<FormState>();
+  var _formKey = GlobalKey<FormState>();
+  final _history = <Track>[];
+  int _cursor = 0;
+  bool _scheduled = false;
+  void _remember() {
+    if (_scheduled) return;
+    _scheduled = true;
+    Future.microtask(() {
+      _scheduled = false;
+      if (!mounted) return;
+      final last = _history[_cursor];
+      if (last.title == _draft.title &&
+          last.artist == _draft.artist &&
+          last.album == _draft.album &&
+          last.year == _draft.year &&
+          last.trackNumber == _draft.trackNumber &&
+          last.discNumber == _draft.discNumber &&
+          listEquals(last.genres, _draft.genres) &&
+          listEquals(last.tags, _draft.tags)) {
+        return;
+      }
+      setState(() {
+        _history.removeRange(_cursor + 1, _history.length);
+        _history.add(_draft.clone());
+        if (_history.length > 100) _history.removeAt(0);
+        _cursor = _history.length - 1;
+      });
+    });
+  }
+
+  void _restore(int index) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _cursor = index;
+      _draft.copyFrom(_history[index].clone());
+      _formKey = GlobalKey<FormState>();
+      _saveError = null;
+    });
+  }
+
   late final Track _draft;
   bool _isSaving = false;
   String? _saveError;
@@ -66,6 +111,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
   void initState() {
     super.initState();
     _draft = widget.track.clone();
+    _history.add(_draft.clone());
   }
 
   Future<void> _save(
@@ -74,7 +120,8 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
   }) async {
     if (_isSaving) return;
     final image = _image;
-    final coverOnly = image != null && !_formEdited;
+    final coverOnly =
+        image != null && !_formEdited && !widget.writeLibraryDetails;
     if (!coverOnly) {
       final invalid = _formKey.currentState!.validateGranularly();
       if (invalid.isNotEmpty) {
@@ -107,6 +154,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
         }
       } else {
         final changed =
+            widget.writeLibraryDetails ||
             original.title != _draft.title ||
             original.artist != _draft.artist ||
             original.year?.year != _draft.year?.year ||
@@ -114,10 +162,15 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
             original.trackNumber != _draft.trackNumber ||
             original.discNumber != _draft.discNumber ||
             !listEquals(original.genres, _draft.genres);
-        saved = (!changed && _image == null)
-            ? (listEquals(original.tags, _draft.tags) ||
-                  await viewModel.editTags(original, _draft.tags))
-            : await viewModel.editTrack(original, _draft, artwork: _image);
+        if (changed && !original.path.toLowerCase().endsWith('.mp3')) {
+          message =
+              'Only MP3 files support embedded metadata edits. You can still change library tags.';
+        } else {
+          saved = (!changed && _image == null)
+              ? (listEquals(original.tags, _draft.tags) ||
+                    await viewModel.editTags(original, _draft.tags))
+              : await viewModel.editTrack(original, _draft, artwork: _image);
+        }
         if (saved && _image != null) {
           await viewModel.saveArtwork(original, _image!);
         }
@@ -219,6 +272,13 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                   padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
                   child: Column(
                     children: [
+                      if (widget.writeLibraryDetails)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'This MP3 lacks a title or artist tag. Review the library values below. Saving writes all displayed metadata fields to the MP3.',
+                          ),
+                        ),
                       ArtworkEditor(
                         search: (service) => service.cover(
                           album: _draft.album,
@@ -236,13 +296,36 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                         }),
                       ),
                       const SizedBox(height: 12),
+                      if (_history.length > 1)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            IconButton(
+                              tooltip: 'Undo metadata edit',
+                              onPressed: _isSaving || _cursor == 0
+                                  ? null
+                                  : () => _restore(_cursor - 1),
+                              icon: const Icon(Icons.undo),
+                            ),
+                            IconButton(
+                              tooltip: 'Redo metadata edit',
+                              onPressed:
+                                  _isSaving || _cursor == _history.length - 1
+                                  ? null
+                                  : () => _restore(_cursor + 1),
+                              icon: const Icon(Icons.redo),
+                            ),
+                          ],
+                        ),
                       TrackInfoWidget(
+                        key: ObjectKey(_formKey),
                         genreSuggestions: _genres,
                         tagSuggestions: _tags,
                         track: _draft,
                         originalTrack: widget.track,
                         formKey: _formKey,
                         onFormChanged: () {
+                          _remember();
                           _formEdited = true;
                           if (_offerLibrarySave) {
                             setState(() => _offerLibrarySave = false);
@@ -253,9 +336,11 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                         albumByName: _isSaving ? null : viewModel.albumByName,
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Tags and cover artwork are saved to the MP3 file.',
-                        style: TextStyle(fontSize: 12),
+                      Text(
+                        widget.track.path.toLowerCase().endsWith('.mp3')
+                            ? 'Tags and cover artwork are saved to the MP3 file.'
+                            : 'Embedded details are read-only for this format. Library tags can still be edited.',
+                        style: const TextStyle(fontSize: 12),
                       ),
                       TextButton.icon(
                         onPressed: _isSaving ? null : () => _delete(viewModel),

@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
+import 'dart:convert';
+import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tunomize/data/services/library_sync.dart';
 import 'package:tunomize/data/services/library_backup.dart';
 import 'package:tunomize/data/services/database_service.dart';
@@ -43,13 +47,86 @@ class TransferSessions {
 
 class _TransferSession extends ChangeNotifier {
   _TransferSession(BuildContext context)
-    : db = context.read<DatabaseService>(),
+    : player = context.read<PlaybackRepository?>(),
+      db = context.read<DatabaseService>(),
       lists = context.read<PlaylistsRepository>(),
       log = context.read<ListeningLog>(),
       repo = context.read<TracksRepository>(),
       artists = context.read<ArtistsRepository>(),
       settings = context.read<SettingsViewModel>();
   final DatabaseService db;
+  final PlaybackRepository? player;
+  bool handoff = false;
+  bool hasQueue = false;
+  bool shareDeletions = false;
+  final deletionMatches = <String, Track>{};
+  final nearby = <String>{};
+  String? previous;
+  RawDatagramSocket? discovery;
+  Timer? announce;
+  static const port = 45678;
+  void closeDiscovery() {
+    announce?.cancel();
+    discovery?.close();
+    discovery = null;
+  }
+
+  Future<void> advertise(int serverPort) async {
+    try {
+      final socket = await RawDatagramSocket.bind(InternetAddress(ip), 0);
+      if (cancelled || step != _Step.host) {
+        socket.close();
+        return;
+      }
+      discovery = socket;
+      socket.broadcastEnabled = true;
+      announce = Timer.periodic(const Duration(seconds: 2), (_) {
+        try {
+          socket.send(
+            ascii.encode('tunomize-v1:$serverPort'),
+            InternetAddress('255.255.255.255'),
+            port,
+          );
+        } on SocketException {
+          closeDiscovery();
+        }
+      });
+    } catch (_) {
+      closeDiscovery();
+    }
+  }
+
+  Future<void> listenNearby() async {
+    try {
+      previous = await SharedPreferencesAsync().getString('transfer.lastIp');
+      final socket = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4,
+        port,
+      );
+      if (cancelled || step != _Step.join) {
+        socket.close();
+        return;
+      }
+      discovery = socket;
+      socket.listen((event) {
+        if (event != RawSocketEvent.read) return;
+        final packet = socket.receive();
+        if (packet == null || packet.data.length > 32 || nearby.length >= 12) {
+          return;
+        }
+        final match = RegExp(
+          r'^tunomize-v1:(\d{1,5})$',
+        ).firstMatch(String.fromCharCodes(packet.data));
+        if (match != null &&
+            nearby.add('${packet.address.address}:${match[1]}')) {
+          update();
+        }
+      }, onError: (Object _) => closeDiscovery());
+    } catch (_) {
+      closeDiscovery();
+    }
+  }
+
   final PlaylistsRepository lists;
   final ListeningLog log;
   final TracksRepository repo;
@@ -101,6 +178,9 @@ class _TransferSession extends ChangeNotifier {
   Completer<void>? pause;
   bool downloading = false;
   bool includeData = false;
+  bool twoWay = false;
+  bool returning = false;
+  Uint8List? manifest;
   final matches = <String, Track>{};
   String status = '', query = '', ip = '';
   List<String> addresses = [];
@@ -119,6 +199,7 @@ class _TransferSession extends ChangeNotifier {
   }
 
   void stop() {
+    closeDiscovery();
     if (cancelled) return;
     cancelled = true;
     end();
@@ -177,6 +258,7 @@ class _TransferSession extends ChangeNotifier {
   }
 
   void answer(bool allowed) {
+    if (allowed) closeDiscovery();
     approval?.complete(allowed);
     approval = null;
     code = null;
@@ -201,6 +283,10 @@ class _TransferSession extends ChangeNotifier {
         db,
         full ? await log.days() : [],
         full: full,
+        shareDeletions: shareDeletions,
+        queue: handoff ? player?.queue ?? [] : [],
+        current: player?.currentIndex.value,
+        positionMs: player?.activeTrackPosition.value.inMilliseconds ?? 0,
       );
       check();
     }
@@ -231,7 +317,28 @@ class _TransferSession extends ChangeNotifier {
       return;
     }
     host = server;
+    if (twoWay &&
+        includeData &&
+        tracks.every((t) => selected.contains(t.path))) {
+      server.returnTransfer = (peer) {
+        if (cancelled) {
+          peer.close();
+          return;
+        }
+        returning = true;
+        expiry?.cancel();
+        client = peer;
+        selected.clear();
+        unawaited(
+          run(() async {
+            await compare(peer);
+            if (step == _Step.review) await download();
+          }),
+        );
+      };
+    }
     step = _Step.host;
+    unawaited(advertise(server.port));
     expiry = Timer(const Duration(minutes: 5), () {
       stop();
       step = _Step.finished;
@@ -241,15 +348,41 @@ class _TransferSession extends ChangeNotifier {
   }
 
   Future<void> connect() async {
+    closeDiscovery();
     final peer = TransferClient(
       address.text.trim(),
       pin.text.trim().toLowerCase(),
     );
     client = peer;
     report('Confirm ${peer.code} on the sending device.');
+    await compare(peer);
+  }
+
+  Future<void> compare(TransferClient peer) async {
     final remote = await peer.library();
+    if (!returning) {
+      try {
+        await SharedPreferencesAsync().setString(
+          'transfer.lastIp',
+          peer.address.split(':').first,
+        );
+      } catch (_) {}
+    }
     check();
     final sizes = remote.map((s) => s.size).toSet();
+    final removed = <String>{};
+    if (peer.hasData) {
+      manifest = await peer.data('manifest', backupLimit);
+      final info = jsonDecode(utf8.decode(manifest!))['settings'] as Map;
+      hasQueue = info['queue'] is Map;
+      if (!returning) {
+        for (final entry in info['removed'] as List? ?? const []) {
+          removed.add(entry[0] as String);
+          sizes.add(entry[1] as int);
+        }
+      }
+      check();
+    }
     final candidates = <Track>[];
     for (final t in tracks) {
       check();
@@ -261,8 +394,14 @@ class _TransferSession extends ChangeNotifier {
     final ids = remote.map((s) => s.hash).toSet();
     for (final e in local.files.entries) {
       if (ids.contains(e.key)) matches[e.key] = byPath[e.value.path]!;
+      if (removed.contains(e.key) && !ids.contains(e.key)) {
+        deletionMatches[e.key] = byPath[e.value.path]!;
+      }
     }
     missing = remote.where((s) => !local.files.containsKey(s.hash)).toList();
+    if (returning && !peer.hasData) {
+      throw const FormatException('Missing return library');
+    }
     selected.addAll(missing.map((s) => s.hash));
     step = _Step.review;
     report(
@@ -302,15 +441,39 @@ class _TransferSession extends ChangeNotifier {
       progress = null;
       report('Merging library data...');
       await lists.initialized;
-      final sync = LibrarySync.read(
-        await client!.data('manifest', backupLimit),
-        matches,
-        lists.playlists,
-      );
+      final sync = LibrarySync.read(manifest!, matches, lists.playlists);
       await log.flush();
       check();
       await sync.plan.merge(db);
       repo.mergePlayCounts(sync.plan.counts);
+      final queue = sync.plan.settings['queue'];
+      if (!returning &&
+          handoff &&
+          player != null &&
+          queue is Map &&
+          queue['songs'] is List &&
+          queue['index'] is int &&
+          queue['position'] is int) {
+        final songs = queue['songs'] as List;
+        final index = queue['index'] as int;
+        if (index >= 0 &&
+            index < songs.length &&
+            matches.containsKey(songs[index])) {
+          final tracks = songs
+              .map((id) => matches[id])
+              .whereType<Track>()
+              .toList();
+          final target = songs.take(index).where(matches.containsKey).length;
+          await player!.acceptQueue(
+            tracks,
+            target,
+            Duration(
+              milliseconds: (queue['position'] as int).clamp(0, 604800000),
+            ),
+          );
+          message += ' Restored the queue paused.';
+        }
+      }
       await lists.initialize();
       await lists.refreshMostPlayed();
       await sync.copyAssets(db, client!.data, check);
@@ -324,6 +487,62 @@ class _TransferSession extends ChangeNotifier {
       if (sync.plan.missing.isNotEmpty) {
         message += ' ${sync.plan.missing.length} songs unmatched.';
       }
+    }
+    if (!returning &&
+        twoWay &&
+        includeData &&
+        client!.canReturn &&
+        missing.every((s) => selected.contains(s.hash))) {
+      final peer = client!;
+      final local = peer.localAddress;
+      if (local == null) {
+        throw const SocketException('No local address for return transfer');
+      }
+      report('Preparing the return library...');
+      final all = repo.tracks
+          .where((t) => t.path.toLowerCase().endsWith('.mp3'))
+          .toList();
+      final songs = await index(all);
+      await shareLibraryData(
+        songs,
+        all,
+        lists.playlists,
+        db,
+        await log.days(),
+        full: true,
+      );
+      check();
+      final reverse = await TransferHost.open(
+        local,
+        songs,
+        (_) async => false,
+        (text) {
+          if (cancelled) return;
+          if (text == 'Transfer complete.') {
+            step = _Step.finished;
+            expiry?.cancel();
+            end();
+            report('$message Two-way sync complete.');
+          } else {
+            report(text);
+          }
+        },
+      );
+      if (cancelled) {
+        await reverse.close();
+        return;
+      }
+      host = reverse;
+      step = _Step.host;
+      expiry = Timer(const Duration(minutes: 30), () {
+        stop();
+        step = _Step.finished;
+        report('Return transfer expired.');
+      });
+      report('$message Waiting for the other device to finish syncing.');
+      await peer.done(reverse: reverse);
+      peer.close();
+      return;
     }
     await client!.done();
     client?.close();
@@ -499,11 +718,144 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                         sending ? 'Share library data' : 'Merge library data',
                       ),
                       subtitle: const Text(
-                        'Playlists, likes, artist images, lyrics and play counts. Full shares include smart playlists and daily stats. Higher totals win.',
+                        'Playlists, likes, artist images, lyrics, dated plays and counts. Full shares include smart playlists and daily stats.',
                       ),
                       value: session.includeData,
                       onChanged: (v) =>
                           setState(() => session.includeData = v == true),
+                    ),
+                  if (sending &&
+                      session.includeData &&
+                      session.selected.length == session.tracks.length)
+                    CheckboxListTile(
+                      title: const Text('Share deletion history'),
+                      subtitle: const Text(
+                        'Send content IDs of MP3s deleted in Tunomize. Each matching file requires separate confirmation on the receiver.',
+                      ),
+                      value: session.shareDeletions,
+                      onChanged: (v) =>
+                          setState(() => session.shareDeletions = v == true),
+                    ),
+                  if (!sending &&
+                      session.includeData &&
+                      session.player != null &&
+                      session.deletionMatches.isNotEmpty)
+                    ExpansionTile(
+                      title: Text(
+                        'Deleted on sender (${session.deletionMatches.length})',
+                      ),
+                      subtitle: const Text(
+                        'Kept here unless you confirm each deletion.',
+                      ),
+                      children: [
+                        for (final entry in session.deletionMatches.entries)
+                          ListTile(
+                            title: Text(entry.value.title),
+                            subtitle: Text(entry.value.path),
+                            trailing: const Icon(Icons.delete_outline),
+                            onTap: () async {
+                              if (await confirmFileDeletion(
+                                        context,
+                                        entry.value,
+                                      ) !=
+                                      true ||
+                                  !mounted) {
+                                return;
+                              }
+                              try {
+                                final fresh = await SongIndex.build([
+                                  entry.value,
+                                ], (_) {});
+                                if (!mounted || session.step != _Step.review) {
+                                  return;
+                                }
+                                if (!fresh.files.containsKey(entry.key) ||
+                                    !await session.player!.deleteFile(
+                                      entry.value,
+                                    )) {
+                                  throw const FileSystemException();
+                                }
+                                if (mounted) {
+                                  setState(
+                                    () => session.deletionMatches.remove(
+                                      entry.key,
+                                    ),
+                                  );
+                                }
+                              } catch (_) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'File changed or could not be deleted.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  if (session.includeData &&
+                      session.player != null &&
+                      (sending
+                          ? session.player!.currentTrack.value != null
+                          : session.hasQueue))
+                    CheckboxListTile(
+                      title: Text(
+                        sending
+                            ? 'Share current queue and position'
+                            : 'Replace my queue and pause playback',
+                      ),
+                      value: session.handoff,
+                      onChanged: (v) =>
+                          setState(() => session.handoff = v == true),
+                    ),
+                  if (session.includeData &&
+                      (sending
+                          ? session.tracks.every(
+                              (t) => session.selected.contains(t.path),
+                            )
+                          : session.client?.canReturn == true &&
+                                session.missing.every(
+                                  (s) => session.selected.contains(s.hash),
+                                )))
+                    CheckboxListTile(
+                      title: const Text('Two-way sync'),
+                      subtitle: const Text(
+                        'Exchange all MP3s and library data with this device after approval. Both devices must opt in. No automatic deletions.',
+                      ),
+                      value: session.twoWay,
+                      onChanged: (v) =>
+                          setState(() => session.twoWay = v == true),
+                    ),
+                  if (!sending &&
+                      session.includeData &&
+                      session.manifest != null)
+                    Builder(
+                      builder: (_) {
+                        try {
+                          final plan = LibrarySync.read(session.manifest!, {
+                            ...session.matches,
+                            for (final s in session.missing)
+                              if (session.selected.contains(s.hash))
+                                s.hash: Track(
+                                  path: s.hash,
+                                  title: '',
+                                  artist: '',
+                                  duration: Duration.zero,
+                                ),
+                          }, session.lists.playlists).plan;
+                          return Text(
+                            'Merge preview · ${plan.counts.length} songs, ${plan.likes.length} likes, ${plan.lists.length} playlists and ${plan.events.length} dated plays. ${plan.missing.length} unmatched. Existing likes are kept.',
+                          );
+                        } on FormatException {
+                          return const Text(
+                            'Cannot preview this library. Turn off merging to copy songs only.',
+                          );
+                        }
+                      },
                     ),
                   if (sending || session.missing.isNotEmpty)
                     TextField(
@@ -642,7 +994,11 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                           icon: const Icon(Icons.upload),
                           label: const Text('Send music'),
                           onPressed: () => session.run(() async {
-                            session.tracks = session.repo.tracks.toList();
+                            session.tracks = session.repo.tracks
+                                .where(
+                                  (t) => t.path.toLowerCase().endsWith('.mp3'),
+                                )
+                                .toList();
                             await session.lists.initialized;
                             session.addresses = [
                               for (final n in await NetworkInterface.list(
@@ -667,9 +1023,24 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                           onPressed: () {
                             session.tracks = session.repo.tracks.toList();
                             setState(() => session.step = _Step.join);
+                            unawaited(session.listenNearby());
                           },
                         ),
                       ] else if (session.step == _Step.join) ...[
+                        for (final peer in session.nearby)
+                          ListTile(
+                            leading: const Icon(Icons.devices),
+                            title: Text(peer),
+                            subtitle: Text(
+                              peer.split(':').first == session.previous
+                                  ? 'Previously used address · Verify fingerprint'
+                                  : 'Nearby sender · Verify fingerprint',
+                            ),
+                            onTap: () {
+                              session.address.text = peer;
+                              session.pin.clear();
+                            },
+                          ),
                         if (Platform.isAndroid) ...[
                           FilledButton.icon(
                             onPressed: scan,
@@ -716,6 +1087,7 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                             child: const Text('Decline'),
                           ),
                         ] else if (session.step == _Step.host &&
+                            session.client == null &&
                             server != null) ...[
                           Center(
                             child: QrImageView(

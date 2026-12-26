@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/library_maintenance.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:tunomize/data/services/library_sync.dart';
@@ -41,6 +42,102 @@ void main() {
     addTearDown(db.close);
     await service.createTables(db, 12);
   });
+  test(
+    'queue handoff uses content IDs and deletion history requires opt-in',
+    () async {
+      final t = song('${folder.path}/private.mp3');
+      await File(t.path).writeAsString('sample');
+      final index = await SongIndex.build([t], (_) {});
+      await db.insert('deletedAudio', {'hash': 'a' * 64, 'size': 15});
+      for (final consent in [false, true]) {
+        await shareLibraryData(
+          index,
+          [t],
+          [],
+          service,
+          [],
+          full: true,
+          shareDeletions: consent,
+          queue: [t, t],
+          current: 1,
+          positionMs: 1234,
+        );
+        final bytes = await index.data['manifest']!();
+        expect(utf8.decode(bytes), isNot(contains('private.mp3')));
+        final prefs = jsonDecode(utf8.decode(bytes))['settings'] as Map;
+        expect(prefs.containsKey('removed'), consent);
+        expect(prefs['queue']['position'], 1234);
+        expect(prefs['queue']['songs'], [
+          index.songs.single.hash,
+          index.songs.single.hash,
+        ]);
+      }
+    },
+  );
+  test('independent plays merge once including repeated transfers', () async {
+    await db.insert('tracks', {'path': 'here'});
+    await service.incrementTrackPlayCount('here');
+    final bytes = encodeLibrary(
+      [song('hash')..playCount = 1],
+      [],
+      [],
+      {
+        'assets': [],
+        'events': [
+          ['a' * 32, 'hash', '2026-01-01'],
+        ],
+      },
+    );
+    for (var i = 0; i < 2; i++) {
+      final plan = LibrarySync.read(bytes, {'hash': song('here')}, []).plan;
+      await plan.merge(service);
+      expect((await db.query('trackMetadata')).single['playCount'], 2);
+      expect((await service.playEvents()).length, 2);
+    }
+  });
+  test(
+    'v13 migration retains counts, retries failed reads and records plays',
+    () async {
+      await db.execute('DROP TABLE playEvents');
+      await db.insert('tracks', {'path': 'song', 'modifiedAt': 10});
+      await db.insert('trackMetadata', {
+        'trackId': 1,
+        'durationMicros': 0,
+        'playCount': 3,
+      });
+      await service.migratePlayEvents(db);
+      expect((await db.query('tracks')).single['modifiedAt'], isNull);
+      expect(await service.incrementTrackPlayCount('song'), 4);
+    },
+  );
+  test(
+    'recover moved files and export copies without overwriting originals',
+    () async {
+      final from = '${folder.path}/gone/a.mp3', to = '${folder.path}/a.mp3';
+      await File(to).writeAsString('original');
+      await db.insert('tracks', {'path': from, 'inLibrary': 0});
+      await db.insert('tracks', {'path': to});
+      for (final i in [1, 2]) {
+        await db.insert('trackMetadata', {
+          'trackId': i,
+          'durationMicros': 120000000,
+        });
+        await service.incrementTrackPlayCount(i == 1 ? from : to);
+      }
+      final link = (await movedSongs(db, [song(to)])).single;
+      await relinkSong(db, link);
+      expect((await db.query('trackMetadata')).single['playCount'], 2);
+      expect(
+        (await service.playEvents()).every((r) => r['path'] == to),
+        isTrue,
+      );
+      expect(
+        await exportOrganized(folder, [song(to), song(to)], '{artist}/{title}'),
+        1,
+      );
+      expect(await File(to).readAsString(), 'original');
+    },
+  );
   test(
     'sync uses content IDs, preserves local data and is repeatable',
     () async {

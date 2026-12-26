@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +67,7 @@ void main() {
         throwsStateError,
       );
       expect(await dir.list().length, 1);
+      await File('${dir.path}/.tunomize-${song.hash}.part').writeAsString('ab');
       await receiver.receive(song, dir, (_) {}, (f) => saveSong(f, dir, song));
       expect(await file.readAsString(), 'abc');
       expect(await File('${dir.path}/music (1).mp3').readAsString(), 'abc');
@@ -75,7 +77,23 @@ void main() {
         throwsFormatException,
       );
       expect(await dir.list().length, 2);
-      await receiver.done();
+      final returning = Completer<TransferClient>();
+      host.returnTransfer = returning.complete;
+      await receiver.library();
+      expect(receiver.canReturn, true);
+      final reverse = await TransferHost.open(
+        receiver.localAddress!,
+        index,
+        (_) async => false,
+        (_) {},
+      );
+      addTearDown(reverse.close);
+      await receiver.done(reverse: reverse);
+      final peer = await returning.future.timeout(const Duration(seconds: 5));
+      addTearDown(peer.close);
+      expect((await peer.library()).single.hash, song.hash);
+      expect(await peer.data('manifest', 10), [1, 2, 3]);
+      await peer.done();
     },
   );
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'equalizer.dart';
 import 'audio_profile.dart';
+import 'tag_file.dart';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:just_audio/just_audio.dart';
@@ -16,18 +17,28 @@ class MusicPlayerService {
   }
   final AudioPlayer Function() _createPlayer;
   final _profiles = Expando<AudioProfile>();
+  final _gain = Expando<double>();
   Duration? _end(AudioPlayer player, Duration? duration) {
     final tail = _profiles[player]?.outro ?? Duration.zero;
     return duration != null && tail < duration ? duration - tail : duration;
   }
 
   Future<Duration?> _load(AudioPlayer p, String path, int generation) async {
-    final profile = Option.silence.enabled
+    final mp3 = path.toLowerCase().endsWith('.mp3');
+    final gain = Option.replayGain.enabled && mp3
+        ? await replayGain(path)
+        : 1.0;
+    final profile = Option.silence.enabled && mp3
         ? await analyzeTrack(path)
         : unchanged;
     if (generation != _generation || p != _player) return null;
     _profiles[p] = Option.silence.enabled ? profile : unchanged;
     final duration = await p.setFilePath(path);
+    if (generation != _generation || p != _player) return null;
+    if ((_gain[p] ?? 1.0) != gain) {
+      _gain[p] = gain;
+      await setVolume(_volume);
+    }
     if (generation == _generation &&
         Option.silence.enabled &&
         profile.intro > Duration.zero) {
@@ -128,7 +139,7 @@ class MusicPlayerService {
         unawaited(old.dispose());
       }
       _mix = 1;
-      unawaited(_player.setVolume(_volume));
+      unawaited(_player.setVolume(_volume * (_gain[_player] ?? 1)));
       final handoff = _handoff;
       _handoff = null;
       handoff?.call(_player.position, _end(_player, _player.duration));
@@ -197,8 +208,10 @@ class MusicPlayerService {
   Future<void> setVolume(double volume) {
     _volume = volume;
     final old = _outgoing;
-    if (old != null) unawaited(old.setVolume(volume * (1 - _mix)));
-    return _player.setVolume(volume * _mix);
+    if (old != null) {
+      unawaited(old.setVolume(volume * (1 - _mix) * (_gain[old] ?? 1)));
+    }
+    return _player.setVolume(volume * _mix * (_gain[_player] ?? 1));
   }
 
   Future<Duration?> selectTrack(Track track) {

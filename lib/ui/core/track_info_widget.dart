@@ -1,3 +1,4 @@
+import 'package:tunomize/domain/library_health.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -38,6 +39,17 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   );
   final _tagScroll = ScrollController();
   final _scroll = ScrollController();
+  int _swapRevision = 0;
+
+  void _changeNames(void Function(Track) change) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      change(widget.track);
+      _titleController.text = widget.track.title;
+      _swapRevision++;
+    });
+    widget.onFormChanged?.call();
+  }
 
   @override
   void initState() {
@@ -90,6 +102,53 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
           _artistField(),
           const SizedBox(height: 14),
           _albumField(),
+          Builder(
+            builder: (context) {
+              final suggestion = suggestedSwap(widget.track);
+              final names = suggestedNames(widget.track);
+              return Wrap(
+                alignment: WrapAlignment.center,
+                children: [
+                  if (names != null)
+                    TextButton.icon(
+                      onPressed: () => _changeNames((draft) {
+                        draft.title = names.title;
+                        draft.artist = names.artist;
+                      }),
+                      icon: const Icon(Icons.auto_fix_high),
+                      label: Text(
+                        "Fill from filename: ${names.artist} - ${names.title}",
+                      ),
+                    ),
+                  if (suggestion != null)
+                    TextButton.icon(
+                      onPressed: () => _changeNames(suggestion.apply),
+                      icon: const Icon(Icons.auto_fix_high),
+                      label: Text("Filename suggests ${suggestion.label}"),
+                    ),
+                  PopupMenuButton<FieldSwap>(
+                    tooltip: "Swap fields",
+                    onSelected: (swap) => _changeNames(swap.apply),
+                    itemBuilder: (_) => [
+                      for (final swap in FieldSwap.values)
+                        PopupMenuItem(value: swap, child: Text(swap.label)),
+                    ],
+                    child: const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.swap_horiz),
+                          SizedBox(width: 6),
+                          Text("Swap fields"),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -206,6 +265,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   }
 
   Widget _artistField() => Autocomplete<String>(
+    key: ValueKey(("artist", _swapRevision)),
     initialValue: TextEditingValue(text: widget.track.artist),
     optionsBuilder: (value) {
       final query = value.text.trim().toLowerCase();
@@ -260,6 +320,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
   );
 
   Widget _albumField() => Autocomplete<String>(
+    key: ValueKey(("album", _swapRevision)),
     initialValue: TextEditingValue(text: widget.track.album ?? ''),
     optionsBuilder: (value) {
       final query = value.text.trim().toLowerCase();

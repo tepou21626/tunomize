@@ -160,6 +160,18 @@ void main() {
   });
 
   tearDown(() => options.values.clear());
+  test('loop seeks to A and sleep prevents queue advance', () async {
+    await repo.setQueue([track, track.clone()..path = 'other']);
+    repo.loop.value = (const Duration(seconds: 3), const Duration(seconds: 7));
+    player.positions.add(const Duration(seconds: 8));
+    expect(player.position, const Duration(seconds: 3));
+    repo.setSleep(end: SleepEnd.song);
+    expect(repo.loop.value, isNull);
+    player.events.add(PlayerState(true, ProcessingState.completed));
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.currentIndex.value, 0);
+    expect(repo.stopAfter.value, isNull);
+  });
   test('manual volume cannot exceed unity', () {
     repo.setVolume(1.2);
     expect(player.volume, 1);

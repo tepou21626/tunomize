@@ -9,6 +9,7 @@ enum Option {
   bluetoothThreshold(70, 100),
   bluetoothLimit(30, 100),
   silence,
+  replayGain,
   blur(16, 40),
   intensity(0, 60),
   motion(2, 3),

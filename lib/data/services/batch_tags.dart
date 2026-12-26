@@ -1,4 +1,4 @@
-import 'tag_file.dart';
+﻿import 'tag_file.dart';
 import 'dart:io';
 import 'dart:isolate';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart';
@@ -65,7 +65,7 @@ Future<void> _writeCopy(String path, TagChanges changes) => Isolate.run(() {
   );
   final saved = withTagFile(
     file,
-    (source) => readMetadata(source, getImage: false),
+    (source) => readLibraryMetadata(source, getImage: false),
   );
   if ((changes.artist != null && saved.artist != changes.artist) ||
       (changes.album != null && saved.album != changes.album) ||

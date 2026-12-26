@@ -7,7 +7,8 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 
 class BatchEditor extends StatefulWidget {
-  const BatchEditor({super.key});
+  const BatchEditor({super.key, this.paths});
+  final Set<String>? paths;
   @override
   State<BatchEditor> createState() => _BatchEditorState();
 }
@@ -140,7 +141,9 @@ class _BatchEditorState extends State<BatchEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final tracks = context.watch<CollectionViewModel>().tracks;
+    final tracks = context.watch<CollectionViewModel>().tracks.where(
+      (t) => widget.paths?.contains(t.path) ?? true,
+    );
     final visible = tracks
         .where(
           (song) => [

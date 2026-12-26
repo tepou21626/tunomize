@@ -6,6 +6,7 @@ import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'queue_tools.dart';
 
 Future<void> _chooseShuffle(
   BuildContext context,
@@ -94,9 +95,18 @@ class QueueScreen extends StatelessWidget {
             children: [
               LibraryPanel(
                 child: ListTile(
-                  title: Text(
-                    'Play queue',
-                    style: Theme.of(context).appBarTheme.titleTextStyle,
+                  title: InkWell(
+                    onTap: () => openQueueTools(context, player),
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          'Play queue',
+                          style: Theme.of(context).appBarTheme.titleTextStyle,
+                        ),
+                        const Icon(Icons.expand_more),
+                      ],
+                    ),
                   ),
                   subtitle: current == null
                       ? null

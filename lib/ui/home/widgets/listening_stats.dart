@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'home_tile.dart';
+import 'listening_recap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/services/database_service.dart';
@@ -84,6 +85,11 @@ class _ListeningStatsState extends State<ListeningStats> {
       for (final t in songs) {
         final tags = group == 1
             ? [t.artist]
+            : group == 4
+            ? [
+                if (t.album?.trim().isNotEmpty == true)
+                  '${t.album} · ${t.artist}',
+              ]
             : group == 3
             ? t.tags
             : t.genres ?? const <String>[];
@@ -163,6 +169,11 @@ class _ListeningStatsState extends State<ListeningStats> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: const Text('Recaps and activity'),
+                            children: [ListeningRecap(snapshot.requireData)],
+                          ),
                           Wrap(
                             spacing: 8,
                             children: [
@@ -230,6 +241,10 @@ class _ListeningStatsState extends State<ListeningStats> {
               Text(
                 '$total plays · ${songs.length} of ${library.length} songs heard',
               ),
+              if (library.isNotEmpty)
+                Text(
+                  '${(100 * songs.length / library.length).toStringAsFixed(1)}% of your library',
+                ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -240,6 +255,7 @@ class _ListeningStatsState extends State<ListeningStats> {
                     'Artists',
                     'Genres',
                     'Tags',
+                    'Albums',
                   ].indexed)
                     ChoiceChip(
                       mouseCursor: SystemMouseCursors.click,
@@ -249,7 +265,7 @@ class _ListeningStatsState extends State<ListeningStats> {
                     ),
                 ],
               ),
-              if (group >= 2)
+              if (group == 2 || group == 3)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(

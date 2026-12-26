@@ -14,12 +14,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final first = tester.getTopLeft(find.text('Device transfer'));
-      final second = tester.getTopLeft(find.text('Duplicate finder'));
+      final first = tester.getTopLeft(find.text('Library health'));
+      final second = tester.getTopLeft(find.text('Device transfer'));
       final cards = find.byType(Card);
-      expect(cards, findsNWidgets(4));
+      expect(cards, findsNWidgets(5));
       expect({
-        for (int i = 0; i < 4; i++) tester.getSize(cards.at(i)),
+        for (int i = 0; i < 5; i++) tester.getSize(cards.at(i)),
       }, hasLength(1));
       expect(
         tester

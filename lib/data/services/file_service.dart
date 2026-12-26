@@ -14,6 +14,13 @@ class GenreConflict implements Exception {
 }
 
 class FileService {
+  Future<bool> missingNameTags(String path) => Isolate.run(
+    () => withTagFile(File(path), (source) {
+      final tags = readLibraryMetadata(source, getImage: false);
+      return (tags.title?.trim().isEmpty ?? true) || missingArtist(tags.artist);
+    }),
+  );
+
   Future<bool> deleteAudio(String path) async {
     try {
       await File(path).delete();
@@ -34,6 +41,14 @@ class FileService {
   Stream<File> scanMp3Files(
     String directoryPath, {
     void Function()? onIncomplete,
+  }) => scanAudioFiles(
+    directoryPath,
+    onIncomplete: onIncomplete,
+  ).where((f) => f.path.toLowerCase().endsWith('.mp3'));
+
+  Stream<File> scanAudioFiles(
+    String directoryPath, {
+    void Function()? onIncomplete,
   }) async* {
     final directory = Directory(directoryPath);
 
@@ -49,7 +64,11 @@ class FileService {
           onIncomplete?.call();
           debugPrint('Skipping inaccessible music directory: $error');
         }, test: (error) => error is FileSystemException)) {
-      if (entity is File && entity.path.toLowerCase().endsWith('.mp3')) {
+      if (entity is File &&
+          RegExp(
+            r'\.(mp3|m4a|ogg|flac|wav)$',
+            caseSensitive: false,
+          ).hasMatch(entity.path)) {
         yield entity;
       }
     }
@@ -60,7 +79,7 @@ class FileService {
     File musicFile = File(filePath);
     final metaData = withTagFile(
       musicFile,
-      (source) => readMetadata(source, getImage: false),
+      (source) => readLibraryMetadata(source, getImage: false),
     );
 
     // Track initialisation - Required fields.
@@ -113,6 +132,7 @@ class FileService {
   }
 
   bool editTrackTitle(String filePath, String newTitle) {
+    if (!filePath.toLowerCase().endsWith('.mp3')) return false;
     try {
       File musicFile = File(filePath);
       withTagFile(
@@ -155,7 +175,7 @@ class FileService {
     try {
       final metadata = withTagFile(
         File(filePath),
-        (source) => readMetadata(source, getImage: true),
+        (source) => readLibraryMetadata(source, getImage: true),
       );
       final pictures = metadata.pictures.where((p) => p.bytes.isNotEmpty);
       final front = pictures.where(
@@ -231,6 +251,7 @@ class FileService {
       _writeMetadata(filePath, track, artwork);
 
   bool _writeMetadata(String filePath, Track? track, Uint8List? artwork) {
+    if (!filePath.toLowerCase().endsWith('.mp3')) return false;
     try {
       final musicFile = File(filePath);
       final metadata = withTagFile(musicFile, (source) {
@@ -262,6 +283,14 @@ class FileService {
       }
       if (track != null) {
         metadata.setTitle(track.title);
+        final previousArtist =
+            metadata.bandOrOrchestra ??
+            metadata.leadPerformer ??
+            metadata.originalArtist;
+        if (metadata.leadPerformer == null ||
+            metadata.leadPerformer == previousArtist) {
+          metadata.leadPerformer = track.artist;
+        }
         metadata.setArtist(track.artist);
         metadata.setAlbum(track.album);
         metadata.setYear(track.year);
@@ -314,6 +343,7 @@ void _replaceMp3Tag(File file, Mp3Metadata metadata) {
 }
 
 bool _writeTrackTags(String filePath, Map<String, String> updates) {
+  if (!filePath.toLowerCase().endsWith('.mp3')) return false;
   try {
     withTagFile(
       File(filePath),
@@ -336,7 +366,7 @@ Map<String, Object?> _readTrackMetadata(String filePath) {
   try {
     final metadata = withTagFile(
       File(filePath),
-      (source) => readMetadata(source, getImage: false),
+      (source) => readLibraryMetadata(source, getImage: false),
     );
     return {
       'path': filePath,
@@ -381,7 +411,10 @@ bool missingArtist(String? artist) => const {
   final stem = path
       .split(RegExp(r'[/\\]'))
       .last
-      .replaceFirst(RegExp(r'\.mp3$', caseSensitive: false), '')
+      .replaceFirst(
+        RegExp(r'\.(mp3|m4a|ogg|flac|wav)$', caseSensitive: false),
+        '',
+      )
       .trim();
   final separator = stem.indexOf(' - ');
   final prefix = separator > 0 ? stem.substring(0, separator).trim() : '';

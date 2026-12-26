@@ -69,6 +69,7 @@ class SettingsViewModel extends ChangeNotifier {
     'Recently played',
     'Favorite artists',
     'Recently added',
+    'Discover',
   ];
   List<String> homeOrder = sections;
   int _hidden = 0;
@@ -92,8 +93,8 @@ class SettingsViewModel extends ChangeNotifier {
 
     final order = values['order'];
     // Older backups predate the three discovery shelves.
-    final expected = order is List && order.length == 6
-        ? sections.take(6)
+    final expected = order is List && const [6, 9].contains(order.length)
+        ? sections.take(order.length)
         : sections;
     if (values['dark'] is! bool ||
         values['artwork'] is! bool ||

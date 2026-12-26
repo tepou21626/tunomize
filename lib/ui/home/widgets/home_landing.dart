@@ -25,6 +25,7 @@ import 'package:tunomize/ui/playlists/widgets/system_playlist_icon.dart';
 import 'package:tunomize/ui/playlists/widgets/playlist_artwork.dart';
 
 import 'listening_stats.dart';
+import 'discovery_screen.dart';
 
 class HomeLanding extends StatelessWidget {
   const HomeLanding({
@@ -261,6 +262,23 @@ class HomeLanding extends StatelessWidget {
       ],
     );
     final blocks = <String, List<Widget>>{
+      if (songs.isNotEmpty && order != null)
+        'Discover': [
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: HomeTile(
+              leading: const CircleAvatar(child: Icon(Icons.explore_outlined)),
+              title: 'Discover',
+              subtitle: const Text('Song radio, deep cuts and album roulette'),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const DiscoveryScreen(),
+                ),
+              ),
+            ),
+          ),
+        ],
       if (recent.isNotEmpty)
         'Recently played': [shelf('Recently played', recent)],
       if (artists.isNotEmpty)

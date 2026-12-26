@@ -432,7 +432,11 @@ void main() {
     await tester.tap(find.text('6 months'));
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsNothing);
-    await tester.ensureVisible(find.text('Genres'));
+    await tester.scrollUntilVisible(
+      find.text('Genres'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Genres'));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView), const Offset(0, -350));
