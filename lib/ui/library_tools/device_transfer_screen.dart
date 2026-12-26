@@ -474,6 +474,9 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                 children: [
                   if (sending)
                     DropdownButton<String>(
+                      mouseCursor: WidgetStateMouseCursor.clickable,
+                      dropdownMenuItemMouseCursor:
+                          WidgetStateMouseCursor.clickable,
                       value: session.ip,
                       isExpanded: true,
                       items: [
@@ -544,9 +547,12 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                                 if (p.trackPaths.isNotEmpty)
                                   PopupMenuItem(value: i, child: Text(p.name)),
                             ],
-                            child: const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: Text('Add from playlist'),
+                            child: const MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: Padding(
+                                padding: EdgeInsets.all(12),
+                                child: Text('Add from playlist'),
+                              ),
                             ),
                           ),
                       ],

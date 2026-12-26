@@ -66,6 +66,9 @@ class SettingsViewModel extends ChangeNotifier {
     'Playlists',
     'Last played playlist',
     'Listening statistics',
+    'Recently played',
+    'Favorite artists',
+    'Recently added',
   ];
   List<String> homeOrder = sections;
   int _hidden = 0;
@@ -88,13 +91,17 @@ class SettingsViewModel extends ChangeNotifier {
     }
 
     final order = values['order'];
+    // Older backups predate the three discovery shelves.
+    final expected = order is List && order.length == 6
+        ? sections.take(6)
+        : sections;
     if (values['dark'] is! bool ||
         values['artwork'] is! bool ||
         order is! List ||
-        order.length != sections.length ||
-        !order.toSet().containsAll(sections) ||
+        order.length != expected.length ||
+        !order.toSet().containsAll(expected) ||
         !within('palette', 0, palettes.length - 1) ||
-        !within('hidden', 0, (1 << sections.length) - 2) ||
+        !within('hidden', 0, (1 << expected.length) - 2) ||
         !within('fade', -12, 12) ||
         values['fade'] == 0 ||
         !within('recentLimit', 1, 500) ||

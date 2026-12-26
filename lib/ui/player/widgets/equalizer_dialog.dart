@@ -30,6 +30,7 @@ class EqualizerDialog extends StatelessWidget {
                 children: [
                   for (final preset in PlaybackEq.presets.entries)
                     ChoiceChip(
+                      mouseCursor: WidgetStateMouseCursor.clickable,
                       label: Text(preset.key),
                       selected: listEquals(eq.gains, preset.value),
                       onSelected: (_) => eq.update(true, preset.value),

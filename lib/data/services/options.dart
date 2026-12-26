@@ -19,7 +19,11 @@ enum Option {
   playingAwake,
   private,
   offline,
-  backups(0, 2);
+  backups(0, 2),
+  amoled,
+  corners(24, 48),
+  density(1, 2),
+  albumLayout(2, 3);
 
   const Option([this.initial = 0, this.max = 1]);
   final int initial, max;

@@ -167,6 +167,7 @@ class _GenreTabViewState extends State<GenreTabView>
       final collapsed = _collapsed.contains(kind);
       yield SliverToBoxAdapter(
         child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           onTap: () => setState(() {
             if (collapsed) {
               _collapsed.remove(kind);

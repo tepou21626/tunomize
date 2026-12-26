@@ -1,3 +1,4 @@
+import 'playback_motion.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'song_row_content.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -36,11 +37,33 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
   bool _isHovering = false;
 
   Future<void> _enqueue(Track track) async {
-    await context.read<PlaybackRepository>().enqueue(track);
+    final playback = context.read<PlaybackRepository>();
+    final version = playback.queueChanged.value + 1;
+    await playback.enqueue(track);
     if (mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Queued ${track.title}')));
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Queued ${track.title}'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () {
+                if (playback.queueChanged.value == version) {
+                  playback.removeTrack(playback.queue.length - 1);
+                } else if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Queue changed. Remove the song from Queue.',
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
+        );
     }
   }
 
@@ -57,6 +80,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
       builder: (context, viewModel, _) {
         final track = (widget.source ?? viewModel.tracks)[widget.trackIndex];
         final colors = Theme.of(context).colorScheme;
+        final playback = context.read<PlaybackRepository?>();
         final desktop = windowsClickCursor != null;
         final highlighted = desktop && _isHovering;
         return SelectableTrack(
@@ -91,9 +115,43 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                     child: SongRowContent(
                       showYear: widget.showYear,
                       track: track,
-                      leading: SongRowArtwork(
-                        track: track,
-                        colorIndex: widget.trackIndex,
+                      leading: ListenableBuilder(
+                        listenable: Listenable.merge([
+                          playback?.currentTrack,
+                          playback?.status,
+                        ]),
+                        child: SongRowArtwork(
+                          track: track,
+                          colorIndex: widget.trackIndex,
+                        ),
+                        builder: (_, art) {
+                          if (playback == null ||
+                              playback.currentTrack.value?.path != track.path) {
+                            return art!;
+                          }
+                          return Stack(
+                            children: [
+                              art!,
+                              Positioned(
+                                right: 2,
+                                bottom: 2,
+                                child: CircleAvatar(
+                                  radius: 14,
+                                  backgroundColor: colors.primary,
+                                  child: SizedBox.square(
+                                    dimension: 16,
+                                    child: PlaybackWave(
+                                      playing:
+                                          playback.status.value ==
+                                          TrackStatus.PLAYING,
+                                      color: colors.onPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       title: TrackTitleWidget(track: track),
                       trailing: Selector<PlaylistViewModel, bool>(

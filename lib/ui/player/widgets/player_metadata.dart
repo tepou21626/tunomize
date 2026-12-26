@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/album_accent.dart';
 import 'package:tunomize/ui/core/player_hover.dart';
 import 'dart:typed_data';
@@ -29,31 +30,31 @@ class PlayerCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(child: Icon(Icons.graphic_eq_rounded, color: Colors.white)),
+    );
     final artwork = ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(Option.corners.value / 2),
       child: SizedBox.square(
         dimension: size,
         child: AnimatedSwitcher(
           duration: motionDuration(context),
-          child: cover == null
-              ? const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF7156E8), Color(0xFFE58BAE)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
-                  child: Center(
-                    child: Icon(Icons.graphic_eq_rounded, color: Colors.white),
-                  ),
-                )
+          child: cover == null || cover!.isEmpty
+              ? placeholder
               : Image.memory(
                   cover!,
                   key: ObjectKey(cover),
                   width: size,
                   height: size,
                   fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => placeholder,
                 ),
         ),
       ),
@@ -67,7 +68,7 @@ class PlayerCover extends StatelessWidget {
       child: InkWell(
         hoverColor: Colors.transparent,
         mouseCursor: windowsClickCursor,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Option.corners.value / 2),
         onTap: edit,
         child: DesktopHover(radius: 14, child: artwork),
       ),
@@ -97,7 +98,7 @@ class _TrackCoverButtonState extends State<TrackCoverButton> {
         onTap: widget.onTap,
         onHover: (value) => setState(() => hovered = value),
         hoverColor: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Option.corners.value / 2),
         child: CoverPop(hovered: hovered, child: widget.child),
       ),
     );

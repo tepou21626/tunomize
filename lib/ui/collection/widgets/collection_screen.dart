@@ -39,10 +39,13 @@ class CollectionScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            TrackListView(),
-            const ArtistTabView(),
-            const AlbumTabView(),
-            GenreTabView(initialGenre: initialGenre),
+            TrackListView(key: const PageStorageKey("songs")),
+            const ArtistTabView(key: PageStorageKey("artists")),
+            const AlbumTabView(key: PageStorageKey("albums")),
+            GenreTabView(
+              key: const PageStorageKey("genres"),
+              initialGenre: initialGenre,
+            ),
           ],
         ),
       ),

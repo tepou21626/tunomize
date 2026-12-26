@@ -73,6 +73,10 @@ class CollectionViewModel extends ChangeNotifier {
   Album? albumByName(String name) => _albumsRepository.albumByName(name);
 
   Future<Uint8List?> loadEditorArtwork(Track track) async {
+    if (track.artworkRevision > 0) {
+      final saved = await _tracksRepository.artwork(track.path);
+      if (saved != null) return saved;
+    }
     final embedded = await _tracksRepository.embeddedArtwork(track.path);
     if (embedded != null) return embedded;
     return loadTrackArtwork(track);
@@ -84,6 +88,9 @@ class CollectionViewModel extends ChangeNotifier {
 
   Future<Uint8List?> loadThumbnailFallback(Track track) =>
       _albumsRepository.artworkForTrack(track, embeddedOnly: true);
+
+  Future<bool> writeFrontCover(Track track, Uint8List bytes) =>
+      _tracksRepository.writeFrontCover(track.path, bytes);
 
   Future<void> saveArtwork(Track track, Uint8List bytes) async {
     await _tracksRepository.saveArtwork(track, bytes);
@@ -179,7 +186,10 @@ class CollectionViewModel extends ChangeNotifier {
   }
 
   void _onArtistsChanged() => notifyListeners();
-  void _onAlbumsChanged() => notifyListeners();
+  void _onAlbumsChanged() {
+    _previewKeys[this] = null;
+    notifyListeners();
+  }
 
   Future<void> playCollection(
     List<Track> songs, {
@@ -243,6 +253,38 @@ class CollectionViewModel extends ChangeNotifier {
     _artistsRepository.removeListener(_onArtistsChanged);
     _albumsRepository.removeListener(_onAlbumsChanged);
     super.dispose();
+  }
+}
+
+// Flutter's decoded ResizeImage cache uses MemoryImage byte identity. Keep
+// those keys reachable by song without retaining large source files ourselves.
+typedef _PreviewKey = (String?, String?, int);
+final _previewKeys = Expando<Map<_PreviewKey, WeakReference<Uint8List>>>();
+
+extension SongPreviews on CollectionViewModel {
+  _PreviewKey _previewKey(Track track) {
+    final album = track.album?.trim().toLowerCase();
+    final shared =
+        track.artworkRevision == 0 && album != null && album.isNotEmpty;
+    return (shared ? null : track.path, album, track.artworkRevision);
+  }
+
+  Uint8List? cachedPreview(Track track) {
+    final keys = _previewKeys[this];
+    if (keys == null) return null;
+    final key = _previewKey(track);
+    final entry = keys.remove(key);
+    final bytes = entry?.target;
+    if (entry != null && bytes != null) keys[key] = entry;
+    return bytes;
+  }
+
+  void rememberPreview(Track track, Uint8List bytes) {
+    final keys = _previewKeys[this] ??= {};
+    final key = _previewKey(track);
+    keys.remove(key);
+    if (keys.length >= 1024) keys.remove(keys.keys.first);
+    keys[key] = WeakReference(bytes);
   }
 }
 

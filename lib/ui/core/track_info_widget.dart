@@ -9,6 +9,7 @@ class TrackInfoWidget extends StatefulWidget {
     required this.track,
     required this.originalTrack,
     required this.formKey,
+    this.onFormChanged,
     required this.artistSuggestions,
     required this.albumSuggestions,
     this.albumByName,
@@ -19,6 +20,7 @@ class TrackInfoWidget extends StatefulWidget {
   final Track track;
   final Track originalTrack;
   final GlobalKey<FormState> formKey;
+  final VoidCallback? onFormChanged;
   final List<String> artistSuggestions;
   final List<String> albumSuggestions, genreSuggestions, tagSuggestions;
   final Album? Function(String)? albumByName;
@@ -69,6 +71,7 @@ class _TrackInfoWidgetState extends State<TrackInfoWidget> {
     final time = TimeOfDay.fromDateTime(added).format(context);
     return Form(
       key: widget.formKey,
+      onChanged: widget.onFormChanged,
       child: Column(
         children: [
           _field(

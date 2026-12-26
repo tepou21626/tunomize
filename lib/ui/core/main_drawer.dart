@@ -1,3 +1,4 @@
+import 'playback_motion.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
 import 'package:tunomize/ui/core/brand_surface.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
@@ -38,49 +39,13 @@ class MainDrawer extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
-              _DrawerItem(
-                icon: Icons.home_rounded,
-                label: 'Home',
-                selected: selectedIndex == 0,
-                onTap: () => _select(context, 0),
-              ),
-              _DrawerItem(
-                icon: Icons.library_music_rounded,
-                label: 'Library',
-                selected: selectedIndex == 1,
-                onTap: () => _select(context, 1),
-              ),
-              _DrawerItem(
-                icon: Icons.format_list_numbered_rounded,
-                label: 'Play queue',
-                selected: selectedIndex == 4,
-                onTap: () => _select(context, 4),
-              ),
-              _DrawerItem(
-                icon: Icons.queue_music_rounded,
-                label: 'Playlists',
-                selected: selectedIndex == 3,
-                onTap: () => _select(context, 3),
-              ),
-              _DrawerItem(
-                icon: Icons.graphic_eq_rounded,
-                label: 'Studio',
-                selected: selectedIndex == 5,
-                onTap: () => _select(context, 5),
-              ),
-              const Divider(height: 28),
-              _DrawerItem(
-                icon: Icons.folder_copy_outlined,
-                label: 'Library tools',
-                selected: selectedIndex == 6,
-                onTap: () => _select(context, 6),
-              ),
-              _DrawerItem(
-                icon: Icons.tune_rounded,
-                label: 'Settings',
-                selected: selectedIndex == 2,
-                onTap: () => _select(context, 2),
-              ),
+              for (final item in _secondary)
+                _DrawerItem(
+                  icon: item.icon,
+                  label: item.label,
+                  selected: selectedIndex == item.id,
+                  onTap: () => _select(context, item.id),
+                ),
               const SizedBox(height: 18),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -154,6 +119,143 @@ class _DrawerItem extends StatelessWidget {
             ),
           ),
           onTap: onTap,
+        ),
+      ),
+    );
+  }
+}
+
+const _primary = [
+  (id: 0, label: 'Home', icon: Icons.home_rounded),
+  (id: 1, label: 'Collection', icon: Icons.library_music_rounded),
+  (id: 3, label: 'Playlists', icon: Icons.queue_music_rounded),
+  (id: 4, label: 'Queue', icon: Icons.format_list_numbered_rounded),
+];
+const _secondary = [
+  (id: 5, label: 'Studio', icon: Icons.graphic_eq_rounded),
+  (id: 6, label: 'Library tools', icon: Icons.folder_copy_outlined),
+  (id: 2, label: 'Settings', icon: Icons.tune_rounded),
+];
+
+class MusicNavigation extends StatelessWidget {
+  const MusicNavigation({
+    super.key,
+    required this.selectedIndex,
+    required this.onItemClicked,
+    this.sidebar = false,
+    this.extended = false,
+  });
+  final int selectedIndex;
+  final ValueChanged<int> onItemClicked;
+  final bool sidebar, extended;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    if (sidebar) {
+      return Material(
+        color: colors.surfaceContainerLow,
+        child: SizedBox(
+          width: extended ? 224 : 72,
+          child: SafeArea(
+            top: false,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              children: [
+                for (final item in [..._primary, ..._secondary]) ...[
+                  if (item == _secondary.first) const Divider(height: 28),
+                  if (extended)
+                    _DrawerItem(
+                      icon: item.icon,
+                      label: item.label,
+                      selected: selectedIndex == item.id,
+                      onTap: () => onItemClicked(item.id),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: IconButton.filledTonal(
+                        tooltip: item.label,
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size.square(48),
+                          backgroundColor: selectedIndex == item.id
+                              ? colors.primary
+                              : Colors.transparent,
+                          foregroundColor: selectedIndex == item.id
+                              ? colors.onPrimary
+                              : colors.onSurfaceVariant,
+                        ),
+                        isSelected: selectedIndex == item.id,
+                        icon: Icon(item.icon),
+                        onPressed: () => onItemClicked(item.id),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return Material(
+      color: colors.surfaceContainerLow,
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            for (final item in _primary)
+              Expanded(
+                child: Semantics(
+                  selected: selectedIndex == item.id,
+                  button: true,
+                  child: InkWell(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
+                    onTap: () => onItemClicked(item.id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedContainer(
+                            duration: motionDuration(context, 180),
+                            width: 58,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: selectedIndex == item.id
+                                  ? colors.secondaryContainer
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Icon(
+                              item.icon,
+                              color: selectedIndex == item.id
+                                  ? colors.onSecondaryContainer
+                                  : colors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              item.label,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: selectedIndex == item.id
+                                        ? colors.onSurface
+                                        : colors.onSurfaceVariant,
+                                    fontWeight: selectedIndex == item.id
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

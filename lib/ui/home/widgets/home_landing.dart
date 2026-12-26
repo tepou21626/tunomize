@@ -1,9 +1,12 @@
+import 'package:flutter/gestures.dart';
+import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'home_tile.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/hover_title.dart';
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:tunomize/ui/core/album_accent.dart';
@@ -27,10 +30,12 @@ class HomeLanding extends StatelessWidget {
   const HomeLanding({
     super.key,
     this.order,
+    this.onCustomize,
     required this.onNavigate,
     required this.onPlaylist,
   });
   final List<String>? order;
+  final VoidCallback? onCustomize;
   final ValueChanged<int> onNavigate;
   final ValueChanged<int> onPlaylist;
 
@@ -128,7 +133,145 @@ class HomeLanding extends StatelessWidget {
       ),
     );
 
+    final playback = context.read<PlaybackRepository?>();
+    final byPath = {
+      if (order != null)
+        for (final t in songs) t.path: t,
+    };
+    final recent = playback == null || Option.private.enabled
+        ? <Track>[]
+        : playback.recentlyPlayed
+              .map((p) => byPath[p])
+              .whereType<Track>()
+              .take(12)
+              .toList();
+    final liked = <String, int>{};
+    if (order?.contains('Favorite artists') == true) {
+      for (final track in songs) {
+        if (model.isLiked(track)) {
+          liked.update(track.artist, (n) => n + 1, ifAbsent: () => 1);
+        }
+      }
+    }
+    final artists = liked.keys.toList()
+      ..sort((a, b) => liked[b]!.compareTo(liked[a]!));
+    final added = <Track>[];
+    if (order?.contains('Recently added') == true) {
+      final seen = <String>{};
+      for (final t
+          in (songs.toList()..sort((a, b) => b.addedAt.compareTo(a.addedAt)))) {
+        if (seen.add(t.album?.trim().isNotEmpty == true ? t.album! : t.path)) {
+          added.add(t);
+        }
+        if (added.length == 12) break;
+      }
+    }
+    Widget shelf(
+      String label,
+      List<Track> items, {
+      bool portraits = false,
+      bool albums = false,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 24, bottom: 12),
+          child: SectionTitle(
+            label,
+            portraits
+                ? Icons.favorite_rounded
+                : albums
+                ? Icons.album_rounded
+                : Icons.history_rounded,
+          ),
+        ),
+        SizedBox(
+          height: 156 + MediaQuery.textScalerOf(context).scale(30),
+          child: HomeCardRow(
+            itemCount: items.length,
+            itemBuilder: (_, i) {
+              final t = items[i];
+              final portrait = portraits
+                  ? library.artistByName(t.artist)?.image
+                  : null;
+              final artwork = TrackArtworkWidget(
+                track: t,
+                colorIndex: i,
+                size: 124,
+              );
+              final album = albums && t.album?.trim().isNotEmpty == true;
+              return SizedBox(
+                width: 124,
+                child: InkWell(
+                  mouseCursor: WidgetStateMouseCursor.clickable,
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    if (portraits) {
+                      context.read<OpenCollection>()(1, t.artist);
+                    } else if (album) {
+                      context.read<OpenCollection>()(2, t.album!);
+                    } else {
+                      library.selectTrack(i, source: items);
+                    }
+                  },
+                  child: Column(
+                    crossAxisAlignment: portraits
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.start,
+                    children: [
+                      if (portraits)
+                        ClipOval(
+                          child: portrait == null
+                              ? artwork
+                              : Image.memory(
+                                  portrait,
+                                  width: 124,
+                                  height: 124,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => artwork,
+                                ),
+                        )
+                      else
+                        artwork,
+                      const SizedBox(height: 8),
+                      Text(
+                        portraits
+                            ? t.artist
+                            : album
+                            ? t.album!
+                            : t.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      if (!portraits)
+                        Text(
+                          t.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
     final blocks = <String, List<Widget>>{
+      if (recent.isNotEmpty)
+        'Recently played': [shelf('Recently played', recent)],
+      if (artists.isNotEmpty)
+        'Favorite artists': [
+          shelf('Favorite artists', [
+            for (final a in artists.take(12))
+              songs.firstWhere((t) => t.artist == a),
+          ], portraits: true),
+        ],
+      if (added.isNotEmpty)
+        'Recently added': [shelf('Recently added', added, albums: true)],
       if (order != null)
         'Listening statistics': [
           Padding(
@@ -149,6 +292,10 @@ class HomeLanding extends StatelessWidget {
           heading(label, 'Your library', 1, genreName: genreName),
           LayoutBuilder(
             builder: (context, constraints) {
+              final quick =
+                  label == 'Daily picks' &&
+                  order != null &&
+                  constraints.maxWidth >= 280;
               return Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -158,17 +305,71 @@ class HomeLanding extends StatelessWidget {
                       builder: (context) {
                         final track = picks[i];
                         return SizedBox(
-                          width: tileWidth(constraints.maxWidth),
-                          child: HomeTile(
-                            leading: TrackArtworkWidget(
-                              track: track,
-                              colorIndex: i,
-                            ),
-                            title: track.title,
-                            subtitle: SongMetadata(track: track),
-                            trailing: Icons.play_arrow_rounded,
-                            onTap: () => library.selectTrack(i, source: picks),
-                          ),
+                          width: quick
+                              ? (constraints.maxWidth - 10) / 2
+                              : tileWidth(constraints.maxWidth),
+                          child: quick
+                              ? DesktopHover.item(
+                                  child: Card(
+                                    margin: EdgeInsets.zero,
+                                    child: InkWell(
+                                      mouseCursor:
+                                          WidgetStateMouseCursor.clickable,
+                                      onTap: () =>
+                                          library.selectTrack(i, source: picks),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(8),
+                                        child: Row(
+                                          children: [
+                                            TrackArtworkWidget(
+                                              track: track,
+                                              colorIndex: i,
+                                              size: 42,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    track.title,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.titleSmall,
+                                                  ),
+                                                  Text(
+                                                    track.artist,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.bodySmall,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : HomeTile(
+                                  leading: TrackArtworkWidget(
+                                    track: track,
+                                    colorIndex: i,
+                                  ),
+                                  title: track.title,
+                                  subtitle: SongMetadata(track: track),
+                                  trailing: Icons.play_arrow_rounded,
+                                  onTap: () =>
+                                      library.selectTrack(i, source: picks),
+                                ),
                         );
                       },
                     ),
@@ -179,26 +380,98 @@ class HomeLanding extends StatelessWidget {
         ],
       'Playlists': [
         heading('Playlists', 'View all', 3),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            for (final list in playlists.take(9))
-              DesktopHover.item(
-                child: ActionChip(
-                  mouseCursor: windowsClickCursor,
-                  avatar: list.isSystemPlaylist
-                      ? SystemPlaylistIcon(list, compact: true)
-                      : PlaylistArtwork(list, size: 20),
-                  label: OverflowLabel(
-                    list.name,
-                    overflow: TextOverflow.ellipsis,
+        if (order != null)
+          SizedBox(
+            height: 140 + MediaQuery.textScalerOf(context).scale(18),
+            child: HomeCardRow(
+              itemCount: math.min(playlists.length, 12),
+              itemBuilder: (_, i) {
+                final list = playlists[i];
+                final tracks = list.trackPaths
+                    .map((p) => byPath[p])
+                    .whereType<Track>()
+                    .take(4)
+                    .toList();
+                return SizedBox(
+                  width: 120,
+                  child: InkWell(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
+                    onTap: () => onPlaylist(list.id),
+                    borderRadius: BorderRadius.circular(18),
+                    child: Column(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: SizedBox.square(
+                            dimension: 120,
+                            child: list.image != null
+                                ? PlaylistArtwork(list, size: 120)
+                                : tracks.isEmpty
+                                ? ColoredBox(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.secondaryContainer,
+                                    child: Center(
+                                      child: list.isSystemPlaylist
+                                          ? SystemPlaylistIcon(list)
+                                          : const Icon(
+                                              Icons.queue_music_rounded,
+                                            ),
+                                    ),
+                                  )
+                                : tracks.length == 1
+                                ? TrackArtworkWidget(
+                                    track: tracks.first,
+                                    colorIndex: i,
+                                    size: 120,
+                                  )
+                                : Wrap(
+                                    children: [
+                                      for (int j = 0; j < 4; j++)
+                                        TrackArtworkWidget(
+                                          track: tracks[j % tracks.length],
+                                          colorIndex: i + j,
+                                          size: 60,
+                                        ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          list.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ],
+                    ),
                   ),
-                  onPressed: () => onPlaylist(list.id),
+                );
+              },
+            ),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final list in playlists.take(9))
+                DesktopHover.item(
+                  child: ActionChip(
+                    mouseCursor: windowsClickCursor,
+                    avatar: list.isSystemPlaylist
+                        ? SystemPlaylistIcon(list, compact: true)
+                        : PlaylistArtwork(list, size: 20),
+                    label: OverflowLabel(
+                      list.name,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: () => onPlaylist(list.id),
+                  ),
                 ),
-              ),
-          ],
-        ),
+            ],
+          ),
       ],
       if (lastPlayed != null)
         'Last played playlist': [
@@ -240,7 +513,87 @@ class HomeLanding extends StatelessWidget {
                 ),
               ),
             ),
+          if (onCustomize != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: OutlinedButton.icon(
+                onPressed: onCustomize,
+                icon: const Icon(Icons.tune_rounded),
+                label: const Text('Customize home'),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+class HomeCardRow extends StatefulWidget {
+  const HomeCardRow({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  State<HomeCardRow> createState() => _HomeCardRowState();
+}
+
+class _HomeCardRowState extends State<HomeCardRow> {
+  final controller = ScrollController();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void _wheel(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent ||
+        event.kind != PointerDeviceKind.mouse ||
+        event.scrollDelta.dx != 0 ||
+        !controller.hasClients) {
+      return;
+    }
+    final position = controller.position;
+    final delta = event.scrollDelta.dy;
+    // Leave the wheel to the vertical Home list when the row reaches an edge.
+    if (delta == 0 ||
+        (delta > 0 ? position.extentAfter : position.extentBefore) <= 0) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      if (controller.hasClients) controller.position.pointerScroll(delta);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final behavior = ScrollConfiguration.of(context);
+    final list = ListView.separated(
+      controller: controller,
+      scrollDirection: Axis.horizontal,
+      itemCount: widget.itemCount,
+      separatorBuilder: (_, _) => const SizedBox(width: 12),
+      itemBuilder: (context, index) =>
+          DesktopHover.item(child: widget.itemBuilder(context, index)),
+    );
+    if (Theme.of(context).platform != TargetPlatform.windows) return list;
+    return Listener(
+      onPointerSignal: _wheel,
+      child: ScrollConfiguration(
+        behavior: behavior.copyWith(
+          scrollbars: false,
+          dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+        ),
+        child: Scrollbar(
+          controller: controller,
+          thumbVisibility: true,
+          interactive: true,
+          child: list,
+        ),
       ),
     );
   }

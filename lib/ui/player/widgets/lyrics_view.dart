@@ -283,6 +283,7 @@ class _LyricsViewState extends State<LyricsView> {
               itemBuilder: (_, i) {
                 final line = lines![i];
                 return InkWell(
+                  mouseCursor: WidgetStateMouseCursor.clickable,
                   onTap: () => widget.player.seekTo(
                     line.time.isNegative ? Duration.zero : line.time,
                   ),

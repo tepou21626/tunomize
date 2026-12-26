@@ -79,13 +79,13 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                 },
               ),
               PlayerLink(
-                'Artist: $artistName',
+                artistName,
                 popOnHover: isWindows,
                 onTap: () => context.read<OpenCollection>()(1, artistName),
               ),
               if (albumName != null && albumName.trim().isNotEmpty)
                 PlayerLink(
-                  'Album: $albumName',
+                  albumName,
                   albumTrack: track,
                   popOnHover: isWindows,
                   onTap: () => context.read<OpenCollection>()(2, albumName),

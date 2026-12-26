@@ -206,20 +206,31 @@ class FileService {
     String path,
     Track track, {
     Uint8List? artwork,
-  }) async {
+  }) => _withWriteAccess(
+    path,
+    () => editTrackMetadata(path, track, artwork: artwork),
+  );
+
+  Future<bool> saveFrontCover(String path, Uint8List artwork) =>
+      _withWriteAccess(path, () => _writeMetadata(path, null, artwork));
+
+  Future<bool> _withWriteAccess(String path, bool Function() write) async {
     try {
-      return editTrackMetadata(path, track, artwork: artwork);
+      return write();
     } on FileSystemException catch (error) {
       // Android shared storage can reject a write with EPERM or EACCES.
       if (error.osError?.errorCode != 1 && error.osError?.errorCode != 13) {
         rethrow;
       }
       if (!await requestTrackWrite(path)) rethrow;
-      return editTrackMetadata(path, track, artwork: artwork);
+      return write();
     }
   }
 
-  bool editTrackMetadata(String filePath, Track track, {Uint8List? artwork}) {
+  bool editTrackMetadata(String filePath, Track track, {Uint8List? artwork}) =>
+      _writeMetadata(filePath, track, artwork);
+
+  bool _writeMetadata(String filePath, Track? track, Uint8List? artwork) {
     try {
       final musicFile = File(filePath);
       final metadata = withTagFile(musicFile, (source) {
@@ -249,20 +260,22 @@ class FileService {
           ),
         ];
       }
-      metadata.setTitle(track.title);
-      metadata.setArtist(track.artist);
-      metadata.setAlbum(track.album);
-      metadata.setYear(track.year);
-      metadata.setTrackNumber(track.trackNumber);
-      // setCD(null, ...) leaves the original TPOS frame intact.
-      if (track.discNumber == null) {
-        metadata.partOfSet = null;
-      } else {
-        metadata.setCD(track.discNumber, metadata.totalDics);
+      if (track != null) {
+        metadata.setTitle(track.title);
+        metadata.setArtist(track.artist);
+        metadata.setAlbum(track.album);
+        metadata.setYear(track.year);
+        metadata.setTrackNumber(track.trackNumber);
+        // setCD(null, ...) leaves the original TPOS frame intact.
+        if (track.discNumber == null) {
+          metadata.partOfSet = null;
+        } else {
+          metadata.setCD(track.discNumber, metadata.totalDics);
+        }
+        // The ID3 writer also emits the original TCON frame when present.
+        metadata.contentType = null;
+        metadata.setGenres(track.genres ?? const []);
       }
-      // The ID3 writer also emits the original TCON frame when present.
-      metadata.contentType = null;
-      metadata.setGenres(track.genres ?? const []);
       _replaceMp3Tag(musicFile, metadata);
     } on FileSystemException {
       rethrow;

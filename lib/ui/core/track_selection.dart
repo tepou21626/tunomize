@@ -169,40 +169,43 @@ class SelectableTrack extends StatelessWidget {
     void toggle() => state.toggle(track);
     return Semantics(
       selected: active ? checked : null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onLongPress: toggle,
-        onTap: active ? toggle : null,
-        child: Stack(
-          alignment: Alignment.centerLeft,
-          children: [
-            IgnorePointer(ignoring: active, child: child),
-            if (active)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Container(
-                    padding: const EdgeInsets.only(left: 18),
-                    alignment: Alignment.centerLeft,
-                    decoration: BoxDecoration(
-                      color: checked
-                          ? Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: .14)
-                          : null,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: CircleAvatar(
-                      radius: 18,
-                      child: Icon(
-                        checked
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPress: toggle,
+          onTap: active ? toggle : null,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              IgnorePointer(ignoring: active, child: child),
+              if (active)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.only(left: 18),
+                      alignment: Alignment.centerLeft,
+                      decoration: BoxDecoration(
+                        color: checked
+                            ? Theme.of(
+                                context,
+                              ).colorScheme.primary.withValues(alpha: .14)
+                            : null,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: CircleAvatar(
+                        radius: 18,
+                        child: Icon(
+                          checked
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

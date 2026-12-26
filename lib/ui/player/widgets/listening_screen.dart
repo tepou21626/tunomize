@@ -1,3 +1,7 @@
+import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'package:tunomize/ui/core/playback_motion.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
+import 'queue_screen.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'dart:ui' as ui;
 import 'package:tunomize/data/services/options.dart';
@@ -28,7 +32,28 @@ class ListeningScreen extends StatefulWidget {
 
 class _ListeningScreenState extends State<ListeningScreen> {
   VisualStyle style = VisualStyle.off;
-  bool lyrics = false;
+  final pages = PageController();
+  int page = 0;
+  void go(int target) {
+    if (!pages.hasClients) return;
+    final duration = motionDuration(context, 240);
+    if (duration == Duration.zero) {
+      pages.jumpToPage(target);
+    } else {
+      pages.animateToPage(
+        target,
+        duration: duration,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    pages.dispose();
+    super.dispose();
+  }
+
   bool changed = false;
 
   @override
@@ -115,6 +140,8 @@ class _ListeningScreenState extends State<ListeningScreen> {
   @override
   Widget build(BuildContext context) {
     final player = context.read<PlayerViewModel>();
+    final playback = context.read<PlaybackRepository?>();
+    final playlists = context.watch<PlaylistViewModel?>();
     final compact = widget.onRestore != null;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -136,24 +163,30 @@ class _ListeningScreenState extends State<ListeningScreen> {
               final playing =
                   player.selectedTrackStatus.value == TrackStatus.PLAYING;
               final art = ClipRRect(
-                borderRadius: BorderRadius.circular(compact ? 12 : 28),
-                child: cover == null || cover.isEmpty
-                    ? ColoredBox(
-                        color: colors.primaryContainer,
-                        child: Center(
-                          child: Icon(
-                            Icons.album_rounded,
-                            size: compact ? 42 : 90,
-                            color: colors.primary,
+                borderRadius: BorderRadius.circular(
+                  Option.corners.value.toDouble() / (compact ? 2 : 1),
+                ),
+                child: AnimatedSwitcher(
+                  duration: motionDuration(context, 320),
+                  child: cover == null || cover.isEmpty
+                      ? ColoredBox(
+                          color: colors.primaryContainer,
+                          child: Center(
+                            child: Icon(
+                              Icons.album_rounded,
+                              size: compact ? 42 : 90,
+                              color: colors.primary,
+                            ),
                           ),
+                        )
+                      : Image.memory(
+                          cover,
+                          fit: BoxFit.cover,
+                          key: ObjectKey(cover),
+                          cacheWidth: compact ? 200 : 1000,
+                          errorBuilder: (_, _, _) => const Icon(Icons.album),
                         ),
-                      )
-                    : Image.memory(
-                        cover,
-                        fit: BoxFit.cover,
-                        cacheWidth: compact ? 200 : 1000,
-                        errorBuilder: (_, _, _) => const Icon(Icons.album),
-                      ),
+                ),
               );
               final title = Column(
                 mainAxisSize: MainAxisSize.min,
@@ -192,6 +225,10 @@ class _ListeningScreenState extends State<ListeningScreen> {
                   ),
                   IconButton.filled(
                     tooltip: playing ? 'Pause' : 'Play',
+                    style: IconButton.styleFrom(
+                      shape: const CircleBorder(),
+                      padding: EdgeInsets.all(compact ? 8 : 14),
+                    ),
                     iconSize: compact ? 24 : 38,
                     onPressed: song == null ? null : player.toggleTrackStatus,
                     icon: Icon(
@@ -286,6 +323,23 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       },
                     ),
                   controls,
+                  if (song != null)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (playback != null) const QueueModes(),
+                        if (playlists != null)
+                          IconButton(
+                            tooltip: playlists.isLiked(song)
+                                ? 'Unlike song'
+                                : 'Like song',
+                            isSelected: playlists.isLiked(song),
+                            selectedIcon: const Icon(Icons.favorite_rounded),
+                            icon: const Icon(Icons.favorite_border_rounded),
+                            onPressed: () => playlists.toggleLiked(song),
+                          ),
+                      ],
+                    ),
                 ],
               );
               return Column(
@@ -300,13 +354,20 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       const Spacer(),
                       IconButton(
                         tooltip: 'Synced lyrics',
-                        isSelected: lyrics,
+                        isSelected: page == 1,
                         icon: const Icon(Icons.lyrics_outlined),
                         selectedIcon: const Icon(Icons.lyrics),
                         onPressed: song == null
                             ? null
-                            : () => setState(() => lyrics = !lyrics),
+                            : () => go(page == 1 ? 0 : 1),
                       ),
+                      if (playback != null)
+                        IconButton(
+                          tooltip: 'Play queue',
+                          isSelected: page == 2,
+                          icon: const Icon(Icons.queue_music_rounded),
+                          onPressed: () => go(page == 2 ? 0 : 2),
+                        ),
                       IconButton(
                         tooltip: 'Equalizer',
                         icon: const Icon(Icons.tune),
@@ -342,18 +403,59 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       child: LayoutBuilder(
                         builder: (_, box) {
                           final wide = box.maxWidth > box.maxHeight * 1.25;
-                          final image = lyrics && song != null
-                              ? LyricsView(
+                          final image = PageView(
+                            controller: pages,
+                            onPageChanged: (i) => setState(() => page = i),
+                            children: [
+                              Center(
+                                child: AspectRatio(aspectRatio: 1, child: art),
+                              ),
+                              if (song != null)
+                                LyricsView(
                                   song.path,
                                   player,
                                   key: ValueKey(song.path),
                                 )
-                              : Center(
-                                  child: AspectRatio(
-                                    aspectRatio: 1,
-                                    child: art,
-                                  ),
-                                );
+                              else
+                                const Center(
+                                  child: Text('Choose a song to see lyrics'),
+                                ),
+                              if (playback != null)
+                                ListenableBuilder(
+                                  listenable: Listenable.merge([
+                                    playback.currentIndex,
+                                    playback.queueChanged,
+                                  ]),
+                                  builder: (_, _) {
+                                    final queue = playback.queue;
+                                    if (queue.isEmpty) {
+                                      return const Center(
+                                        child: Text('Queue is empty'),
+                                      );
+                                    }
+                                    return ListView.builder(
+                                      itemCount: queue.length,
+                                      itemBuilder: (_, i) => ListTile(
+                                        selected:
+                                            i == playback.currentIndex.value,
+                                        leading: Text('${i + 1}'),
+                                        title: Text(
+                                          queue[i].title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        subtitle: Text(
+                                          queue[i].artist,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        onTap: () => playback.playAtIndex(i),
+                                      ),
+                                    );
+                                  },
+                                ),
+                            ],
+                          );
                           final info = Center(
                             heightFactor: wide ? null : 1,
                             child: SingleChildScrollView(child: details),

@@ -15,6 +15,7 @@ import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:flutter/gestures.dart';
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 import 'package:tunomize/ui/player/widgets/player_screen.dart';
+import 'package:tunomize/ui/player/widgets/player_metadata.dart';
 import 'package:tunomize/ui/player/widgets/player_background.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,9 +86,19 @@ class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
 
 class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
   @override
-  final activeTrackPosition = ValueNotifier(Duration.zero);
+  void next() => skips++;
+  int skips = 0;
+  Duration? sought;
   @override
-  final activeTrackDuration = ValueNotifier(Duration.zero);
+  void seekTo(Duration targetPosition) => sought = targetPosition;
+  @override
+  final ValueNotifier<Duration> activeTrackPosition = ValueNotifier(
+    Duration.zero,
+  );
+  @override
+  final ValueNotifier<Duration> activeTrackDuration = ValueNotifier(
+    Duration.zero,
+  );
   @override
   final currentVolume = ValueNotifier(.5);
   @override
@@ -119,6 +130,218 @@ class _History extends Fake implements ListeningLog {
 }
 
 void main() {
+  testWidgets(
+    'Windows card rows scroll by mouse and release the wheel at the edge',
+    (tester) async {
+      final page = ScrollController();
+      addTearDown(page.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              controller: page,
+              children: [
+                SizedBox(
+                  height: 180,
+                  child: HomeCardRow(
+                    itemCount: 12,
+                    itemBuilder: (_, i) =>
+                        SizedBox(width: 124, child: Text('Card $i')),
+                  ),
+                ),
+                const SizedBox(height: 1200),
+              ],
+            ),
+          ),
+        ),
+      );
+      final row = tester
+          .widget<ListView>(find.byType(ListView).last)
+          .controller!;
+      Future<void> wheel(double dy) async {
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: const Offset(200, 80),
+            scrollDelta: Offset(0, dy),
+            kind: PointerDeviceKind.mouse,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await wheel(120);
+      expect(row.offset, 120);
+      expect(page.offset, 0);
+      await tester.drag(
+        find.byType(HomeCardRow),
+        const Offset(-160, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(row.offset, greaterThan(120));
+      await wheel(2000);
+      expect(row.offset, row.position.maxScrollExtent);
+      expect(find.text('Card 11').hitTestable(), findsOneWidget);
+      await wheel(80);
+      expect(page.offset, 80);
+      await wheel(-100);
+      expect(row.offset, lessThan(row.position.maxScrollExtent));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+  testWidgets(
+    'player falls back on corrupt artwork and recovers on the next cover',
+    (tester) async {
+      final song = Track(
+        title: 'Orbit',
+        artist: 'Band',
+        path: 'a',
+        duration: Duration.zero,
+      );
+      Future<void> show(Uint8List bytes) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: PlayerCover(track: song, cover: bytes, size: 50),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await show(Uint8List(0));
+      expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+      await show(Uint8List.fromList([1, 2, 3, 4]));
+      for (
+        var i = 0;
+        i < 100 && find.byIcon(Icons.graphic_eq_rounded).evaluate().isEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+      final valid = await tester.runAsync(() => cover(Colors.blue));
+      await show(valid!);
+      for (
+        var i = 0;
+        i < 100 && tester.widget<RawImage>(find.byType(RawImage)).image == null;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+      expect(find.byIcon(Icons.graphic_eq_rounded), findsNothing);
+    },
+  );
+  testWidgets('phone home shelves play picks and expose customization', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final library = _Library();
+    for (var i = 0; i < 4; i++) {
+      library.tracks.add(
+        Track(
+          title: 'Song $i',
+          artist: 'Band',
+          duration: Duration.zero,
+          path: '$i',
+        ),
+      );
+    }
+    final lists = _Lists();
+    lists.playlists[0] = const Playlist(
+      id: 1,
+      name: 'Drive',
+      trackPaths: ['0', '1', '2', '3'],
+    );
+    var customized = false;
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CollectionViewModel>.value(value: library),
+          ChangeNotifierProvider<PlaylistViewModel>.value(value: lists),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: HomeLanding(
+              order: const ['Daily picks', 'Recently added', 'Playlists'],
+              onNavigate: (_) {},
+              onPlaylist: (_) {},
+              onCustomize: () => customized = true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Song 0').first);
+    expect(library.queue, unorderedEquals(library.tracks));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Customize home'));
+    expect(customized, isTrue);
+  });
+  testWidgets('mini player shows progress and responds to swipes', (
+    tester,
+  ) async {
+    final player = _Player();
+    player.selectedTrack.value = Track(
+      title: 'Orbit',
+      artist: 'Band',
+      duration: const Duration(minutes: 2),
+      path: 'a',
+    );
+    player.activeTrackDuration.value = const Duration(minutes: 2);
+    player.activeTrackPosition.value = const Duration(seconds: 30);
+    var expanded = false;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PlayerViewModel>.value(
+        value: player,
+        child: MaterialApp(
+          home: Scaffold(
+            body: PlayerScreen(
+              isExpanded: false,
+              onToggleExpanded: () => expanded = true,
+              onOpenPlayer: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final slider = find.byType(Slider);
+    expect(tester.widget<Slider>(slider).value, .25);
+    await tester.tap(slider);
+    expect(player.sought, const Duration(minutes: 1));
+    await tester.drag(slider, const Offset(150, 0));
+    expect(player.sought, greaterThan(const Duration(minutes: 1)));
+    expect(player.skips, 0);
+    expect(expanded, isFalse);
+    player.activeTrackDuration.value = Duration.zero;
+    await tester.pump();
+    expect(tester.widget<Slider>(slider).onChanged, isNull);
+    await tester.fling(
+      find.byType(PlayerBackground),
+      const Offset(-140, 0),
+      900,
+    );
+    expect(player.skips, 1);
+    await tester.fling(
+      find.byType(PlayerBackground),
+      const Offset(0, -140),
+      900,
+    );
+    expect(expanded, isTrue);
+  });
+
   testWidgets('smart editor previews rules and rejects reversed ranges', (
     tester,
   ) async {
@@ -447,11 +670,14 @@ void main() {
       path: 'a',
       duration: Duration.zero,
     );
+    player.activeTrackDuration.value = const Duration(minutes: 3);
+    player.activeTrackPosition.value = const Duration(seconds: 15);
     var expanded = false;
     await tester.pumpWidget(
       ChangeNotifierProvider<PlayerViewModel>.value(
         value: player,
         child: MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
           home: Scaffold(
             body: PlayerScreen(
               isExpanded: false,
@@ -478,23 +704,42 @@ void main() {
       expect(bounds.height, height);
     }
 
-    expectPlayerHeight(76);
+    expectPlayerHeight(85);
     final title = find.text('Song');
     final rest = tester.getCenter(title);
     final point = Offset(400, rest.dy);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     addTearDown(mouse.removePointer);
+    expect(find.text('0:15'), findsOneWidget);
+    expect(find.text('3:00'), findsOneWidget);
+    await mouse.moveTo(tester.getCenter(find.byType(Slider)));
+    await tester.pumpAndSettle();
+    expect(find.text('1:30'), findsNothing);
+    expect(player.sought, isNull);
+    final slider = find.byType(Slider);
+    expect(
+      SliderTheme.of(tester.element(slider)).showValueIndicator,
+      ShowValueIndicator.onDrag,
+    );
+    final center = tester.getCenter(slider);
+    await mouse.down(center - const Offset(80, 0));
+    await mouse.moveTo(center);
+    await tester.pump();
+    expect(tester.widget<Slider>(slider).label, '1:30');
+    await mouse.up();
+    await tester.pumpAndSettle();
     await mouse.moveTo(point);
     await tester.pumpAndSettle();
+    expect(find.text('1:30'), findsNothing);
     expect(tester.getCenter(title).dy, rest.dy - 4);
-    expectPlayerHeight(84);
+    expectPlayerHeight(93);
     await tester.tapAt(point);
     expect(expanded, isTrue);
     await mouse.moveTo(Offset.zero);
     await tester.pumpAndSettle();
     expect(tester.getCenter(title), rest);
-    expectPlayerHeight(76);
+    expectPlayerHeight(85);
   });
 
   testWidgets('home banner follows the selected light and dark palettes', (

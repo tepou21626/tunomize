@@ -42,18 +42,18 @@ class _ArtworkEditorState extends State<ArtworkEditor> {
       builder: (c) => SimpleDialog(
         title: const Text('Edit artwork'),
         children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, _Source.file),
-            child: const Text('From file'),
+          ListTile(
+            onTap: () => Navigator.pop(c, _Source.file),
+            title: const Text('From file'),
           ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, _Source.existing),
-            child: const Text('From existing artwork'),
+          ListTile(
+            onTap: () => Navigator.pop(c, _Source.existing),
+            title: const Text('From existing artwork'),
           ),
           if (widget.search != null)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, _Source.online),
-              child: const Text('Search online'),
+            ListTile(
+              onTap: () => Navigator.pop(c, _Source.online),
+              title: const Text('Search online'),
             ),
         ],
       ),

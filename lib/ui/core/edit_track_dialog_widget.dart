@@ -23,6 +23,8 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
   late final Track _draft;
   bool _isSaving = false;
   String? _saveError;
+  bool _formEdited = false;
+  bool _offerLibrarySave = false;
   Uint8List? _image;
   late final Future<Uint8List?> _original = context
       .read<CollectionViewModel>()
@@ -66,35 +68,66 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
     _draft = widget.track.clone();
   }
 
-  Future<void> _save(CollectionViewModel viewModel) async {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _save(
+    CollectionViewModel viewModel, {
+    bool libraryOnly = false,
+  }) async {
+    if (_isSaving) return;
+    final image = _image;
+    final coverOnly = image != null && !_formEdited;
+    if (!coverOnly) {
+      final invalid = _formKey.currentState!.validateGranularly();
+      if (invalid.isNotEmpty) {
+        final field = invalid.first;
+        setState(
+          () => _saveError = field.errorText ?? 'Check the highlighted field.',
+        );
+        await Scrollable.ensureVisible(field.context, alignment: .4);
+        return;
+      }
+    }
     setState(() {
       _isSaving = true;
       _saveError = null;
+      _offerLibrarySave = false;
     });
     var saved = false;
-    var message = 'Could not save all track changes.';
+    var writingCover = coverOnly && !libraryOnly;
+    var message = writingCover
+        ? 'Could not embed the picture in this MP3. You can save it in Tunomize only.'
+        : 'Could not save all track changes.';
     try {
       final original = widget.track;
-      final changed =
-          original.title != _draft.title ||
-          original.artist != _draft.artist ||
-          original.year?.year != _draft.year?.year ||
-          original.album != _draft.album ||
-          original.trackNumber != _draft.trackNumber ||
-          original.discNumber != _draft.discNumber ||
-          !listEquals(original.genres, _draft.genres);
-      saved = (!changed && _image == null)
-          ? (listEquals(original.tags, _draft.tags) ||
-                await viewModel.editTags(original, _draft.tags))
-          : await viewModel.editTrack(original, _draft, artwork: _image);
-      if (saved && _image != null) {
-        await viewModel.saveArtwork(original, _image!);
+      if (coverOnly) {
+        if (libraryOnly || await viewModel.writeFrontCover(original, image)) {
+          writingCover = false;
+          message = 'Could not save the picture to the library.';
+          await viewModel.saveArtwork(original, image);
+          saved = true;
+        }
+      } else {
+        final changed =
+            original.title != _draft.title ||
+            original.artist != _draft.artist ||
+            original.year?.year != _draft.year?.year ||
+            original.album != _draft.album ||
+            original.trackNumber != _draft.trackNumber ||
+            original.discNumber != _draft.discNumber ||
+            !listEquals(original.genres, _draft.genres);
+        saved = (!changed && _image == null)
+            ? (listEquals(original.tags, _draft.tags) ||
+                  await viewModel.editTags(original, _draft.tags))
+            : await viewModel.editTrack(original, _draft, artwork: _image);
+        if (saved && _image != null) {
+          await viewModel.saveArtwork(original, _image!);
+        }
       }
     } catch (error) {
       debugPrint('Could not save track changes: $error');
-      if (error is FileSystemException &&
-          (error.osError?.errorCode == 1 || error.osError?.errorCode == 13)) {
+      if (error is FileSystemException && error.osError?.errorCode == 32) {
+        message = 'The file is in use. Switch to another song and try again.';
+      } else if (error is FileSystemException &&
+          [1, 5, 13].contains(error.osError?.errorCode)) {
         message =
             'Write access required. Allow editing this audio file and try again.';
       }
@@ -106,6 +139,7 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
     } else {
       setState(() {
         _isSaving = false;
+        _offerLibrarySave = writingCover;
         _saveError = message;
       });
     }
@@ -195,7 +229,11 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                         enabled: !_isSaving,
                         original: _original,
                         image: _image,
-                        onChanged: (image) => setState(() => _image = image),
+                        onChanged: (image) => setState(() {
+                          _image = image;
+                          _offerLibrarySave = false;
+                          _saveError = null;
+                        }),
                       ),
                       const SizedBox(height: 12),
                       TrackInfoWidget(
@@ -204,6 +242,12 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                         track: _draft,
                         originalTrack: widget.track,
                         formKey: _formKey,
+                        onFormChanged: () {
+                          _formEdited = true;
+                          if (_offerLibrarySave) {
+                            setState(() => _offerLibrarySave = false);
+                          }
+                        },
                         artistSuggestions: viewModel.artistNames,
                         albumSuggestions: viewModel.albumNames,
                         albumByName: _isSaving ? null : viewModel.albumByName,
@@ -239,6 +283,11 @@ class _EditTrackDialogWidgetState extends State<EditTrackDialogWidget> {
                   alignment: MainAxisAlignment.end,
                   overflowAlignment: OverflowBarAlignment.end,
                   children: [
+                    if (_offerLibrarySave)
+                      TextButton(
+                        onPressed: () => _save(viewModel, libraryOnly: true),
+                        child: const Text('Save in Tunomize only'),
+                      ),
                     TextButton(
                       onPressed: _isSaving
                           ? null

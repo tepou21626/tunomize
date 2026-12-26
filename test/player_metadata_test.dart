@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:tunomize/ui/core/artwork_editor.dart';
+import 'cover_fixture.dart';
 import 'package:tunomize/ui/core/track_artwork_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tunomize/ui/core/track_title_widget.dart';
@@ -11,6 +14,27 @@ import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
 import 'package:tunomize/ui/player/widgets/player_metadata.dart';
 
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
+  bool locked = false;
+  int attempts = 0;
+  Uint8List? saved;
+  @override
+  Future<bool> writeFrontCover(Track track, Uint8List bytes) async {
+    attempts++;
+    if (locked) {
+      throw FileSystemException(
+        'Locked',
+        track.path,
+        const OSError('Sharing violation', 32),
+      );
+    }
+    return true;
+  }
+
+  @override
+  Future<void> saveArtwork(Track track, Uint8List bytes) async {
+    saved = bytes;
+  }
+
   @override
   List<Track> get tracks => [];
   @override
@@ -24,6 +48,51 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
 }
 
 void main() {
+  for (final locked in [false, true]) {
+    testWidgets('cover-only save with invalid imported year, locked=$locked', (
+      tester,
+    ) async {
+      final model = _Library()..locked = locked;
+      final song = Track(
+        title: 'Song',
+        artist: 'Artist',
+        path: 'song.mp3',
+        year: DateTime(1),
+        duration: Duration.zero,
+      );
+      final bytes = (await tester.runAsync(() => cover(Colors.blue)))!;
+      await tester.pumpWidget(
+        ChangeNotifierProvider<CollectionViewModel>.value(
+          value: model,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => editPlayerTrack(context, song),
+                  child: const Text('Edit'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      tester.widget<ArtworkEditor>(find.byType(ArtworkEditor)).onChanged(bytes);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      if (locked) {
+        expect(find.textContaining('file is in use'), findsOneWidget);
+        expect(model.saved, isNull);
+        await tester.tap(find.text('Save in Tunomize only'));
+        await tester.pumpAndSettle();
+      }
+      expect(model.attempts, 1);
+      expect(model.saved, bytes);
+      expect(find.byType(EditTrackDialogWidget), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }
   testWidgets('Windows song titles reveal from the center and retract', (
     tester,
   ) async {

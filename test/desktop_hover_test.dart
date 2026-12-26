@@ -2,9 +2,78 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
+import 'package:tunomize/ui/core/main_drawer.dart';
 import 'package:tunomize/ui/home/widgets/home_screen.dart';
 
 void main() {
+  testWidgets('Windows navigation, tabs and selection controls use a hand', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(Colors.indigo, Brightness.dark),
+        home: DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            bottomNavigationBar: MusicNavigation(
+              selectedIndex: 0,
+              onItemClicked: (_) {},
+            ),
+            body: Column(
+              children: [
+                const TabBar(
+                  tabs: [
+                    Tab(text: 'Songs'),
+                    Tab(text: 'Albums'),
+                  ],
+                ),
+                Checkbox(value: false, onChanged: (_) {}),
+                const Checkbox(value: false, onChanged: null),
+                FloatingActionButton(
+                  onPressed: () {},
+                  child: const Icon(Icons.shuffle),
+                ),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('OR')),
+                    ButtonSegment(value: true, label: Text('AND')),
+                  ],
+                  selected: const {false},
+                  onSelectionChanged: (_) {},
+                ),
+                MenuItemButton(onPressed: () {}, child: const Text('Sort')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final target in [
+      find.text('Collection'),
+      find.text('Albums'),
+      find.byType(Checkbox).first,
+      find.byIcon(Icons.shuffle),
+      find.text('AND'),
+      find.text('Sort'),
+    ]) {
+      await mouse.moveTo(tester.getCenter(target));
+      await tester.pumpAndSettle();
+      expect(
+        tester.binding.mouseTracker.debugDeviceActiveCursor(1),
+        SystemMouseCursors.click,
+        reason: target.toString(),
+      );
+    }
+    await mouse.moveTo(tester.getCenter(find.byType(Checkbox).last));
+    await tester.pumpAndSettle();
+    expect(
+      tester.binding.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.basic,
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   testWidgets(
     'Windows interactive controls show a hand without shifting layout',
     (tester) async {

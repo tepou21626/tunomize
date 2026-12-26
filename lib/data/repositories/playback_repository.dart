@@ -250,12 +250,14 @@ class PlaybackRepository {
   ValueNotifier<TrackStatus> get status => _status;
   ValueNotifier<Duration> get activeTrackPosition => _activeTrackPosition;
   ValueNotifier<Duration> get activeTrackDuration => _activeTrackDuration;
+  int _coverRequest = 0;
   Future<void> _loadCover(Track track) async {
+    final request = ++_coverRequest;
     _currentAlbumCover.value = null;
     final bytes = track.artworkRevision > 0
         ? await _tracksRepository.artwork(track.path)
         : await _fileService.loadEmbeddedAlbumCover(track.path);
-    if (_currentTrack.value?.path == track.path) {
+    if (request == _coverRequest && _currentTrack.value?.path == track.path) {
       _currentAlbumCover.value = bytes;
     }
   }
@@ -332,6 +334,7 @@ class PlaybackRepository {
 
   final shuffleMode = ValueNotifier(ShuffleMode.random);
   final _recent = <String>{};
+  Iterable<String> get recentlyPlayed => _recent.toList().reversed;
 
   void selectShuffleMode(ShuffleMode mode) {
     final current = currentIndex.value;

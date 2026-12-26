@@ -83,6 +83,9 @@ class _OnlineArtworkDialogState extends State<OnlineArtworkDialog> {
                   bytes,
                   fit: BoxFit.contain,
                   cacheWidth: 800,
+                  errorBuilder: (_, _, _) => const Center(
+                    child: Text('Could not display the artwork preview.'),
+                  ),
                 ),
               )
             : Text(

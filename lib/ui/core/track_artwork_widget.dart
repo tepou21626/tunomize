@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -76,6 +77,8 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
   void _scheduleOriginal() {
     _idle?.cancel();
     final generation = ++_generation;
+    // The full-size saved cover takes precedence over the embedded picture.
+    if (widget.track.artworkRevision > 0) return;
     if (_position?.isScrollingNotifier.value == true) return;
     _idle = Timer(const Duration(milliseconds: 250), () {
       final library = context.read<CollectionViewModel>();
@@ -152,9 +155,11 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
     _loadedPath = widget.track.path;
     _loadedAlbum = widget.track.album;
     final model = context.read<CollectionViewModel>();
-    // Skip file reads for rows that leave the list during a fast scroll.
-    if (Scrollable.maybeOf(context)?.position.isScrollingNotifier.value ==
-        true) {
+    final cached = model.cachedPreview(widget.track);
+    if (cached != null && _failed[cached] != true) {
+      _imageFuture = SynchronousFuture<Uint8List?>(cached);
+    } else if (_position?.isScrollingNotifier.value == true) {
+      // Only defer cache misses for rows that may leave during a fling.
       _imageFuture = null;
       _delay = Timer(const Duration(milliseconds: 100), () {
         setState(() {
@@ -218,7 +223,15 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
               if (snapshot.connectionState != ConnectionState.done) {
                 return placeholder;
               }
-              if (image != null) return thumbnail(image, embedded);
+              if (image != null) {
+                if (image.isNotEmpty && _failed[image] != true) {
+                  context.read<CollectionViewModel>().rememberPreview(
+                    widget.track,
+                    image,
+                  );
+                }
+                return thumbnail(image, embedded);
+              }
               // An ordinary cache miss already searches embedded covers.
               return widget.track.artworkRevision > 0 || snapshot.hasError
                   ? embedded()

@@ -226,93 +226,185 @@ class _CollapsedPlayerBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cover = viewModel.selectedAlbumCover.value;
     final isWindows = Theme.of(context).platform == TargetPlatform.windows;
-    return SizedBox(
-      height: 76,
-      child: Semantics(
-        button: true,
-        label: 'Expand player',
-        child: InkWell(
-          mouseCursor: windowsClickCursor,
-          hoverColor: Colors.transparent,
-          onTap: onExpand,
-          child: Row(
-            children: [
-              const SizedBox(width: 12),
-              PlayerCover(
-                track: track,
-                cover: cover,
-                size: 50,
-                popOnHover: isWindows,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return GestureDetector(
+      onHorizontalDragEnd: (event) {
+        final speed = event.primaryVelocity ?? 0;
+        if (speed.abs() < 180) return;
+        HapticFeedback.selectionClick();
+        speed < 0 ? viewModel.next() : viewModel.previous();
+      },
+      onVerticalDragEnd: (event) {
+        if ((event.primaryVelocity ?? 0) < -120) {
+          HapticFeedback.selectionClick();
+          onExpand();
+        }
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _CollapsedSeekBar(key: ValueKey(track.path), viewModel: viewModel),
+          SizedBox(
+            height:
+                61 +
+                (MediaQuery.textScalerOf(context).scale(30) - 30).clamp(
+                      0,
+                      100,
+                    ) *
+                    1.3,
+            child: Semantics(
+              button: true,
+              label: 'Expand player',
+              child: InkWell(
+                mouseCursor: windowsClickCursor,
+                hoverColor: Colors.transparent,
+                onTap: onExpand,
+                child: Row(
                   children: [
-                    PlayerLink(
-                      track.title,
+                    const SizedBox(width: 12),
+                    PlayerCover(
+                      track: track,
+                      cover: cover,
+                      size: 50,
                       popOnHover: isWindows,
-                      onTap: isWindows
-                          ? () => editPlayerTrack(context, track)
-                          : onExpand,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          PlayerLink(
+                            track.title,
+                            popOnHover: isWindows,
+                            onTap: isWindows
+                                ? () => editPlayerTrack(context, track)
+                                : onExpand,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          PlayerLink(
+                            track.artist,
+                            popOnHover: isWindows,
+                            onTap: () =>
+                                context.read<OpenCollection>()(1, track.artist),
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                              fontSize: 14,
+                              height: 1.2,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    PlayerLink(
-                      track.artist,
-                      popOnHover: isWindows,
-                      onTap: () =>
-                          context.read<OpenCollection>()(1, track.artist),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 14,
-                        height: 1.2,
-                      ),
+                    IconButton(
+                      tooltip: 'Previous',
+                      onPressed: viewModel.previous,
+                      icon: const Icon(Icons.skip_previous),
                     ),
-                    if (track.album != null && track.album!.trim().isNotEmpty)
-                      PlayerLink(
-                        track.album!,
-                        albumTrack: track,
-                        popOnHover: isWindows,
-                        onTap: () =>
-                            context.read<OpenCollection>()(2, track.album!),
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                          height: 1.2,
+                    ValueListenableBuilder<TrackStatus>(
+                      valueListenable: viewModel.selectedTrackStatus,
+                      builder: (context, status, _) => IconButton.filledTonal(
+                        tooltip: status == TrackStatus.PLAYING
+                            ? 'Pause'
+                            : 'Play',
+                        onPressed: viewModel.toggleTrackStatus,
+                        icon: PlaybackIcon(
+                          playing: status == TrackStatus.PLAYING,
                         ),
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Next',
+                      onPressed: viewModel.next,
+                      icon: const Icon(Icons.skip_next),
+                    ),
+                    _ImmersiveButton(onOpenPlayer),
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Previous',
-                onPressed: viewModel.previous,
-                icon: const Icon(Icons.skip_previous),
-              ),
-              ValueListenableBuilder<TrackStatus>(
-                valueListenable: viewModel.selectedTrackStatus,
-                builder: (context, status, _) => IconButton.filledTonal(
-                  tooltip: status == TrackStatus.PLAYING ? 'Pause' : 'Play',
-                  onPressed: viewModel.toggleTrackStatus,
-                  icon: PlaybackIcon(playing: status == TrackStatus.PLAYING),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Next',
-                onPressed: viewModel.next,
-                icon: const Icon(Icons.skip_next),
-              ),
-              _ImmersiveButton(onOpenPlayer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CollapsedSeekBar extends StatefulWidget {
+  const _CollapsedSeekBar({super.key, required this.viewModel});
+  final PlayerViewModel viewModel;
+
+  @override
+  State<_CollapsedSeekBar> createState() => _CollapsedSeekBarState();
+}
+
+class _CollapsedSeekBarState extends State<_CollapsedSeekBar> {
+  double? _preview;
+  String _time(int milliseconds) {
+    final seconds = milliseconds ~/ 1000;
+    return "${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}";
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = widget.viewModel;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        player.activeTrackDuration,
+        player.activeTrackPosition,
+      ]),
+      builder: (context, _) {
+        final end = player.activeTrackDuration.value.inMilliseconds;
+        final position = player.activeTrackPosition.value.inMilliseconds;
+        final progress = end <= 0
+            ? 0.0
+            : _preview ?? (position / end).clamp(0.0, 1.0);
+        final windows = Theme.of(context).platform == TargetPlatform.windows;
+        final elapsed = _time((progress * end).round());
+        final slider = SizedBox(
+          height: 24,
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              showValueIndicator: windows ? ShowValueIndicator.onDrag : null,
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+            ),
+            child: Slider(
+              value: progress,
+              label: windows ? elapsed : null,
+              onChanged: end <= 0
+                  ? null
+                  : (value) => setState(() => _preview = value),
+              onChangeEnd: end <= 0
+                  ? null
+                  : (value) {
+                      setState(() => _preview = null);
+                      player.seekTo(
+                        Duration(milliseconds: (value * end).round()),
+                      );
+                    },
+            ),
+          ),
+        );
+        if (!windows) return slider;
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              Text(elapsed, style: Theme.of(context).textTheme.labelSmall),
+              Expanded(child: slider),
+              Text(_time(end), style: Theme.of(context).textTheme.labelSmall),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

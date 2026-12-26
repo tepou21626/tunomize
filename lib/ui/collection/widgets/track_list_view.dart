@@ -1,3 +1,4 @@
+import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -42,6 +43,8 @@ class TrackListView extends StatefulWidget {
 
 class _TrackListViewState extends State<TrackListView> {
   Timer? _settle;
+  String _query = '';
+  bool _searching = false;
   PlaylistSort _sort = PlaylistSort.title;
   List<Track>? _input, _ordered;
   List<Track> _songs(List<Track> input) {
@@ -81,8 +84,8 @@ class _TrackListViewState extends State<TrackListView> {
     final colors = Theme.of(context).colorScheme;
     return Consumer<CollectionViewModel>(
       builder: (context, viewModel, build) {
-        final tracks = widget.source ?? _songs(viewModel.tracks);
-        if (tracks.isEmpty) {
+        final all = widget.source ?? _songs(viewModel.tracks);
+        if (all.isEmpty) {
           return Center(
             child: Padding(
               padding: const EdgeInsets.all(32),
@@ -126,6 +129,19 @@ class _TrackListViewState extends State<TrackListView> {
             ),
           );
         }
+        final tracks = _query.isEmpty
+            ? all
+            : all
+                  .where(
+                    (t) => [
+                      t.title,
+                      t.artist,
+                      t.album ?? '',
+                      ...?t.genres,
+                      ...t.tags,
+                    ].any((text) => text.toLowerCase().contains(_query)),
+                  )
+                  .toList();
         final scale = MediaQuery.textScalerOf(context);
         final extraHeight = (scale.scale(16) + scale.scale(14) - 30).clamp(
           0.0,
@@ -134,9 +150,9 @@ class _TrackListViewState extends State<TrackListView> {
         final list = NotificationListener<ScrollUpdateNotification>(
           onNotification: _onScroll,
           child: IndexedScroll(
-            key: ValueKey(_sort),
+            key: PageStorageKey((_sort, _query.isEmpty)),
             count: tracks.length,
-            extent: 92 + extraHeight * 1.6,
+            extent: 92 + (Option.density.value - 1) * 6 + extraHeight * 1.6,
             label: (i) => switch (_sort) {
               PlaylistSort.year => tracks[i].year?.year.toString() ?? '\u2014',
               PlaylistSort.added => MaterialLocalizations.of(
@@ -147,7 +163,8 @@ class _TrackListViewState extends State<TrackListView> {
             builder: (controller) => ListView.builder(
               controller: controller,
               // Let the sliver calculate the destination without laying out skipped rows.
-              itemExtent: 92 + extraHeight * 1.6,
+              itemExtent:
+                  92 + (Option.density.value - 1) * 6 + extraHeight * 1.6,
               padding: widget.source == null
                   ? const EdgeInsets.fromLTRB(16, 12, 16, 96)
                   : TrackListView.listPadding,
@@ -186,10 +203,32 @@ class _TrackListViewState extends State<TrackListView> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  Expanded(
-                    child: Text(
-                      '${tracks.length} ${tracks.length == 1 ? 'song' : 'songs'}',
+                  if (_searching)
+                    Expanded(
+                      child: TextField(
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          hintText: 'Filter songs',
+                        ),
+                        onChanged: (v) =>
+                            setState(() => _query = v.trim().toLowerCase()),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: Text(
+                        '${tracks.length} ${tracks.length == 1 ? 'song' : 'songs'}',
+                      ),
                     ),
+                  IconButton(
+                    tooltip: _searching ? 'Clear filter' : 'Filter songs',
+                    icon: Icon(
+                      _searching ? Icons.close_rounded : Icons.search_rounded,
+                    ),
+                    onPressed: () => setState(() {
+                      _query = '';
+                      _searching = !_searching;
+                    }),
                   ),
                   TrackSortButton(
                     labels: labels,
@@ -207,8 +246,11 @@ class _TrackListViewState extends State<TrackListView> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  list,
-                  if (!TrackSelection.active(context))
+                  if (tracks.isEmpty)
+                    const Center(child: Text("No matching songs"))
+                  else
+                    list,
+                  if (tracks.isNotEmpty && !TrackSelection.active(context))
                     FloatingLibraryActions(
                       children: [
                         FloatingActionButton(

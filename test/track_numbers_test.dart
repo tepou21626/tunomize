@@ -126,6 +126,9 @@ void main() {
       expect(pictures.first.bytes, jpeg);
       expect(pictures.last.pictureType, tags.PictureType.coverBack);
       expect(pictures.last.bytes, png);
+      expect(await files.saveFrontCover(file.path, png), isTrue);
+      expect(await files.loadEmbeddedAlbumCover(file.path), png);
+      expect(files.loadTrackDataFromPath(file.path).album, 'New album');
       final bytes = file.readAsBytesSync();
       final size = bytes.sublist(6, 10).fold<int>(0, (v, b) => (v << 7) | b);
       expect(bytes.sublist(10 + size), audio);

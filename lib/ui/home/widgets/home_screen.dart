@@ -1,9 +1,11 @@
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/core/track_search_dialog.dart';
 import 'package:tunomize/ui/core/brand_surface.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/tunomize_brand.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
-import 'package:tunomize/ui/studio/studio_screen.dart';
+import 'package:tunomize/ui/studio/appearance.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
@@ -199,9 +201,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                       trailing: ReorderableDragStartListener(
                         index: i,
-                        child: const Padding(
-                          padding: EdgeInsets.all(8),
-                          child: Icon(Icons.drag_handle),
+                        child: const DesktopHover(
+                          child: Padding(
+                            padding: EdgeInsets.all(8),
+                            child: Icon(Icons.drag_handle),
+                          ),
                         ),
                       ),
                     );
@@ -243,9 +247,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     });
   }
 
+  bool? _extended;
+  Future<void> _search() async {
+    final track = await showDialog<Track>(
+      context: context,
+      builder: (_) => const TrackSearchDialog(playOnSelect: true),
+    );
+    if (track == null || !mounted) return;
+    final playback = context.read<PlaybackRepository>();
+    final queue = playback.queue;
+    if (queue.isEmpty) return playback.setQueue([track]);
+    final index = queue.indexWhere((item) => item.path == track.path);
+    if (index >= 0) return playback.playAtIndex(index);
+    await playback.enqueue(track);
+    final added = playback.queue.indexWhere((item) => item.path == track.path);
+    if (added >= 0) await playback.playAtIndex(added);
+  }
+
   int _selectedIndex = 0;
   int? _selectedPlaylistId;
-  bool _isPlayerPanelExpanded = true;
+  bool _isPlayerPanelExpanded = false;
 
   @override
   void initState() {
@@ -303,6 +324,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
     final colors = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final sidebar = Platform.isWindows && width >= 760;
+    final expandable = sidebar && width >= 960;
+    final extended = expandable && (_extended ?? true);
+    final navigation = MusicNavigation(
+      selectedIndex: _selectedIndex,
+      onItemClicked: _onItemClicked,
+      sidebar: sidebar,
+      extended: extended,
+    );
     final preview = _selectedIndex == 5 ? context.read<StudioPreview>() : null;
     return Scaffold(
       appBar: AppBar(
@@ -310,6 +341,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         flexibleSpace: BrandSurface(preview: preview),
         actionsPadding: const EdgeInsetsDirectional.only(end: 12),
         actions: [
+          IconButton(
+            tooltip: 'Search library',
+            icon: const Icon(Icons.search_rounded),
+            onPressed: _search,
+          ),
           PopupMenuButton<String>(
             tooltip: 'Player and home',
             style: IconButton.styleFrom(
@@ -339,7 +375,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ],
           ),
         ],
-        leadingWidth: 68,
+        leadingWidth: sidebar && !expandable ? 12 : 68,
         titleSpacing: 4,
         backgroundColor: colors.surfaceContainerLow,
         shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
@@ -357,87 +393,122 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
           ),
         ),
-        leading: Builder(
-          builder: (context) {
-            return Center(
-              child: IconButton(
-                tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
-                style: IconButton.styleFrom(
-                  backgroundColor: colors.primaryContainer,
-                  foregroundColor: colors.onPrimaryContainer,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.menu),
-                onPressed: () {
-                  Scaffold.of(context).openDrawer();
+        automaticallyImplyLeading: false,
+        leading: sidebar
+            ? (expandable
+                  ? IconButton(
+                      tooltip: extended ? 'Collapse sidebar' : 'Expand sidebar',
+                      icon: Icon(
+                        extended ? Icons.menu_open_rounded : Icons.menu_rounded,
+                      ),
+                      onPressed: () => setState(() => _extended = !extended),
+                    )
+                  : const SizedBox.shrink())
+            : Builder(
+                builder: (context) {
+                  return Center(
+                    child: IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).openAppDrawerTooltip,
+                      style: IconButton.styleFrom(
+                        backgroundColor: colors.primaryContainer,
+                        foregroundColor: colors.onPrimaryContainer,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.menu),
+                      onPressed: () {
+                        Scaffold.of(context).openDrawer();
+                      },
+                    ),
+                  );
                 },
               ),
-            );
-          },
-        ),
       ),
-      body: Stack(
-        fit: StackFit.expand,
+      bottomNavigationBar: sidebar ? null : navigation,
+      body: Row(
         children: [
-          MusicBackground(preview: preview),
-          Provider<OpenCollection>.value(
-            value: _openCollection,
-            child: Column(
+          if (sidebar) navigation,
+          Expanded(
+            key: const ValueKey('content'),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                Expanded(
-                  child: NavigationSwitcher(
-                    child: switch (_selectedIndex) {
-                      6 => const LibraryTools(),
-                      5 => const StudioScreen(),
-                      4 => const QueueScreen(),
-                      1 => CollectionScreen(
-                        key: ValueKey(_jump),
-                        tab: _tab,
-                        initialGenre: _initialGenre,
+                MusicBackground(preview: preview),
+                Provider<OpenCollection>.value(
+                  value: _openCollection,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: NavigationSwitcher(
+                          child: switch (_selectedIndex) {
+                            6 => const LibraryTools(),
+                            5 => const StudioTabs(),
+                            4 => const QueueScreen(),
+                            1 => CollectionScreen(
+                              key: ValueKey(_jump),
+                              tab: _tab,
+                              initialGenre: _initialGenre,
+                            ),
+                            2 => const SettingsScreen(),
+                            3 => PlaylistsScreen(
+                              key: ValueKey(_selectedPlaylistId),
+                              selectedPlaylistId: _selectedPlaylistId,
+                            ),
+                            _ => HomeLanding(
+                              onCustomize: () => _action("home"),
+                              order: context
+                                  .watch<SettingsViewModel>()
+                                  .visibleHome,
+                              onNavigate: _onItemClicked,
+                              onPlaylist: _openPlaylist,
+                            ),
+                          },
+                        ),
                       ),
-                      2 => const SettingsScreen(),
-                      3 => PlaylistsScreen(
-                        key: ValueKey(_selectedPlaylistId),
-                        selectedPlaylistId: _selectedPlaylistId,
+                      PlayerScreen(
+                        onOpenPlayer: _openPlayer,
+                        isExpanded: _isPlayerPanelExpanded,
+                        onPlaylistSelected: _openPlaylist,
+                        onToggleExpanded: () => setState(() {
+                          _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
+                        }),
                       ),
-                      _ => HomeLanding(
-                        order: context.watch<SettingsViewModel>().visibleHome,
-                        onNavigate: _onItemClicked,
-                        onPlaylist: _openPlaylist,
-                      ),
-                    },
+                    ],
                   ),
-                ),
-                PlayerScreen(
-                  onOpenPlayer: _openPlayer,
-                  isExpanded: _isPlayerPanelExpanded,
-                  onPlaylistSelected: _openPlaylist,
-                  onToggleExpanded: () => setState(() {
-                    _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
-                  }),
                 ),
               ],
             ),
           ),
         ],
       ),
-      drawer: MainDrawer(
-        preview: preview,
-        selectedIndex: _selectedIndex,
-        onItemClicked: _onItemClicked,
-      ),
+      drawer: sidebar
+          ? null
+          : MainDrawer(
+              preview: preview,
+              selectedIndex: _selectedIndex,
+              onItemClicked: _onItemClicked,
+            ),
     );
   }
 }
 
 ThemeData appTheme(Color seed, Brightness brightness) {
-  final colors = ColorScheme.fromSeed(
+  var colors = ColorScheme.fromSeed(
     seedColor: seed,
     brightness: brightness,
     dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
   );
+  if (brightness == Brightness.dark && Option.amoled.enabled) {
+    colors = colors.copyWith(
+      surface: Colors.black,
+      surfaceContainerLowest: Colors.black,
+      surfaceContainerLow: Colors.black,
+      surfaceContainer: const Color(0xff101010),
+    );
+  }
   final cursor = windowsClickCursor;
   final motion = ButtonStyle(
     mouseCursor: cursor,
@@ -446,6 +517,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
   final hover = cursor == null ? null : colors.primary.withValues(alpha: .11);
   return ThemeData(
     colorScheme: colors,
+    visualDensity: VisualDensity(vertical: (Option.density.value - 1) * 1.5),
     brightness: brightness,
     useMaterial3: true,
     textTheme: const TextTheme(
@@ -461,6 +533,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       thickness: 1,
     ),
     listTileTheme: ListTileThemeData(
+      mouseCursor: cursor,
       iconColor: colors.primary,
       subtitleTextStyle: TextStyle(
         color: colors.onSurfaceVariant,
@@ -487,6 +560,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     sliderTheme: SliderThemeData(
+      mouseCursor: cursor,
       trackHeight: 6,
       inactiveTrackColor: colors.surfaceContainerHighest,
     ),
@@ -502,6 +576,18 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       ),
     ),
     iconButtonTheme: IconButtonThemeData(style: motion),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: motion),
+    menuButtonTheme: MenuButtonThemeData(
+      style: ButtonStyle(mouseCursor: cursor),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(mouseCursor: cursor),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      mouseCursor: cursor,
+    ),
+    checkboxTheme: CheckboxThemeData(mouseCursor: cursor),
+    radioTheme: RadioThemeData(mouseCursor: cursor),
     filledButtonTheme: FilledButtonThemeData(style: motion),
     textButtonTheme: TextButtonThemeData(style: motion),
     outlinedButtonTheme: OutlinedButtonThemeData(style: motion),
@@ -543,6 +629,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       ),
     ),
     tabBarTheme: TabBarThemeData(
+      mouseCursor: cursor,
       dividerColor: Colors.transparent,
       indicatorSize: TabBarIndicatorSize.tab,
       indicator: BoxDecoration(

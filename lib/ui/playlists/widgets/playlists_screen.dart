@@ -519,14 +519,14 @@ Future<bool> addTracksToPlaylist(
           builder: (dialogContext) => SimpleDialog(
             title: const Text('Add to playlist'),
             children: [
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(dialogContext, -1),
-                child: const Text('+ Create playlist'),
+              ListTile(
+                onTap: () => Navigator.pop(dialogContext, -1),
+                title: const Text('+ Create playlist'),
               ),
               for (final playlist in vm.userPlaylists)
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(dialogContext, playlist.id),
-                  child: HoverText(playlist.name),
+                ListTile(
+                  onTap: () => Navigator.pop(dialogContext, playlist.id),
+                  title: HoverText(playlist.name),
                 ),
             ],
           ),

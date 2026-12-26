@@ -24,8 +24,9 @@ class TrackSearchDialog extends StatefulWidget {
     super.key,
     this.excludedPaths = const {},
     this.selectOnly = false,
+    this.playOnSelect = false,
   });
-  final bool selectOnly;
+  final bool selectOnly, playOnSelect;
 
   final Set<String> excludedPaths;
 
@@ -102,7 +103,11 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                       children: [
                         Expanded(
                           child: Text(
-                            widget.selectOnly ? 'Select a song' : 'Add a song',
+                            widget.playOnSelect
+                                ? 'Play a song'
+                                : widget.selectOnly
+                                ? 'Select a song'
+                                : 'Add a song',
                             style: theme.textTheme.headlineSmall,
                           ),
                         ),
@@ -219,7 +224,9 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           trailing: Icon(
-                            widget.selectOnly
+                            widget.playOnSelect
+                                ? Icons.play_arrow_rounded
+                                : widget.selectOnly
                                 ? Icons.chevron_right_rounded
                                 : Icons.add_circle_outline_rounded,
                             color: colors.primary,

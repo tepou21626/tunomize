@@ -73,31 +73,39 @@ class SongRowContent extends StatelessWidget {
             ReorderableDragStartListener(
               enabled: reorderable,
               index: position! - 1,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 32),
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-                decoration: BoxDecoration(
-                  color: colors.secondaryContainer,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$position',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: colors.onSecondaryContainer,
-                        fontWeight: FontWeight.w700,
+              child: MouseRegion(
+                cursor: reorderable
+                    ? SystemMouseCursors.click
+                    : MouseCursor.defer,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 32),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.secondaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$position',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.onSecondaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    if (reorderable)
-                      Icon(
-                        Icons.drag_handle_rounded,
-                        size: 18,
-                        color: colors.onSecondaryContainer,
-                      ),
-                  ],
+                      if (reorderable)
+                        Icon(
+                          Icons.drag_handle_rounded,
+                          size: 18,
+                          color: colors.onSecondaryContainer,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

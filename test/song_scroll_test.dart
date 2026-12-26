@@ -69,6 +69,57 @@ class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
 }
 
 void main() {
+  testWidgets('returning during a drag shows the cached preview immediately', (
+    tester,
+  ) async {
+    final library = _Library()
+      ..cached = await tester.runAsync(() => cover(Colors.red));
+    library.embedded = library.cached;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<CollectionViewModel>.value(
+        value: library,
+        child: MaterialApp(
+          home: ListView.builder(
+            itemExtent: 80,
+            itemCount: 100,
+            itemBuilder: (_, i) =>
+                TrackArtworkWidget(track: library.tracks[i], colorIndex: i),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final first = find.byWidgetPredicate(
+      (w) => w is TrackArtworkWidget && w.colorIndex == 0,
+    );
+    final images = find.descendant(of: first, matching: find.byType(Image));
+    final provider = tester.widget<Image>(images).image;
+    await tester.runAsync(() => precacheImage(provider, tester.element(first)));
+    await tester.pump();
+    library.requests.clear();
+    final drag = await tester.startGesture(const Offset(300, 500));
+    await drag.moveBy(const Offset(0, -40));
+    await drag.moveBy(const Offset(0, -1600));
+    await tester.pump();
+    expect(first, findsNothing);
+    await drag.moveBy(const Offset(0, 1600));
+    await tester.pump();
+    expect(tester.widget<Image>(images).image, provider);
+    expect(
+      find.descendant(
+        of: first,
+        matching: find.byType(TrackArtworkPlaceholder),
+      ),
+      findsNothing,
+    );
+    expect(library.requests, isEmpty);
+    expect(library.fallbacks, isEmpty);
+    await drag.cancel();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(library.fallbacks, contains('0'));
+  });
+
   testWidgets('unusable thumbnail retries once and resets for the next track', (
     tester,
   ) async {

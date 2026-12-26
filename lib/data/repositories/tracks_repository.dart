@@ -304,6 +304,8 @@ class TracksRepository {
       _fileService.loadEmbeddedAlbumCover(path);
 
   Future<Uint8List?> artwork(String path) => _databaseService.artwork(path);
+  Future<bool> writeFrontCover(String path, Uint8List bytes) =>
+      _fileService.saveFrontCover(path, bytes);
   Future<void> saveArtwork(Track track, Uint8List bytes) async {
     await _databaseService.saveArtwork(track.path, bytes);
     _artPaths.add(track.path);
