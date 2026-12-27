@@ -217,16 +217,8 @@ class MusicPlayerService {
   Future<Duration?> selectTrack(Track track) {
     cancelBlend();
     _generation++;
-    final file = File(track.path);
-    if (!file.existsSync()) {
-      debugPrint("File not found: ${track.path}");
-      throw Error();
-    }
-
-    // Load local files through the player's file source instead of converting
-    // the path to a file:// URL (which can be rejected by some platform
-    // player backends).
-    return _load(_player, file.path, _generation);
+    // Let setFilePath report missing files without blocking the UI on a stat.
+    return _load(_player, track.path, _generation);
   }
 
   Future<void> adjustPosition(Duration? targetPosition) {

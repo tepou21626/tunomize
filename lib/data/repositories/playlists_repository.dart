@@ -368,11 +368,14 @@ class PlaylistsRepository extends ChangeNotifier {
   Future<void> refreshMostPlayed() async {
     await _initialized;
     final playlist = _playlists.firstWhere((item) => item.isMostPlayed);
+    // Many tracks tie at one play. Normalize each tied title only once.
+    final titles = <Track, String>{};
+    String title(Track track) => titles[track] ??= sortKey(track.title);
     final rankedTracks =
         _tracks().where((track) => track.playCount > 0).toList()..sort((a, b) {
           final byCount = b.playCount.compareTo(a.playCount);
           if (byCount != 0) return byCount;
-          final byTitle = sortKey(a.title).compareTo(sortKey(b.title));
+          final byTitle = title(a).compareTo(title(b));
           return byTitle != 0 ? byTitle : a.path.compareTo(b.path);
         });
     final paths = rankedTracks

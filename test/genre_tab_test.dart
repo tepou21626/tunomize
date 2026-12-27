@@ -13,6 +13,8 @@ import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
   @override
+  final playCountRevision = ValueNotifier(0);
+  @override
   final tracks = <Track>[];
   String? removed;
   @override

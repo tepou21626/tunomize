@@ -30,8 +30,6 @@ class CollectionViewModel extends ChangeNotifier {
       notifyListeners();
     };
     _tracksRepository.isInit.addListener(_tracksListener);
-    _playCountListener = () => notifyListeners();
-    _tracksRepository.playCountRevision.addListener(_playCountListener);
   }
 
   late final TracksRepository _tracksRepository;
@@ -39,7 +37,8 @@ class CollectionViewModel extends ChangeNotifier {
   late final ArtistsRepository _artistsRepository;
   late final AlbumsRepository _albumsRepository;
   late final VoidCallback _tracksListener;
-  late final VoidCallback _playCountListener;
+  ValueListenable<int> get playCountRevision =>
+      _tracksRepository.playCountRevision;
   String? _selectedArtistName;
   String? _selectedAlbumName;
 
@@ -196,12 +195,10 @@ class CollectionViewModel extends ChangeNotifier {
     required bool shuffled,
   }) async {
     await _playbackRepository.setQueue(songs, shuffled: shuffled);
-    notifyListeners();
   }
 
   Future<void> selectTrack(int index, {List<Track>? source}) async {
     await _playbackRepository.setQueue(source ?? tracks, startIndex: index);
-    notifyListeners();
   }
 
   Future<Map<String, String>> batchEdit(
@@ -249,7 +246,6 @@ class CollectionViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _tracksRepository.isInit.removeListener(_tracksListener);
-    _tracksRepository.playCountRevision.removeListener(_playCountListener);
     _artistsRepository.removeListener(_onArtistsChanged);
     _albumsRepository.removeListener(_onAlbumsChanged);
     super.dispose();

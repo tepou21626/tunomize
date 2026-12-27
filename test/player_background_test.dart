@@ -4,8 +4,50 @@ import 'cover_fixture.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/player/widgets/player_background.dart';
+import 'package:tunomize/ui/home/widgets/home_screen.dart'
+    show ArtworkThemeBuilder;
+import 'package:tunomize/ui/core/album_accent.dart';
 
 void main() {
+  testWidgets('cover changes only rebuild the app for a new theme color', (
+    tester,
+  ) async {
+    final source = ValueNotifier<Uint8List?>(null);
+    final colors = <Color?>[];
+    Future<void> show(bool enabled) => tester.pumpWidget(
+      ArtworkThemeBuilder(
+        cover: enabled ? source : null,
+        builder: (_, color) {
+          colors.add(color);
+          return const SizedBox();
+        },
+      ),
+    );
+    final bytes = (await tester.runAsync(() => cover(Colors.blue)))!;
+    final accent = await tester.runAsync(() => coverColor(bytes));
+    expect(accent, isNotNull);
+    await show(false);
+    source.value = bytes;
+    await tester.pump();
+    expect(colors, [null]);
+    await show(true);
+    await tester.runAsync(() => coverColor(bytes));
+    await tester.pump();
+    expect(colors.last, accent);
+    colors.clear();
+    source.value = null;
+    await tester.pump(const Duration(milliseconds: 50));
+    source.value = bytes;
+    await tester.runAsync(() => coverColor(bytes));
+    await tester.pumpAndSettle();
+    expect(colors, isEmpty);
+    source.value = null;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(colors, [null]);
+    await show(false);
+    source.dispose();
+  });
+
   testWidgets('hover expands the collapsed panel upward from the bottom', (
     tester,
   ) async {

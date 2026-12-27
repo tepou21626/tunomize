@@ -337,10 +337,13 @@ class PlaybackRepository {
     await savePlaybackState();
   }
 
+  int? _lastSavedSelection;
+
   Future<void> savePlaybackState() async {
     if (!Option.resume.enabled || Option.private.enabled) return;
     final track = _currentTrack.value;
     if (track == null && _selection == 0) return;
+    _lastSavedSelection = _selection;
     if (track != null) _storageService.saveSelectedTrack(track);
     await _storageService.savePlaybackState(
       queuePaths: _queue.map((track) => track.path).toList(),
@@ -368,9 +371,14 @@ class PlaybackRepository {
     bool? shuffled,
   }) async {
     if (startIndex < 0 || startIndex >= tracks.length) return;
+    final useShuffle = shuffled ?? shuffle.value;
+    // Selecting another row in the same list needn't republish every
+    // MediaItem to Android. Keep explicit and implicit reshuffles intact.
+    if (!useShuffle && !shuffle.value && listEquals(_queue, tracks)) {
+      return playAtIndex(startIndex);
+    }
     _queue.clear();
     _queue.addAll(tracks);
-    final useShuffle = shuffled ?? shuffle.value;
     _sourceOrder = null;
     if (useShuffle) {
       startIndex = _shuffleFrom(shuffled == true ? null : startIndex);
@@ -592,7 +600,6 @@ class PlaybackRepository {
     _activeTrackPosition.value = position;
     _activeTrackDuration.value = duration;
     _currentTrack.value = _queue[index];
-    savePlaybackState();
     unawaited(_loadCover(_queue[index]));
   }
 
@@ -645,6 +652,12 @@ class PlaybackRepository {
       if (selection != _selection) return;
       _loading = false;
       debugPrint('Could not play ${track.path}: $error\n$stackTrace');
+    } finally {
+      // Successful starts save the selection together with recent plays.
+      // Persist paused or failed selections too, unless already superseded.
+      if (selection == _selection && _lastSavedSelection != selection) {
+        unawaited(savePlaybackState());
+      }
     }
   }
 
@@ -718,7 +731,6 @@ class PlaybackRepository {
         guard.startFade();
       }
       final song = _queue[currentIndex.value!];
-      _rememberPlay(song);
       // just_audio's play future can stay pending until playback stops.
       unawaited(
         _musicPlayerService.play().catchError((Object error) {
@@ -728,6 +740,7 @@ class PlaybackRepository {
           }
         }),
       );
+      _rememberPlay(song);
       if (record) await _recordPlay(song, selection);
     } catch (error) {
       if (selection == _selection) {

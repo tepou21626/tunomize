@@ -192,6 +192,23 @@ void main() {
     expect(bounds.right - tester.getTopRight(arrow).dx, lessThan(12));
   });
 
+  test('selecting another row only republishes a changed queue', () async {
+    final b = track.clone()..path = 'b';
+    await repo.setQueue([track, b]);
+    final revision = repo.queueChanged.value;
+    final saves = storage.saves;
+
+    await repo.setQueue([track, b], startIndex: 1);
+    expect(storage.saves, saves + 1);
+    expect(repo.currentIndex.value, 1);
+    expect(repo.currentTrack.value?.path, 'b');
+    expect(repo.queueChanged.value, revision);
+
+    await repo.setQueue([b, track]);
+    expect(repo.queueChanged.value, revision + 1);
+    expect(repo.queue, [b, track]);
+  });
+
   testWidgets('queue swipe and undo preserve the current song', (tester) async {
     final b = track.clone()..path = 'b';
     await repo.setQueue([track, b]);

@@ -100,6 +100,13 @@ class _HomeLandingState extends State<HomeLanding> {
   }
 
   Widget content(BuildContext context, List<Map<String, Object?>>? events) {
+    return ValueListenableBuilder<int>(
+      valueListenable: context.watch<CollectionViewModel>().playCountRevision,
+      builder: (context, _, _) => _sections(context, events),
+    );
+  }
+
+  Widget _sections(BuildContext context, List<Map<String, Object?>>? events) {
     final HomeLanding(:order, :onCustomize, :onNavigate, :onPlaylist) = widget;
     final library = context.watch<CollectionViewModel>();
     final model = context.watch<PlaylistViewModel>();
@@ -994,6 +1001,12 @@ class _Spotlight extends StatelessWidget {
                                         : Image.memory(
                                             cover,
                                             key: ObjectKey(cover),
+                                            cacheWidth:
+                                                (side *
+                                                        MediaQuery.devicePixelRatioOf(
+                                                          context,
+                                                        ))
+                                                    .ceil(),
                                             width: side,
                                             height: side,
                                             fit: BoxFit.cover,

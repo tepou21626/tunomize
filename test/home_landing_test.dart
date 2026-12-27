@@ -63,6 +63,8 @@ class _Playback extends Fake implements PlaybackRepository {
 
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
   @override
+  final playCountRevision = ValueNotifier(0);
+  @override
   final tracks = <Track>[];
   late List<Track> queue;
   @override

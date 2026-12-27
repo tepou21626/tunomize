@@ -78,6 +78,13 @@ class _ListeningStatsState extends State<ListeningStats> {
   int group = 0;
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: context.watch<CollectionViewModel>().playCountRevision,
+      builder: (context, _, _) => _stats(context),
+    );
+  }
+
+  Widget _stats(BuildContext context) {
     final theme = Theme.of(context);
     final library = context.watch<CollectionViewModel>().tracks;
     final songs = library.where((t) => t.playCount > 0).toList()

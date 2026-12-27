@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/track_search_dialog.dart';
 import 'package:tunomize/ui/core/brand_surface.dart';
@@ -73,42 +75,103 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<SettingsViewModel>(
-      builder: (context, settings, _) => ValueListenableBuilder(
-        valueListenable: context.read<PlaybackRepository>().currentAlbumCover,
-        builder: (context, cover, _) => FutureBuilder<Color?>(
-          future: settings.artworkTheme && cover != null && cover.isNotEmpty
-              ? coverColor(cover)
-              : null,
-          builder: (context, result) {
-            final seed =
-                settings.artworkTheme &&
-                    result.connectionState == ConnectionState.done
-                ? result.data ?? settings.seed
-                : settings.seed;
-            return MaterialApp(
-              builder: (ctx, child) {
-                final mq = MediaQuery.of(ctx);
-                return MediaQuery(
-                  data: mq.copyWith(
-                    disableAnimations:
-                        mq.disableAnimations || !Option.motion.enabled,
-                  ),
-                  child: child!,
-                );
-              },
-              themeAnimationCurve: Curves.easeInOutCubic,
-              themeAnimationDuration: motionDuration(context, 420),
-              title: constants.APP_NAME,
-              theme: appTheme(seed, Brightness.light),
-              darkTheme: appTheme(seed, Brightness.dark),
-              themeMode: settings.themeMode,
-              home: const HomePage(title: constants.APP_NAME),
-            );
-          },
-        ),
+      builder: (context, settings, _) => ArtworkThemeBuilder(
+        cover: settings.artworkTheme
+            ? context.read<PlaybackRepository>().currentAlbumCover
+            : null,
+        builder: (context, accent) {
+          final seed = accent ?? settings.seed;
+          return MaterialApp(
+            builder: (ctx, child) {
+              final mq = MediaQuery.of(ctx);
+              return MediaQuery(
+                data: mq.copyWith(
+                  disableAnimations:
+                      mq.disableAnimations || !Option.motion.enabled,
+                ),
+                child: child!,
+              );
+            },
+            themeAnimationCurve: Curves.easeInOutCubic,
+            themeAnimationDuration: motionDuration(context, 420),
+            title: constants.APP_NAME,
+            theme: appTheme(seed, Brightness.light),
+            darkTheme: appTheme(seed, Brightness.dark),
+            themeMode: settings.themeMode,
+            home: const HomePage(title: constants.APP_NAME),
+          );
+        },
       ),
     );
   }
+}
+
+// Keep MaterialApp mounted across theme toggles and rebuild it only when
+// the sampled color changes, never for intermediate cover-loading events.
+class ArtworkThemeBuilder extends StatefulWidget {
+  const ArtworkThemeBuilder({
+    super.key,
+    required this.cover,
+    required this.builder,
+  });
+  final ValueListenable<Uint8List?>? cover;
+  final Widget Function(BuildContext, Color?) builder;
+
+  @override
+  State<ArtworkThemeBuilder> createState() => _ArtworkThemeBuilderState();
+}
+
+class _ArtworkThemeBuilderState extends State<ArtworkThemeBuilder> {
+  Color? _accent;
+  Timer? _fallback;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.cover?.addListener(_update);
+    _update();
+  }
+
+  @override
+  void didUpdateWidget(ArtworkThemeBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cover == widget.cover) return;
+    oldWidget.cover?.removeListener(_update);
+    widget.cover?.addListener(_update);
+    _update();
+  }
+
+  Future<void> _update() async {
+    _fallback?.cancel();
+    final source = widget.cover;
+    if (source == null) {
+      _accent = null;
+      return;
+    }
+    final bytes = source.value;
+    if (bytes == null || bytes.isEmpty) {
+      if (_accent != null) {
+        _fallback = Timer(const Duration(milliseconds: 250), () {
+          setState(() => _accent = null);
+        });
+      }
+      return;
+    }
+    final color = await coverColor(bytes);
+    if (mounted && widget.cover?.value == bytes && _accent != color) {
+      setState(() => _accent = color);
+    }
+  }
+
+  @override
+  void dispose() {
+    _fallback?.cancel();
+    widget.cover?.removeListener(_update);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _accent);
 }
 
 class HomePage extends StatefulWidget {
