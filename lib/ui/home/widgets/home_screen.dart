@@ -630,8 +630,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-              if (dock && sidebar && width >= 1200 && _selectedIndex != 4)
-                const SizedBox(width: 370, child: QueueScreen()),
+              if (sidebar && width >= 1200 && _selectedIndex != 4)
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: dock ? 1.0 : 0.0),
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeInOutCubic,
+                  builder: (context, progress, child) {
+                    if (progress == 0) return const SizedBox.shrink();
+                    return ClipRect(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: progress,
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: const SizedBox(width: 370, child: QueueScreen()),
+                ),
             ],
           ),
           drawer: sidebar

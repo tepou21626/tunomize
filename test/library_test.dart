@@ -104,7 +104,10 @@ void main() {
           home: Column(
             children: [
               for (final track in tracks.take(2))
-                CurrentTrackHighlight(track: track, child: Text(track.title)),
+                CurrentTrackHighlight(
+                  track: track,
+                  child: ListTile(title: Text(track.title), onTap: () {}),
+                ),
             ],
           ),
         ),
@@ -121,6 +124,10 @@ void main() {
       playback.currentTrack.value = track.clone();
       await tester.pump();
       expect(outlined, findsOneWidget);
+      expect(
+        find.descendant(of: outlined, matching: find.byType(Material)),
+        findsWidgets,
+      );
       expect(
         find.descendant(of: outlined, matching: find.text(track.title)),
         findsOneWidget,

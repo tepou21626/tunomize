@@ -29,6 +29,7 @@ class OutlineSweep extends StatelessWidget {
             child: IgnorePointer(
               child: PlaybackCanvas(
                 playing: true,
+                randomStart: true,
                 period: const Duration(milliseconds: 1800),
                 painter: (phase) => _Sweep(phase, radius, width),
               ),

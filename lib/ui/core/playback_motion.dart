@@ -28,10 +28,12 @@ class PlaybackCanvas extends StatefulWidget {
     super.key,
     required this.playing,
     required this.period,
+    this.randomStart = false,
     required this.painter,
   });
   final bool playing;
   final Duration period;
+  final bool randomStart;
   final CustomPainter Function(Animation<double>) painter;
 
   @override
@@ -40,7 +42,11 @@ class PlaybackCanvas extends StatefulWidget {
 
 class _PlaybackCanvasState extends State<PlaybackCanvas>
     with SingleTickerProviderStateMixin {
-  late final _phase = AnimationController(vsync: this, duration: widget.period);
+  late final _phase = AnimationController(
+    vsync: this,
+    duration: widget.period,
+    value: widget.randomStart ? math.Random().nextDouble() : 0.0,
+  );
 
   void _sync() {
     final animate =

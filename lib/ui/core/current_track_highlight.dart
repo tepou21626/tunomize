@@ -21,7 +21,7 @@ class CurrentTrackHighlight extends StatelessWidget {
     final accent = Theme.of(context).colorScheme.primary;
     return ValueListenableBuilder<Track?>(
       valueListenable: current,
-      child: child,
+      child: Material(type: MaterialType.transparency, child: child),
       builder: (_, song, content) {
         final active = song?.path == track.path;
         return OutlineSweep(
