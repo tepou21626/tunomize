@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/track_sort.dart';
@@ -161,34 +162,42 @@ class _TrackListViewState extends State<TrackListView> {
               ).formatShortDate(tracks[i].addedAt),
               _ => titleInitial(tracks[i].title),
             },
-            builder: (controller) => ListView.builder(
-              controller: controller,
-              // Let the sliver calculate the destination without laying out skipped rows.
-              itemExtent:
-                  92 + (Option.density.value - 1) * 6 + extraHeight * 1.6,
-              padding: widget.source == null
-                  ? const EdgeInsets.fromLTRB(16, 12, 16, 96)
-                  : TrackListView.listPadding,
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: tracks.length,
-              itemBuilder: (context, index) {
-                if (_settle == null) {
-                  return TrackListItemWidget(
-                    trackIndex: index,
-                    source: tracks,
-                    showYear: _sort == PlaylistSort.year,
+            builder: (controller) => SectionReveal(
+              builder: (reveal) => ListView.builder(
+                controller: controller,
+                // Let the sliver calculate the destination without laying out skipped rows.
+                itemExtent:
+                    92 + (Option.density.value - 1) * 6 + extraHeight * 1.6,
+                padding: widget.source == null
+                    ? const EdgeInsets.fromLTRB(16, 12, 16, 96)
+                    : TrackListView.listPadding,
+                physics: const AlwaysScrollableScrollPhysics(),
+                itemCount: tracks.length,
+                itemBuilder: (context, index) {
+                  if (_settle == null) {
+                    return reveal(
+                      index,
+                      TrackListItemWidget(
+                        trackIndex: index,
+                        source: tracks,
+                        showYear: _sort == PlaylistSort.year,
+                      ),
+                    );
+                  }
+                  return reveal(
+                    index,
+                    SongRowContent(
+                      preview: true,
+                      showYear: _sort == PlaylistSort.year,
+                      track: tracks[index],
+                      leading: SizedBox.square(
+                        dimension: 68,
+                        child: TrackArtworkPlaceholder(colorIndex: index),
+                      ),
+                    ),
                   );
-                }
-                return SongRowContent(
-                  preview: true,
-                  showYear: _sort == PlaylistSort.year,
-                  track: tracks[index],
-                  leading: SizedBox.square(
-                    dimension: 68,
-                    child: TrackArtworkPlaceholder(colorIndex: index),
-                  ),
-                );
-              },
+                },
+              ),
             ),
           ),
         );

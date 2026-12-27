@@ -1,3 +1,5 @@
+import 'package:tunomize/data/repositories/playback_repository.dart';
+import 'package:tunomize/ui/core/current_track_highlight.dart';
 import 'package:tunomize/domain/models/playlist.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
@@ -84,7 +86,50 @@ class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
       track.title.startsWith('B') || track.title.startsWith('E');
 }
 
+class _Playback extends Fake implements PlaybackRepository {
+  @override
+  final currentTrack = ValueNotifier<Track?>(null);
+}
+
 void main() {
+  testWidgets('highlight follows current path without requiring playback', (
+    tester,
+  ) async {
+    final playback = _Playback();
+    final tracks = _Library().tracks;
+    await tester.pumpWidget(
+      Provider<PlaybackRepository>.value(
+        value: playback,
+        child: MaterialApp(
+          home: Column(
+            children: [
+              for (final track in tracks.take(2))
+                CurrentTrackHighlight(track: track, child: Text(track.title)),
+            ],
+          ),
+        ),
+      ),
+    );
+    final outlined = find.byWidgetPredicate(
+      (w) =>
+          w is DecoratedBox &&
+          w.position == DecorationPosition.foreground &&
+          (w.decoration as BoxDecoration).border != null,
+    );
+    expect(outlined, findsNothing);
+    for (final track in tracks.take(2)) {
+      playback.currentTrack.value = track.clone();
+      await tester.pump();
+      expect(outlined, findsOneWidget);
+      expect(
+        find.descendant(of: outlined, matching: find.text(track.title)),
+        findsOneWidget,
+      );
+    }
+    playback.currentTrack.value = null;
+    await tester.pump();
+    expect(outlined, findsNothing);
+  });
   testWidgets('add both selected songs to existing or new playlist', (
     tester,
   ) async {

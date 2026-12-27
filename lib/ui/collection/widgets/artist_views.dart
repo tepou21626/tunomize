@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'dart:math';
@@ -67,23 +68,28 @@ class ArtistTabView extends StatelessWidget {
                         0.76 +
                     16,
                 label: (i) => titleInitial(items[i * columns].name),
-                builder: (controller) => GridView.builder(
-                  controller: controller,
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 0.76,
+                builder: (controller) => SectionReveal(
+                  builder: (reveal) => GridView.builder(
+                    controller: controller,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 16,
+                      childAspectRatio: 0.76,
+                    ),
+                    itemCount: viewModel.artists.length,
+                    itemBuilder: (context, index) {
+                      final artist = viewModel.artists[index];
+                      return reveal(
+                        index,
+                        _ArtistCard(
+                          artist: artist,
+                          onTap: () => viewModel.openArtist(artist.name),
+                        ),
+                      );
+                    },
                   ),
-                  itemCount: viewModel.artists.length,
-                  itemBuilder: (context, index) {
-                    final artist = viewModel.artists[index];
-                    return _ArtistCard(
-                      artist: artist,
-                      onTap: () => viewModel.openArtist(artist.name),
-                    );
-                  },
                 ),
               );
             },

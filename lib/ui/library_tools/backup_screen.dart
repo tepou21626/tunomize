@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/library_page.dart';
 import 'dart:async';
 import 'dart:io';
@@ -275,7 +276,7 @@ class _BackupScreenState extends State<BackupScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
+          child: SectionReveal.list(
             padding: const EdgeInsets.all(20),
             children: [
               LibrarySection(

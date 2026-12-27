@@ -494,6 +494,9 @@ class _ListeningScreenState extends State<ListeningScreen> {
                                       itemBuilder: (_, i) => ListTile(
                                         selected:
                                             i == playback.currentIndex.value,
+                                        selectedTileColor: Theme.of(
+                                          context,
+                                        ).colorScheme.primaryContainer,
                                         leading: Text('${i + 1}'),
                                         title: Text(
                                           queue[i].title,

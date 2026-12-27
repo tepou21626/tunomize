@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/current_track_highlight.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/domain/discovery.dart';
 import 'package:flutter/gestures.dart';
@@ -33,11 +34,13 @@ class HomeLanding extends StatefulWidget {
   const HomeLanding({
     super.key,
     this.order,
+    this.visits,
     this.onCustomize,
     required this.onNavigate,
     required this.onPlaylist,
   });
   final List<String>? order;
+  final Listenable? visits;
   final VoidCallback? onCustomize;
   final ValueChanged<int> onNavigate;
   final ValueChanged<int> onPlaylist;
@@ -47,7 +50,33 @@ class HomeLanding extends StatefulWidget {
 }
 
 class _HomeLandingState extends State<HomeLanding> {
-  late final history = context.read<DatabaseService?>()?.playEvents();
+  Future<List<Map<String, Object?>>>? history;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.visits?.addListener(_refresh);
+  }
+
+  @override
+  void didUpdateWidget(HomeLanding oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visits != widget.visits) {
+      oldWidget.visits?.removeListener(_refresh);
+      widget.visits?.addListener(_refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.visits?.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    setState(() => history = null);
+  }
+
   @override
   Widget build(BuildContext context) {
     const mixes = {
@@ -60,10 +89,10 @@ class _HomeLandingState extends State<HomeLanding> {
       return content(context, null);
     }
     return FutureBuilder(
-      future: history,
+      future: history ??= context.read<DatabaseService?>()?.playEvents(),
       builder: (_, snapshot) => content(
         context,
-        snapshot.connectionState == ConnectionState.waiting
+        !snapshot.hasData && snapshot.connectionState == ConnectionState.waiting
             ? null
             : snapshot.data ?? const [],
       ),
@@ -236,7 +265,7 @@ class _HomeLandingState extends State<HomeLanding> {
                 size: 124,
               );
               final album = albums && t.album?.trim().isNotEmpty == true;
-              return _ShelfCard(
+              final card = _ShelfCard(
                 title: portraits
                     ? t.artist
                     : album
@@ -266,6 +295,9 @@ class _HomeLandingState extends State<HomeLanding> {
                       )
                     : artwork,
               );
+              return portraits || album
+                  ? card
+                  : CurrentTrackHighlight(track: t, child: card);
             },
           ),
         ),
@@ -379,68 +411,73 @@ class _HomeLandingState extends State<HomeLanding> {
                           width: quick
                               ? (constraints.maxWidth - 10) / 2
                               : tileWidth(constraints.maxWidth),
-                          child: quick
-                              ? DesktopHover.item(
-                                  child: Card(
-                                    margin: EdgeInsets.zero,
-                                    child: InkWell(
-                                      mouseCursor:
-                                          WidgetStateMouseCursor.clickable,
-                                      onTap: () =>
-                                          library.selectTrack(i, source: picks),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(8),
-                                        child: Row(
-                                          children: [
-                                            TrackArtworkWidget(
-                                              track: track,
-                                              colorIndex: i,
-                                              size: 42,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    track.title,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: Theme.of(
-                                                      context,
-                                                    ).textTheme.titleSmall,
-                                                  ),
-                                                  Text(
-                                                    track.artist,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: Theme.of(
-                                                      context,
-                                                    ).textTheme.bodySmall,
-                                                  ),
-                                                ],
+                          child: CurrentTrackHighlight(
+                            track: track,
+                            child: quick
+                                ? DesktopHover.item(
+                                    child: Card(
+                                      margin: EdgeInsets.zero,
+                                      child: InkWell(
+                                        mouseCursor:
+                                            WidgetStateMouseCursor.clickable,
+                                        onTap: () => library.selectTrack(
+                                          i,
+                                          source: picks,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(8),
+                                          child: Row(
+                                            children: [
+                                              TrackArtworkWidget(
+                                                track: track,
+                                                colorIndex: i,
+                                                size: 42,
                                               ),
-                                            ),
-                                          ],
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      track.title,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: Theme.of(
+                                                        context,
+                                                      ).textTheme.titleSmall,
+                                                    ),
+                                                    Text(
+                                                      track.artist,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: Theme.of(
+                                                        context,
+                                                      ).textTheme.bodySmall,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
+                                  )
+                                : HomeTile(
+                                    leading: TrackArtworkWidget(
+                                      track: track,
+                                      colorIndex: i,
+                                    ),
+                                    title: track.title,
+                                    subtitle: SongMetadata(track: track),
+                                    trailing: Icons.play_arrow_rounded,
+                                    onTap: () =>
+                                        library.selectTrack(i, source: picks),
                                   ),
-                                )
-                              : HomeTile(
-                                  leading: TrackArtworkWidget(
-                                    track: track,
-                                    colorIndex: i,
-                                  ),
-                                  title: track.title,
-                                  subtitle: SongMetadata(track: track),
-                                  trailing: Icons.play_arrow_rounded,
-                                  onTap: () =>
-                                      library.selectTrack(i, source: picks),
-                                ),
+                          ),
                         );
                       },
                     ),
@@ -490,8 +527,13 @@ class _HomeLandingState extends State<HomeLanding> {
                             size: 124,
                           )
                         : Wrap(
+                            runAlignment: WrapAlignment.center,
                             children: [
-                              for (int j = 0; j < 4; j++)
+                              for (
+                                int j = 0;
+                                j < (tracks.length == 2 ? 2 : 4);
+                                j++
+                              )
                                 TrackArtworkWidget(
                                   track: tracks[j % tracks.length],
                                   colorIndex: i + j,

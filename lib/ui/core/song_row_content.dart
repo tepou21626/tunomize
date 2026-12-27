@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/current_track_highlight.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -32,7 +33,7 @@ class SongRowContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Container(
+    final row = Container(
       constraints: const BoxConstraints(minHeight: 82),
       padding: const EdgeInsetsDirectional.only(start: 7, end: 14),
       child: Row(
@@ -120,6 +121,7 @@ class SongRowContent extends StatelessWidget {
         ],
       ),
     );
+    return CurrentTrackHighlight(track: track, child: row);
   }
 }
 

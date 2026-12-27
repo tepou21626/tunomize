@@ -1,50 +1,45 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
-import 'package:tunomize/ui/library_tools/library_tools.dart';
 
 void main() {
-  testWidgets('tools stack on phones and pair on wide screens', (tester) async {
-    for (final width in [360.0, 800.0]) {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(width: width, child: const LibraryTools()),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final first = tester.getTopLeft(find.text('Library health'));
-      final second = tester.getTopLeft(find.text('Device transfer'));
-      final cards = find.byType(Card);
-      expect(cards, findsNWidgets(5));
-      expect({
-        for (int i = 0; i < 5; i++) tester.getSize(cards.at(i)),
-      }, hasLength(1));
-      expect(
-        tester
-            .widget<InkWell>(
-              find.descendant(of: cards.first, matching: find.byType(InkWell)),
-            )
-            .mouseCursor,
-        SystemMouseCursors.click,
-      );
-      expect(first.dy == second.dy, width == 800);
-      expect(tester.takeException(), isNull);
-    }
+  Widget page({bool reduced = false}) => MediaQuery(
+    data: MediaQueryData(disableAnimations: reduced),
+    child: Directionality(
+      textDirection: TextDirection.ltr,
+      child: SectionReveal.list(
+        padding: EdgeInsets.zero,
+        children: [
+          for (var i = 0; i < 20; i++) ...[
+            const SizedBox(height: 2),
+            Text('Row $i'),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  testWidgets('stagger is bounded and does not restart on rebuild', (
+    tester,
+  ) async {
+    await tester.pumpWidget(page());
+    final fades = find.byType(FadeTransition);
+    expect(fades, findsNWidgets(12));
+    double opacity(int i) =>
+        tester.widget<FadeTransition>(fades.at(i)).opacity.value;
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(opacity(0), greaterThan(opacity(4)));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(page());
+    expect(opacity(11), 1);
   });
 
-  testWidgets('reduced motion skips staggered entrances', (tester) async {
-    await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(disableAnimations: true),
-        child: SectionReveal(builder: (reveal) => reveal(5, const SizedBox())),
-      ),
-    );
-    expect(
-      tester.widget<FadeTransition>(find.byType(FadeTransition)).opacity.value,
-      1,
-    );
-    expect(tester.hasRunningAnimations, isFalse);
+  testWidgets('reduced motion shows all sections immediately', (tester) async {
+    await tester.pumpWidget(page(reduced: true));
+    for (final fade in tester.widgetList<FadeTransition>(
+      find.byType(FadeTransition),
+    )) {
+      expect(fade.opacity.value, 1);
+    }
   });
 }

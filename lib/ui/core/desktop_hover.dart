@@ -1,3 +1,4 @@
+import 'outline_sweep.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'playback_motion.dart';
@@ -47,18 +48,23 @@ class _DesktopHoverState extends State<DesktopHover> {
         active: hovered,
         scale: widget.scale,
         child: widget.overlay
-            ? AnimatedContainer(
-                duration: hoverDuration(context),
-                curve: Curves.easeOut,
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(widget.radius),
-                  color: accent.withValues(alpha: hovered ? .07 : 0),
-                  border: Border.all(
-                    color: accent.withValues(alpha: hovered ? .68 : 0),
-                    width: 1.5,
+            ? OutlineSweep(
+                active: hovered,
+                radius: widget.radius,
+                width: 1.5,
+                child: AnimatedContainer(
+                  duration: hoverDuration(context),
+                  curve: Curves.easeOut,
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(widget.radius),
+                    color: accent.withValues(alpha: hovered ? .07 : 0),
+                    border: Border.all(
+                      color: accent.withValues(alpha: hovered ? .68 : 0),
+                      width: 1.5,
+                    ),
                   ),
+                  child: widget.child,
                 ),
-                child: widget.child,
               )
             : widget.child,
       ),

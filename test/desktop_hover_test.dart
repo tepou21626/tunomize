@@ -112,7 +112,8 @@ void main() {
       Future<void> check(Finder target, MouseCursor cursor) async {
         final rect = tester.getRect(target);
         await mouse.moveTo(rect.center);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(
           tester.binding.mouseTracker.debugDeviceActiveCursor(1),
           cursor,

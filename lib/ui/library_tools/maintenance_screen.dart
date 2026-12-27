@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/library_page.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -132,7 +133,7 @@ class _MaintenanceState extends State<MaintenanceScreen> {
     icon: Icons.build_outlined,
     title: 'Library maintenance',
     body: SafeArea(
-      child: ListView(
+      child: SectionReveal.list(
         padding: const EdgeInsets.all(18),
         children: [
           if (busy) const LinearProgressIndicator(),

@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'extra_settings.dart';
@@ -243,7 +244,7 @@ class _GeneralSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsViewModel>();
-    return ListView(
+    return SectionReveal.list(
       padding: const EdgeInsets.all(20),
       children: [
         ExtraSettings(
@@ -434,7 +435,7 @@ class _AppearanceSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsViewModel>();
-    return ListView(
+    return SectionReveal.list(
       padding: const EdgeInsets.all(20),
       children: [
         const PlayerAppearance(),

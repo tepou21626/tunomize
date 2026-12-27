@@ -367,6 +367,9 @@ void main() {
       name: 'Drive',
       trackPaths: ['0', '1', '2', '3', 'missing'],
     );
+    lists.playlists.add(
+      const Playlist(id: 2, name: 'Duo', trackPaths: ['0', '1']),
+    );
     var customized = false;
     await tester.pumpWidget(
       MultiProvider(
@@ -392,6 +395,15 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -500));
     await tester.pumpAndSettle();
     expect(find.text('4 songs'), findsOneWidget);
+    expect(find.text('2 songs'), findsOneWidget);
+    final covers = find.byWidgetPredicate(
+      (widget) => widget is TrackArtworkWidget && widget.size == 62,
+    );
+    expect(covers, findsNWidgets(6));
+    expect(
+      tester.getCenter(covers.at(4)).dy,
+      tester.getCenter(covers.at(5)).dy,
+    );
     await tester.tap(find.text('Customize home'));
     expect(customized, isTrue);
   });

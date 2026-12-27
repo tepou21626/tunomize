@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/current_track_highlight.dart';
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/track_artwork_widget.dart';
 import 'package:tunomize/ui/core/library_panel.dart';
 import 'package:tunomize/ui/core/library_page.dart';
@@ -50,7 +52,7 @@ class _DiscoveryState extends State<DiscoveryScreen> {
             context.read<PlaylistViewModel>().isLiked,
             seed: seed,
           );
-          return ListView(
+          return SectionReveal.list(
             padding: const EdgeInsets.all(16),
             children: [
               for (final entry in lists.entries)
@@ -87,19 +89,22 @@ class _DiscoveryState extends State<DiscoveryScreen> {
                         }),
                         children: [
                           for (final (i, t) in entry.value.indexed)
-                            ListTile(
-                              leading: TrackArtworkWidget(
-                                track: t,
-                                colorIndex: i,
+                            CurrentTrackHighlight(
+                              track: t,
+                              child: ListTile(
+                                leading: TrackArtworkWidget(
+                                  track: t,
+                                  colorIndex: i,
+                                ),
+                                title: Text(
+                                  t.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(t.artist),
+                                onTap: () =>
+                                    library.selectTrack(i, source: entry.value),
                               ),
-                              title: Text(
-                                t.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(t.artist),
-                              onTap: () =>
-                                  library.selectTrack(i, source: entry.value),
                             ),
                         ],
                       ),

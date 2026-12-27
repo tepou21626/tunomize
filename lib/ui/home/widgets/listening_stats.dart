@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/library_panel.dart';
 import 'package:tunomize/ui/core/library_page.dart';
 import 'package:tunomize/ui/core/section_title.dart';
@@ -126,7 +127,7 @@ class _ListeningStatsState extends State<ListeningStats> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
+          child: SectionReveal.list(
             padding: const EdgeInsets.all(18),
             children: [
               FutureBuilder(

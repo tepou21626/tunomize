@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/track_sort.dart';
@@ -170,7 +171,7 @@ class _Overview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return SectionReveal.list(
       padding: const EdgeInsets.all(18),
       children: [
         SectionTitle(

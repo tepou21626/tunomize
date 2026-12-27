@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/current_track_highlight.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/hover_text.dart';
@@ -263,42 +264,45 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
                         ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10,
+                        child: CurrentTrackHighlight(
+                          track: track,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                            ),
+                            leading: TrackArtworkWidget(
+                              key: ValueKey(track.path),
+                              track: track,
+                              colorIndex: index,
+                            ),
+                            title: HoverText(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: HoverText(
+                              details,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Icon(
+                              widget.playOnSelect
+                                  ? Icons.play_arrow_rounded
+                                  : widget.selectOnly
+                                  ? Icons.chevron_right_rounded
+                                  : Icons.add_circle_outline_rounded,
+                              color: colors.primary,
+                            ),
+                            onTap: () {
+                              if (query.isNotEmpty && !Option.private.enabled) {
+                                recent
+                                  ..remove(query)
+                                  ..insert(0, query);
+                                if (recent.length > 6) recent.removeLast();
+                              }
+                              Navigator.pop(context, track);
+                            },
                           ),
-                          leading: TrackArtworkWidget(
-                            key: ValueKey(track.path),
-                            track: track,
-                            colorIndex: index,
-                          ),
-                          title: HoverText(
-                            track.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: HoverText(
-                            details,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: Icon(
-                            widget.playOnSelect
-                                ? Icons.play_arrow_rounded
-                                : widget.selectOnly
-                                ? Icons.chevron_right_rounded
-                                : Icons.add_circle_outline_rounded,
-                            color: colors.primary,
-                          ),
-                          onTap: () {
-                            if (query.isNotEmpty && !Option.private.enabled) {
-                              recent
-                                ..remove(query)
-                                ..insert(0, query);
-                              if (recent.length > 6) recent.removeLast();
-                            }
-                            Navigator.pop(context, track);
-                          },
                         ),
                       ),
                     );

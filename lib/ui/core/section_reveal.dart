@@ -4,6 +4,25 @@ import 'playback_motion.dart';
 /// A single timeline keeps newly scrolled-in items from replaying the entrance.
 class SectionReveal extends StatefulWidget {
   const SectionReveal({super.key, required this.builder});
+  static Widget list({
+    required EdgeInsetsGeometry padding,
+    required List<Widget> children,
+  }) => SectionReveal(
+    builder: (reveal) {
+      var index = 0;
+      return ListView(
+        padding: padding,
+        children: [
+          for (final child in children)
+            if (child is SizedBox && child.child == null)
+              child
+            else
+              reveal(index++, child),
+        ],
+      );
+    },
+  );
+
   final Widget Function(Widget Function(int, Widget) reveal) builder;
 
   @override
@@ -35,6 +54,8 @@ class _SectionRevealState extends State<SectionReveal>
   }
 
   Widget _reveal(int index, Widget child) {
+    // Bound the extra layers even on large screens and cached lists.
+    if (index >= 12) return child;
     final start = index.clamp(0, 5) * .065;
     final progress = _timeline.drive(
       CurveTween(

@@ -3,6 +3,33 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 
 void main() {
+  testWidgets('primary pages build once and switch in a single frame', (
+    tester,
+  ) async {
+    final builds = <int>[];
+    final pages = {
+      for (final id in [0, 1, 3])
+        id: Builder(
+          builder: (_) {
+            builds.add(id);
+            return Text('page $id');
+          },
+        ),
+    };
+    final visited = <int>{};
+    for (final id in [0, 1, 3, 0, 3, 1]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LazyNavigationStack(index: id, pages: pages),
+        ),
+      );
+      expect(find.text('page $id'), findsOneWidget);
+      expect(find.byType(Text), findsOneWidget);
+      visited.add(id);
+      expect(builds, visited.toList());
+    }
+  });
+
   testWidgets('instant navigation replaces the page in one frame', (
     tester,
   ) async {

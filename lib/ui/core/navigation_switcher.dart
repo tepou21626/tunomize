@@ -52,3 +52,45 @@ class NavigationSwitcher extends StatelessWidget {
           ),
         );
 }
+
+/// Mount pages on first visit and release them when removed from [pages].
+class LazyNavigationStack extends StatefulWidget {
+  const LazyNavigationStack({
+    super.key,
+    required this.index,
+    required this.pages,
+  });
+  final int index;
+  final Map<int, Widget> pages;
+
+  @override
+  State<LazyNavigationStack> createState() => _LazyNavigationStackState();
+}
+
+class _LazyNavigationStackState extends State<LazyNavigationStack> {
+  final visited = <int>{};
+
+  @override
+  Widget build(BuildContext context) {
+    assert(widget.pages.containsKey(widget.index));
+    visited.retainAll(widget.pages.keys);
+    visited.add(widget.index);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final id in visited)
+          Offstage(
+            key: ValueKey(id),
+            offstage: id != widget.index,
+            child: ExcludeFocus(
+              excluding: id != widget.index,
+              child: TickerMode(
+                enabled: id == widget.index,
+                child: RepaintBoundary(child: widget.pages[id]),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

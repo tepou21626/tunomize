@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/library_panel.dart';
 import 'package:tunomize/ui/core/library_page.dart';
 import 'maintenance_screen.dart';
@@ -148,7 +149,7 @@ class _LibraryHealthState extends State<LibraryHealthScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
+            child: SectionReveal.list(
               padding: const EdgeInsets.all(16),
               children: [
                 LibrarySection(

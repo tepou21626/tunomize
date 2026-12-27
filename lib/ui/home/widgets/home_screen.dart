@@ -231,9 +231,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  int _tab = 0;
+  final _homeVisits = ValueNotifier<int>(0);
+  late final _home = Consumer<SettingsViewModel>(
+    builder: (context, settings, _) => HomeLanding(
+      visits: _homeVisits,
+      onCustomize: () => _action("home"),
+      order: settings.visibleHome,
+      onNavigate: _onItemClicked,
+      onPlaylist: _openPlaylist,
+    ),
+  );
+  CollectionScreen _collection = const CollectionScreen();
+  PlaylistsScreen _playlists = const PlaylistsScreen();
   int _jump = 0;
-  String? _initialGenre;
+
   void _openCollection(int tab, String name) {
     final library = context.read<CollectionViewModel>();
     if (tab == 1) {
@@ -242,9 +253,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       library.openAlbum(name);
     }
     setState(() {
-      _tab = tab;
-      _initialGenre = tab == 3 ? name : null;
-      _jump++;
+      _collection = CollectionScreen(
+        key: ValueKey(++_jump),
+        tab: tab,
+        initialGenre: tab == 3 ? name : null,
+      );
+
       _selectedIndex = 1;
     });
   }
@@ -269,7 +283,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   int _selectedIndex = 0;
-  int? _selectedPlaylistId;
+
   bool _isPlayerPanelExpanded = false;
 
   @override
@@ -295,21 +309,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _homeVisits.dispose();
     WidgetsBinding.instance.removeObserver(this);
     if (Platform.isAndroid) _navigation.setMethodCallHandler(null);
     super.dispose();
   }
 
   void _openPlaylist(int id) => setState(() {
-    _selectedPlaylistId = id;
+    _playlists = PlaylistsScreen(key: ValueKey(id), selectedPlaylistId: id);
     _selectedIndex = 3;
   });
 
   void _onItemClicked(int index) {
+    if (index == 0 && _selectedIndex != 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _selectedIndex == 0) _homeVisits.value++;
+      });
+    }
     setState(() {
-      _tab = 0;
-      _initialGenre = null;
-      if (index == 3) _selectedPlaylistId = null;
+      if (index == 1) _collection = const CollectionScreen();
+
+      if (index == 3) _playlists = const PlaylistsScreen();
       _selectedIndex = index;
     });
   }
@@ -518,31 +538,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: Column(
                         children: [
                           Expanded(
-                            child: NavigationSwitcher(
-                              // Avoid compositing two full desktop pages at once.
-                              animate: !Platform.isWindows,
-                              child: switch (_selectedIndex) {
-                                6 => const LibraryTools(),
-                                5 => const StudioTabs(),
-                                4 => const QueueScreen(),
-                                1 => CollectionScreen(
-                                  key: ValueKey(_jump),
-                                  tab: _tab,
-                                  initialGenre: _initialGenre,
-                                ),
-                                2 => const SettingsScreen(),
-                                3 => PlaylistsScreen(
-                                  key: ValueKey(_selectedPlaylistId),
-                                  selectedPlaylistId: _selectedPlaylistId,
-                                ),
-                                _ => HomeLanding(
-                                  onCustomize: () => _action("home"),
-                                  order: context
-                                      .watch<SettingsViewModel>()
-                                      .visibleHome,
-                                  onNavigate: _onItemClicked,
-                                  onPlaylist: _openPlaylist,
-                                ),
+                            child: LazyNavigationStack(
+                              index: _selectedIndex,
+                              pages: {
+                                0: _home,
+                                1: _collection,
+                                3: _playlists,
+                                if (_selectedIndex == 2)
+                                  2: const SettingsScreen(),
+                                if (_selectedIndex == 4) 4: const QueueScreen(),
+                                if (_selectedIndex == 5) 5: const StudioTabs(),
+                                if (_selectedIndex == 6)
+                                  6: const LibraryTools(),
                               },
                             ),
                           ),

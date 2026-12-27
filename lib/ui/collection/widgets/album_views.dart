@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
@@ -107,32 +108,40 @@ class AlbumTabView extends StatelessWidget {
                             count: items.length,
                             extent: 84,
                             label: (i) => titleInitial(items[i].name),
-                            builder: (controller) => ListView.builder(
-                              controller: controller,
-                              itemCount: items.length,
-                              itemExtent: 84,
-                              padding: const EdgeInsets.only(bottom: 96),
-                              itemBuilder: (_, i) {
-                                final album = items[i];
-                                return ListTile(
-                                  leading: SizedBox.square(
-                                    dimension: 56,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: _AlbumArtwork(data: album),
+                            builder: (controller) => SectionReveal(
+                              builder: (reveal) => ListView.builder(
+                                controller: controller,
+                                itemCount: items.length,
+                                itemExtent: 84,
+                                padding: const EdgeInsets.only(bottom: 96),
+                                itemBuilder: (_, i) {
+                                  final album = items[i];
+                                  return reveal(
+                                    i,
+                                    ListTile(
+                                      leading: SizedBox.square(
+                                        dimension: 56,
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          child: _AlbumArtwork(data: album),
+                                        ),
+                                      ),
+                                      title: Text(
+                                        album.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      subtitle: Text(
+                                        '${album.songs.length} ${album.songs.length == 1 ? "song" : "songs"}',
+                                      ),
+                                      onTap: () =>
+                                          viewModel.openAlbum(album.name),
                                     ),
-                                  ),
-                                  title: Text(
-                                    album.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text(
-                                    '${album.songs.length} ${album.songs.length == 1 ? "song" : "songs"}',
-                                  ),
-                                  onTap: () => viewModel.openAlbum(album.name),
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
                           );
                         }
@@ -151,24 +160,35 @@ class AlbumTabView extends StatelessWidget {
                                   0.76 +
                               16,
                           label: (i) => titleInitial(items[i * columns].name),
-                          builder: (controller) => GridView.builder(
-                            controller: controller,
-                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columns,
-                                  crossAxisSpacing: 14,
-                                  mainAxisSpacing: 16,
-                                  childAspectRatio: 0.76,
-                                ),
-                            itemCount: viewModel.albums.length,
-                            itemBuilder: (context, index) {
-                              final album = viewModel.albums[index];
-                              return _AlbumCard(
-                                album: album,
-                                onTap: () => viewModel.openAlbum(album.name),
-                              );
-                            },
+                          builder: (controller) => SectionReveal(
+                            builder: (reveal) => GridView.builder(
+                              controller: controller,
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                96,
+                              ),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: columns,
+                                    crossAxisSpacing: 14,
+                                    mainAxisSpacing: 16,
+                                    childAspectRatio: 0.76,
+                                  ),
+                              itemCount: viewModel.albums.length,
+                              itemBuilder: (context, index) {
+                                final album = viewModel.albums[index];
+                                return reveal(
+                                  index,
+                                  _AlbumCard(
+                                    album: album,
+                                    onTap: () =>
+                                        viewModel.openAlbum(album.name),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         );
                       },
