@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/library_page.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
@@ -127,56 +128,72 @@ class _MaintenanceState extends State<MaintenanceScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Library maintenance')),
+  Widget build(BuildContext context) => LibraryPage(
+    icon: Icons.build_outlined,
+    title: 'Library maintenance',
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(18),
         children: [
           if (busy) const LinearProgressIndicator(),
           if (status.isNotEmpty) Text(status),
-          Text('Diagnostics', style: Theme.of(context).textTheme.titleLarge),
-          Text(summary),
-          const Divider(),
-          Text('Moved songs', style: Theme.of(context).textTheme.titleLarge),
-          if (!busy && links.isEmpty)
-            const Text(
-              'No missing recordings with a unique filename and duration match.',
-            ),
-          for (final link in links)
-            ListTile(
-              title: Text(link.oldPath),
-              subtitle: Text(link.path),
-              trailing: const Icon(Icons.link),
-              onTap: busy ? null : () => run(() => relink(link)),
-            ),
-          const Divider(),
-          Text(
+          LibrarySection(
+            'Diagnostics',
+            Icons.monitor_heart_outlined,
+            alternate: false,
+            children: [Text(summary)],
+          ),
+          const SizedBox(height: 16),
+          LibrarySection(
+            'Moved songs',
+            Icons.link,
+            alternate: true,
+            children: [
+              if (!busy && links.isEmpty)
+                const Text(
+                  'No missing recordings with a unique filename and duration match.',
+                ),
+              for (final link in links)
+                ListTile(
+                  title: Text(link.oldPath),
+                  subtitle: Text(link.path),
+                  trailing: const Icon(Icons.link),
+                  onTap: busy ? null : () => run(() => relink(link)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          LibrarySection(
             'Organize copies',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const Text(
-            'Use / for folders and {artist}, {album}, {year}, {track} or {title} for names.',
-          ),
-          TextField(
-            enabled: !busy,
-            controller: pattern,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Folder and filename pattern',
-            ),
-          ),
-          for (final t in library.tracks.take(3))
-            ListTile(
-              leading: const Icon(Icons.music_note),
-              title: Text(organizedName(t, pattern.text)),
-            ),
-          FilledButton(
-            onPressed:
-                busy || pattern.text.trim().isEmpty || library.tracks.isEmpty
-                ? null
-                : () => run(export),
-            child: const Text('Choose copy destination'),
+            Icons.folder_copy_outlined,
+            alternate: false,
+            children: [
+              const Text(
+                'Use / for folders and {artist}, {album}, {year}, {track} or {title} for names.',
+              ),
+              TextField(
+                enabled: !busy,
+                controller: pattern,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Folder and filename pattern',
+                ),
+              ),
+              for (final t in library.tracks.take(3))
+                ListTile(
+                  leading: const Icon(Icons.music_note),
+                  title: Text(organizedName(t, pattern.text)),
+                ),
+              FilledButton(
+                onPressed:
+                    busy ||
+                        pattern.text.trim().isEmpty ||
+                        library.tracks.isEmpty
+                    ? null
+                    : () => run(export),
+                child: const Text('Choose copy destination'),
+              ),
+            ],
           ),
         ],
       ),

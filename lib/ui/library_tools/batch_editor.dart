@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/library_panel.dart';
+import 'package:tunomize/ui/core/library_page.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -162,11 +164,10 @@ class _BatchEditorState extends State<BatchEditor> {
         visible.isNotEmpty && visible.every((t) => selected.contains(t.path));
     return PopScope(
       canPop: total == 0,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Batch editor'),
-          automaticallyImplyLeading: total == 0,
-        ),
+      child: LibraryPage(
+        icon: Icons.edit_note_rounded,
+        title: 'Batch editor',
+        automaticallyImplyLeading: total == 0,
         body: SafeArea(
           child: total > 0
               ? Center(
@@ -178,102 +179,109 @@ class _BatchEditorState extends State<BatchEditor> {
                     ],
                   ),
                 )
-              : Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
-                          hintText: 'Song, artist, album, genre or tag',
-                        ),
-                        onChanged: (value) =>
-                            setState(() => search = value.trim().toLowerCase()),
-                      ),
-                    ),
-                    Row(
+              : Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: LibraryPanel(
+                    child: Column(
                       children: [
-                        TextButton(
-                          onPressed: visible.isEmpty
-                              ? null
-                              : () => setState(() {
-                                  final paths = visible.map(
-                                    (song) => song.path,
-                                  );
-                                  if (all) {
-                                    selected.removeAll(paths);
-                                  } else {
-                                    selected.addAll(paths);
-                                  }
-                                }),
-                          child: Text(
-                            all ? 'Deselect matches' : 'Select matches',
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                          child: TextField(
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.search),
+                              hintText: 'Song, artist, album, genre or tag',
+                            ),
+                            onChanged: (value) => setState(
+                              () => search = value.trim().toLowerCase(),
+                            ),
                           ),
                         ),
-                        const Spacer(),
-                        TextButton(
-                          onPressed: picked.isEmpty
-                              ? null
-                              : () => setState(selected.clear),
-                          child: const Text('Clear all'),
+                        Row(
+                          children: [
+                            TextButton(
+                              onPressed: visible.isEmpty
+                                  ? null
+                                  : () => setState(() {
+                                      final paths = visible.map(
+                                        (song) => song.path,
+                                      );
+                                      if (all) {
+                                        selected.removeAll(paths);
+                                      } else {
+                                        selected.addAll(paths);
+                                      }
+                                    }),
+                              child: Text(
+                                all ? 'Deselect matches' : 'Select matches',
+                              ),
+                            ),
+                            const Spacer(),
+                            TextButton(
+                              onPressed: picked.isEmpty
+                                  ? null
+                                  : () => setState(selected.clear),
+                              child: const Text('Clear all'),
+                            ),
+                          ],
+                        ),
+                        Expanded(
+                          child: visible.isEmpty
+                              ? const Center(child: Text('No matching songs'))
+                              : ListView.builder(
+                                  itemCount: visible.length,
+                                  itemBuilder: (_, i) {
+                                    final song = visible[i];
+                                    return CheckboxListTile(
+                                      selected: selected.contains(song.path),
+                                      value: selected.contains(song.path),
+                                      title: Text(song.title),
+                                      subtitle: OverflowLabel(
+                                        [
+                                          song.artist,
+                                          if (song.album != null) song.album!,
+                                          song.path,
+                                        ].join(' · '),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      onChanged: (value) => setState(() {
+                                        if (value == true) {
+                                          selected.add(song.path);
+                                        } else {
+                                          selected.remove(song.path);
+                                        }
+                                      }),
+                                    );
+                                  },
+                                ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              OutlinedButton.icon(
+                                icon: const Icon(Icons.label_outline),
+                                label: const Text('Add tags'),
+                                onPressed: picked.isEmpty
+                                    ? null
+                                    : () => edit(picked, tagsOnly: true),
+                              ),
+                              FilledButton.icon(
+                                icon: const Icon(Icons.edit),
+                                onPressed: picked.isEmpty
+                                    ? null
+                                    : () => edit(picked),
+                                label: Text('Edit selected (${picked.length})'),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                    Expanded(
-                      child: visible.isEmpty
-                          ? const Center(child: Text('No matching songs'))
-                          : ListView.builder(
-                              itemCount: visible.length,
-                              itemBuilder: (_, i) {
-                                final song = visible[i];
-                                return CheckboxListTile(
-                                  value: selected.contains(song.path),
-                                  title: Text(song.title),
-                                  subtitle: OverflowLabel(
-                                    [
-                                      song.artist,
-                                      if (song.album != null) song.album!,
-                                      song.path,
-                                    ].join(' · '),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  onChanged: (value) => setState(() {
-                                    if (value == true) {
-                                      selected.add(song.path);
-                                    } else {
-                                      selected.remove(song.path);
-                                    }
-                                  }),
-                                );
-                              },
-                            ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.label_outline),
-                            label: const Text('Add tags'),
-                            onPressed: picked.isEmpty
-                                ? null
-                                : () => edit(picked, tagsOnly: true),
-                          ),
-                          FilledButton.icon(
-                            icon: const Icon(Icons.edit),
-                            onPressed: picked.isEmpty
-                                ? null
-                                : () => edit(picked),
-                            label: Text('Edit selected (${picked.length})'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
         ),
       ),

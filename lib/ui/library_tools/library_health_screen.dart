@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/library_panel.dart';
+import 'package:tunomize/ui/core/library_page.dart';
 import 'maintenance_screen.dart';
 import 'dart:io';
 import 'package:tunomize/data/services/file_service.dart';
@@ -117,32 +119,31 @@ class _LibraryHealthState extends State<LibraryHealthScreen> {
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Library health'),
-        actions: [
-          IconButton(
-            tooltip: 'Library maintenance',
-            icon: const Icon(Icons.build_outlined),
-            onPressed: scanning
-                ? null
-                : () async {
-                    await Navigator.push<void>(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const MaintenanceScreen(),
-                      ),
-                    );
-                    if (mounted) {
-                      setState(() {
-                        checked = null;
-                        findings = inspectLibrary(library.tracks);
-                      });
-                    }
-                  },
-          ),
-        ],
-      ),
+    return LibraryPage(
+      icon: Icons.health_and_safety_outlined,
+      title: 'Library health',
+      actions: [
+        IconButton(
+          tooltip: 'Library maintenance',
+          icon: const Icon(Icons.build_outlined),
+          onPressed: scanning
+              ? null
+              : () async {
+                  await Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MaintenanceScreen(),
+                    ),
+                  );
+                  if (mounted) {
+                    setState(() {
+                      checked = null;
+                      findings = inspectLibrary(library.tracks);
+                    });
+                  }
+                },
+        ),
+      ],
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -150,56 +151,62 @@ class _LibraryHealthState extends State<LibraryHealthScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Card(
-                  color: Theme.of(context).colorScheme.secondaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$count of $total songs to review',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        LinearProgressIndicator(
-                          value: total == 0 ? 0 : count / total,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Checks use library details, including names inferred from filenames. A song can appear in several groups.',
-                        ),
-                      ],
+                LibrarySection(
+                  '$count of $total songs to review',
+                  Icons.fact_check_outlined,
+                  children: [
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(
+                      value: total == 0 ? 0 : count / total,
                     ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Checks use library details, including names inferred from filenames. A song can appear in several groups.',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                LibraryPanel(
+                  child: Column(
+                    children: [
+                      for (final issue in HealthIssue.values.take(
+                        HealthIssue.unavailable.index,
+                      ))
+                        row(issue),
+                    ],
                   ),
                 ),
-                for (final issue in HealthIssue.values.take(
-                  HealthIssue.unavailable.index,
-                ))
-                  row(issue),
-                const Divider(),
-                ListTile(
-                  title: const Text('File checks'),
-                  subtitle: Text(
-                    checked == null
-                        ? 'Check availability, embedded names, artwork and synced lyrics on this device.'
-                        : 'Checked $checked of $total files',
-                  ),
-                  trailing: FilledButton(
-                    onPressed: total == 0
-                        ? null
-                        : scanning
-                        ? () => setState(() => stopping = true)
-                        : scan,
-                    child: Text(scanning ? 'Stop' : 'Scan'),
-                  ),
+                const SizedBox(height: 12),
+                LibrarySection(
+                  'File checks',
+                  Icons.folder_open_rounded,
+                  alternate: true,
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      subtitle: Text(
+                        checked == null
+                            ? 'Check availability, embedded names, artwork and synced lyrics on this device.'
+                            : 'Checked $checked of $total files',
+                      ),
+                      trailing: FilledButton(
+                        onPressed: total == 0
+                            ? null
+                            : scanning
+                            ? () => setState(() => stopping = true)
+                            : scan,
+                        child: Text(scanning ? 'Stop' : 'Scan'),
+                      ),
+                    ),
+                    if (scanning)
+                      LinearProgressIndicator(value: checked! / total),
+                    if (checked != null)
+                      for (final issue in HealthIssue.values.skip(
+                        HealthIssue.unavailable.index,
+                      ))
+                        row(issue),
+                  ],
                 ),
-                if (scanning) LinearProgressIndicator(value: checked! / total),
-                if (checked != null)
-                  for (final issue in HealthIssue.values.skip(
-                    HealthIssue.unavailable.index,
-                  ))
-                    row(issue),
               ],
             ),
           ),
@@ -216,78 +223,80 @@ class _Review extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unavailable = issue == HealthIssue.unavailable;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(issue.label),
-        actions: [
-          if ([
-            HealthIssue.album,
-            HealthIssue.artist,
-            HealthIssue.variants,
-            HealthIssue.year,
-            HealthIssue.genre,
-          ].contains(issue))
-            IconButton(
-              tooltip: 'Batch edit matches',
-              icon: const Icon(Icons.edit_note),
-              onPressed: () async {
-                await Navigator.push<void>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        BatchEditor(paths: songs.map((t) => t.path).toSet()),
-                  ),
-                );
-                if (context.mounted) Navigator.pop(context);
-              },
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView.builder(
-          itemCount: songs.length,
-          itemBuilder: (context, i) {
-            final song = songs[i];
-            return ListTile(
-              title: Text(song.title),
-              subtitle: Text(
-                [
+    return LibraryPage(
+      icon: Icons.fact_check_outlined,
+      title: issue.label,
+      actions: [
+        if ([
+          HealthIssue.album,
+          HealthIssue.artist,
+          HealthIssue.variants,
+          HealthIssue.year,
+          HealthIssue.genre,
+        ].contains(issue))
+          IconButton(
+            tooltip: 'Batch edit matches',
+            icon: const Icon(Icons.edit_note),
+            onPressed: () async {
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      BatchEditor(paths: songs.map((t) => t.path).toSet()),
+                ),
+              );
+              if (context.mounted) Navigator.pop(context);
+            },
+          ),
+      ],
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LibraryPanel(
+          child: ListView.builder(
+            itemCount: songs.length,
+            itemBuilder: (context, i) {
+              final song = songs[i];
+              return ListTile(
+                title: Text(song.title),
+                subtitle: Text(
                   [
-                    song.artist,
-                    ?song.album,
-                    if (song.trackNumber != null) '#${song.trackNumber}',
-                  ].join(' · '),
-                  song.path,
-                  if (issue == HealthIssue.swapped)
-                    'Suggested swap: ${suggestedSwap(song)?.label}',
-                  if (unavailable)
-                    'Check storage access or restore the file at this path.',
-                  if (issue == HealthIssue.lyrics)
-                    'Add a matching .lrc file or open lyrics in the player.',
-                ].join('\n'),
-              ),
-              trailing: unavailable ? null : const Icon(Icons.edit_outlined),
-              onTap: unavailable
-                  ? null
-                  : () async {
-                      final saved = await showDialog<bool>(
-                        context: context,
-                        builder: (_) => EditTrackDialogWidget(
-                          track: song,
-                          writeLibraryDetails: issue == HealthIssue.embedded,
-                        ),
-                      );
-                      if (context.mounted &&
-                          (saved == true ||
-                              !context
-                                  .read<CollectionViewModel>()
-                                  .tracks
-                                  .contains(song))) {
-                        Navigator.pop(context, song);
-                      }
-                    },
-            );
-          },
+                    [
+                      song.artist,
+                      ?song.album,
+                      if (song.trackNumber != null) '#${song.trackNumber}',
+                    ].join(' · '),
+                    song.path,
+                    if (issue == HealthIssue.swapped)
+                      'Suggested swap: ${suggestedSwap(song)?.label}',
+                    if (unavailable)
+                      'Check storage access or restore the file at this path.',
+                    if (issue == HealthIssue.lyrics)
+                      'Add a matching .lrc file or open lyrics in the player.',
+                  ].join('\n'),
+                ),
+                trailing: unavailable ? null : const Icon(Icons.edit_outlined),
+                onTap: unavailable
+                    ? null
+                    : () async {
+                        final saved = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => EditTrackDialogWidget(
+                            track: song,
+                            writeLibraryDetails: issue == HealthIssue.embedded,
+                          ),
+                        );
+                        if (context.mounted &&
+                            (saved == true ||
+                                !context
+                                    .read<CollectionViewModel>()
+                                    .tracks
+                                    .contains(song))) {
+                          Navigator.pop(context, song);
+                        }
+                      },
+              );
+            },
+          ),
         ),
       ),
     );

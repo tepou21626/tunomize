@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/library_page.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
@@ -267,52 +268,60 @@ class _BackupScreenState extends State<BackupScreen> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !working,
-    child: Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: !working,
-        title: const Text('Backup and restore'),
-      ),
+    child: LibraryPage(
+      icon: Icons.settings_backup_restore_rounded,
+      automaticallyImplyLeading: !working,
+      title: 'Backup and restore',
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text(
+              LibrarySection(
                 'Save a copy',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Includes playlists and their covers, smart rules, likes, library play counts, listening history, theme, Home layout, crossfade and playlist limits. The JSON contains file paths. Store it somewhere private.',
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                icon: const Icon(Icons.file_download_outlined),
-                label: const Text('Save backup'),
-                onPressed: working ? null : () => run(false),
-              ),
-              const Divider(height: 36),
-              Text(
-                'Restore library data',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Copy your MP3 files separately and scan the music folders first. Songs match by path or by a unique filename and duration. Restoring never changes MP3 files, folder access or the current queue.',
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.restore),
-                label: const Text('Choose backup'),
-                onPressed: working ? null : () => run(true),
+                Icons.file_download_outlined,
+                alternate: false,
+                children: [
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Includes playlists and their covers, smart rules, likes, library play counts, listening history, theme, Home layout, crossfade and playlist limits. The JSON contains file paths. Store it somewhere private.',
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.file_download_outlined),
+                    label: const Text('Save backup'),
+                    onPressed: working ? null : () => run(false),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.history),
-                label: const Text('Restore latest automatic backup'),
-                onPressed: working ? null : () => run(true, automatic: true),
+              LibrarySection(
+                'Restore library data',
+                Icons.restore,
+                alternate: true,
+                children: [
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Copy your MP3 files separately and scan the music folders first. Songs match by path or by a unique filename and duration. Restoring never changes MP3 files, folder access or the current queue.',
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.restore),
+                    label: const Text('Choose backup'),
+                    onPressed: working ? null : () => run(true),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.history),
+                    label: const Text('Restore latest automatic backup'),
+                    onPressed: working
+                        ? null
+                        : () => run(true, automatic: true),
+                  ),
+                ],
               ),
+              const SizedBox(height: 12),
               if (working) const LinearProgressIndicator(),
               if (message != null)
                 Semantics(liveRegion: true, child: Text(message!)),

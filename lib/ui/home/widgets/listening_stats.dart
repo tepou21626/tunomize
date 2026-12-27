@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/library_panel.dart';
+import 'package:tunomize/ui/core/library_page.dart';
 import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'home_tile.dart';
@@ -105,23 +107,22 @@ class _ListeningStatsState extends State<ListeningStats> {
     final ranked = counts.keys.toList()
       ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
     final total = songs.fold<int>(0, (n, s) => n + s.playCount);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Listening statistics'),
-        actions: [
-          IconButton(
-            mouseCursor: SystemMouseCursors.click,
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              final refreshedDays = context.read<ListeningLog>().days();
-              setState(() {
-                days = refreshedDays;
-              });
-            },
-          ),
-        ],
-      ),
+    return LibraryPage(
+      icon: Icons.equalizer_rounded,
+      title: 'Listening statistics',
+      actions: [
+        IconButton(
+          mouseCursor: SystemMouseCursors.click,
+          tooltip: 'Refresh',
+          icon: const Icon(Icons.refresh),
+          onPressed: () {
+            final refreshedDays = context.read<ListeningLog>().days();
+            setState(() {
+              days = refreshedDays;
+            });
+          },
+        ),
+      ],
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -162,8 +163,7 @@ class _ListeningStatsState extends State<ListeningStats> {
                     (n, p) => p.ms > n ? p.ms : n,
                   );
                   final local = MaterialLocalizations.of(context);
-                  return Card(
-                    color: theme.colorScheme.surfaceContainerHigh,
+                  return LibraryPanel(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -171,7 +171,10 @@ class _ListeningStatsState extends State<ListeningStats> {
                         children: [
                           ExpansionTile(
                             tilePadding: EdgeInsets.zero,
-                            title: const Text('Recaps and activity'),
+                            title: const SectionTitle(
+                              'Recaps and activity',
+                              Icons.calendar_month_rounded,
+                            ),
                             children: [ListeningRecap(snapshot.requireData)],
                           ),
                           const SizedBox(height: 12),
@@ -213,7 +216,10 @@ class _ListeningStatsState extends State<ListeningStats> {
                                     flex: 4,
                                     child: LinearProgressIndicator(
                                       value: p.ms / peak,
-                                      minHeight: 9,
+                                      color: i == 0
+                                          ? theme.colorScheme.tertiary
+                                          : theme.colorScheme.primary,
+                                      minHeight: 11,
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                   ),
@@ -234,75 +240,101 @@ class _ListeningStatsState extends State<ListeningStats> {
                 },
               ),
               const SizedBox(height: 18),
-              const SectionTitle(
+              LibrarySection(
                 'Lifetime in your library',
                 Icons.insights_rounded,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '$total plays · ${songs.length} of ${library.length} songs heard',
-              ),
-              if (library.isNotEmpty)
-                Text(
-                  '${(100 * songs.length / library.length).toStringAsFixed(1)}% of your library',
-                ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
+                alternate: true,
                 children: [
-                  for (final (i, label) in [
-                    'Songs',
-                    'Artists',
-                    'Genres',
-                    'Tags',
-                    'Albums',
-                  ].indexed)
-                    ChoiceChip(
-                      mouseCursor: SystemMouseCursors.click,
-                      label: Text(label),
-                      selected: group == i,
-                      onSelected: (_) => setState(() => group = i),
+                  const SizedBox(height: 8),
+                  Text(
+                    '$total plays · ${songs.length} of ${library.length} songs heard',
+                  ),
+                  if (library.isNotEmpty)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 10),
+                        LinearProgressIndicator(
+                          value: songs.length / library.length,
+                          minHeight: 8,
+                          borderRadius: BorderRadius.circular(8),
+                          color: theme.colorScheme.tertiary,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${(100 * songs.length / library.length).toStringAsFixed(1)}% of your library',
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final (i, label) in [
+                        'Songs',
+                        'Artists',
+                        'Genres',
+                        'Tags',
+                        'Albums',
+                      ].indexed)
+                        ChoiceChip(
+                          mouseCursor: SystemMouseCursors.click,
+                          label: Text(label),
+                          selected: group == i,
+                          onSelected: (_) => setState(() => group = i),
+                        ),
+                    ],
+                  ),
+                  if (group == 2 || group == 3)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        group == 3
+                            ? 'Each tag on a song receives its plays.'
+                            : 'Each genre on a song receives its plays.',
+                      ),
+                    ),
+                  if ((group == 0 ? songs.length : ranked.length) == 0)
+                    const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('No plays to show here yet.'),
+                    ),
+                  for (
+                    int i = 0;
+                    i < 10 && i < (group == 0 ? songs.length : ranked.length);
+                    i++
+                  )
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: i == 0
+                            ? theme.colorScheme.primaryContainer
+                            : theme.colorScheme.surfaceContainerHigh,
+                        child: Text(
+                          '${i + 1}',
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      ),
+                      title: OverflowLabel(
+                        group == 0 ? songs[i].title : names[ranked[i]]!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: group == 0
+                          ? OverflowLabel(
+                              songs[i].artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : null,
+                      trailing: Text(
+                        '${group == 0 ? songs[i].playCount : counts[ranked[i]]}',
+                      ),
                     ),
                 ],
               ),
-              if (group == 2 || group == 3)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    group == 3
-                        ? 'Each tag on a song receives its plays.'
-                        : 'Each genre on a song receives its plays.',
-                  ),
-                ),
-              if ((group == 0 ? songs.length : ranked.length) == 0)
-                const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text('No plays to show here yet.'),
-                ),
-              for (
-                int i = 0;
-                i < 10 && i < (group == 0 ? songs.length : ranked.length);
-                i++
-              )
-                ListTile(
-                  leading: Text('${i + 1}'),
-                  title: OverflowLabel(
-                    group == 0 ? songs[i].title : names[ranked[i]]!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: group == 0
-                      ? OverflowLabel(
-                          songs[i].artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
-                  trailing: Text(
-                    '${group == 0 ? songs[i].playCount : counts[ranked[i]]}',
-                  ),
-                ),
             ],
           ),
         ),

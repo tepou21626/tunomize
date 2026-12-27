@@ -1,3 +1,6 @@
+import 'package:tunomize/ui/core/section_title.dart';
+import 'package:tunomize/ui/core/library_panel.dart';
+import 'package:tunomize/ui/core/library_page.dart';
 import 'dart:async';
 import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
 import 'dart:convert';
@@ -956,192 +959,206 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
   @override
   Widget build(BuildContext context) {
     final server = session.host;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Device transfer'),
-        actions: [
-          if (session.step == _Step.review)
-            TextButton(
-              onPressed: () {
-                session.stop();
-                Navigator.pop(context);
-              },
-              child: const Text('Cancel'),
-            ),
-        ],
-      ),
+    return LibraryPage(
+      icon: Icons.devices,
+      title: 'Device transfer',
+      actions: [
+        if (session.step == _Step.review)
+          TextButton(
+            onPressed: () {
+              session.stop();
+              Navigator.pop(context);
+            },
+            child: const Text('Cancel'),
+          ),
+      ],
       body: SafeArea(
         child: Center(
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 580),
-            padding: const EdgeInsets.all(18),
-            child: session.step == _Step.select || session.step == _Step.review
-                ? selection(session.step == _Step.select)
-                : ListView(
-                    shrinkWrap: true,
-                    children: [
-                      if (session.step == _Step.start) ...[
-                        Text(
-                          'Copy music between devices',
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Connect both devices to the same network and open Device transfer on each. After pairing, you can leave this screen. Return here for progress or cancellation. Copy missing MP3s and optionally merge library data. Existing songs stay in place.',
-                        ),
-                        const SizedBox(height: 24),
-                        FilledButton.icon(
-                          icon: const Icon(Icons.upload),
-                          label: const Text('Send music'),
-                          onPressed: () => session.run(() async {
-                            session.tracks = session.repo.tracks
-                                .where(
-                                  (t) => t.path.toLowerCase().endsWith('.mp3'),
-                                )
-                                .toList();
-                            await session.lists.initialized;
-                            session.addresses = [
-                              for (final n in await NetworkInterface.list(
-                                type: InternetAddressType.IPv4,
-                              ))
-                                for (final a in n.addresses) a.address,
-                            ];
-                            if (session.addresses.isEmpty) {
-                              throw const SocketException(
-                                'No local network found',
-                              );
-                            }
-                            session.ip = session.addresses.first;
-                            session.step = _Step.select;
-                            session.update();
-                          }),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.download),
-                          label: const Text('Receive music'),
-                          onPressed: () {
-                            session.tracks = session.repo.tracks.toList();
-                            setState(() => session.step = _Step.join);
-                            unawaited(session.listenNearby());
-                          },
-                        ),
-                      ] else if (session.step == _Step.join) ...[
-                        for (final peer in session.nearby)
-                          ListTile(
-                            leading: const Icon(Icons.devices),
-                            title: Text(peer),
-                            subtitle: Text(
-                              peer.split(':').first == session.previous
-                                  ? 'Previously used address · Verify fingerprint'
-                                  : 'Nearby sender · Verify fingerprint',
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: LibraryPanel(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 580),
+                padding: const EdgeInsets.all(18),
+                child:
+                    session.step == _Step.select || session.step == _Step.review
+                    ? selection(session.step == _Step.select)
+                    : ListView(
+                        shrinkWrap: true,
+                        children: [
+                          if (session.step == _Step.start) ...[
+                            const SectionTitle(
+                              'Copy music between devices',
+                              Icons.swap_horiz_rounded,
+                              alternate: true,
                             ),
-                            onTap: () {
-                              session.address.text = peer;
-                              session.pin.clear();
-                            },
-                          ),
-                        if (Platform.isAndroid) ...[
-                          FilledButton.icon(
-                            onPressed: scan,
-                            icon: const Icon(Icons.qr_code_scanner),
-                            label: const Text('Scan sender QR code'),
-                          ),
-                          const SizedBox(height: 12),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Connect both devices to the same network and open Device transfer on each. After pairing, you can leave this screen. Return here for progress or cancellation. Copy missing MP3s and optionally merge library data. Existing songs stay in place.',
+                            ),
+                            const SizedBox(height: 24),
+                            FilledButton.icon(
+                              icon: const Icon(Icons.upload),
+                              label: const Text('Send music'),
+                              onPressed: () => session.run(() async {
+                                session.tracks = session.repo.tracks
+                                    .where(
+                                      (t) =>
+                                          t.path.toLowerCase().endsWith('.mp3'),
+                                    )
+                                    .toList();
+                                await session.lists.initialized;
+                                session.addresses = [
+                                  for (final n in await NetworkInterface.list(
+                                    type: InternetAddressType.IPv4,
+                                  ))
+                                    for (final a in n.addresses) a.address,
+                                ];
+                                if (session.addresses.isEmpty) {
+                                  throw const SocketException(
+                                    'No local network found',
+                                  );
+                                }
+                                session.ip = session.addresses.first;
+                                session.step = _Step.select;
+                                session.update();
+                              }),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.download),
+                              label: const Text('Receive music'),
+                              onPressed: () {
+                                session.tracks = session.repo.tracks.toList();
+                                setState(() => session.step = _Step.join);
+                                unawaited(session.listenNearby());
+                              },
+                            ),
+                          ] else if (session.step == _Step.join) ...[
+                            const SectionTitle(
+                              'Receive music',
+                              Icons.download_rounded,
+                            ),
+                            const SizedBox(height: 16),
+                            for (final peer in session.nearby)
+                              ListTile(
+                                leading: const Icon(Icons.devices),
+                                title: Text(peer),
+                                subtitle: Text(
+                                  peer.split(':').first == session.previous
+                                      ? 'Previously used address · Verify fingerprint'
+                                      : 'Nearby sender · Verify fingerprint',
+                                ),
+                                onTap: () {
+                                  session.address.text = peer;
+                                  session.pin.clear();
+                                },
+                              ),
+                            if (Platform.isAndroid) ...[
+                              FilledButton.icon(
+                                onPressed: scan,
+                                icon: const Icon(Icons.qr_code_scanner),
+                                label: const Text('Scan sender QR code'),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                            const Text(
+                              'Enter the address and fingerprint shown on the sender.',
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: session.address,
+                              decoration: const InputDecoration(
+                                labelText: 'Address',
+                                hintText: '192.168.1.10:54321',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: session.pin,
+                              decoration: const InputDecoration(
+                                labelText: 'Certificate fingerprint',
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: () =>
+                                  session.run(session.connect, protect: true),
+                              child: const Text('Connect over HTTPS'),
+                            ),
+                          ] else ...[
+                            if (session.code != null) ...[
+                              Text(
+                                'Allow this device? Only approve if the receiver shows ${session.code}. It will be able to download the selected songs${session.includeData ? ' and shared library data' : ''}.',
+                              ),
+                              FilledButton(
+                                onPressed: () => session.answer(true),
+                                child: const Text('Allow'),
+                              ),
+                              TextButton(
+                                onPressed: () => session.answer(false),
+                                child: const Text('Decline'),
+                              ),
+                            ] else if (session.step == _Step.host &&
+                                session.client == null &&
+                                server != null) ...[
+                              Center(
+                                child: QrImageView(
+                                  data:
+                                      'tunomize:${session.ip}:${server.port}:${server.pin}',
+                                  size: 220,
+                                  backgroundColor: Colors.white,
+                                ),
+                              ),
+                              SelectableText(
+                                'Address  ${session.ip}:${server.port}\nFingerprint  ${server.pin.substring(0, 16)}',
+                                textAlign: TextAlign.center,
+                              ),
+                            ] else if (session.step == _Step.working)
+                              LinearProgressIndicator(value: session.progress),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              child: Text(
+                                session.status,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                            if (session.downloading)
+                              FilledButton(
+                                onPressed: () => setState(() {
+                                  if (session.pause == null) {
+                                    session.pause = Completer<void>();
+                                  } else {
+                                    session.pause!.complete();
+                                    session.pause = null;
+                                  }
+                                }),
+                                child: Text(
+                                  session.pause == null ? 'Pause' : 'Resume',
+                                ),
+                              ),
+                            if (session.downloading) const SizedBox(height: 12),
+                            if (session.active)
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('Continue in background'),
+                              ),
+                            OutlinedButton(
+                              onPressed: () {
+                                session.stop();
+                                Navigator.pop(context);
+                              },
+                              child: Text(
+                                session.step == _Step.finished
+                                    ? 'Done'
+                                    : 'Cancel',
+                              ),
+                            ),
+                          ],
                         ],
-                        const Text(
-                          'Enter the address and fingerprint shown on the sender.',
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: session.address,
-                          decoration: const InputDecoration(
-                            labelText: 'Address',
-                            hintText: '192.168.1.10:54321',
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: session.pin,
-                          decoration: const InputDecoration(
-                            labelText: 'Certificate fingerprint',
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: () =>
-                              session.run(session.connect, protect: true),
-                          child: const Text('Connect over HTTPS'),
-                        ),
-                      ] else ...[
-                        if (session.code != null) ...[
-                          Text(
-                            'Allow this device? Only approve if the receiver shows ${session.code}. It will be able to download the selected songs${session.includeData ? ' and shared library data' : ''}.',
-                          ),
-                          FilledButton(
-                            onPressed: () => session.answer(true),
-                            child: const Text('Allow'),
-                          ),
-                          TextButton(
-                            onPressed: () => session.answer(false),
-                            child: const Text('Decline'),
-                          ),
-                        ] else if (session.step == _Step.host &&
-                            session.client == null &&
-                            server != null) ...[
-                          Center(
-                            child: QrImageView(
-                              data:
-                                  'tunomize:${session.ip}:${server.port}:${server.pin}',
-                              size: 220,
-                              backgroundColor: Colors.white,
-                            ),
-                          ),
-                          SelectableText(
-                            'Address  ${session.ip}:${server.port}\nFingerprint  ${server.pin.substring(0, 16)}',
-                            textAlign: TextAlign.center,
-                          ),
-                        ] else if (session.step == _Step.working)
-                          LinearProgressIndicator(value: session.progress),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 20),
-                          child: Text(
-                            session.status,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        if (session.downloading)
-                          FilledButton(
-                            onPressed: () => setState(() {
-                              if (session.pause == null) {
-                                session.pause = Completer<void>();
-                              } else {
-                                session.pause!.complete();
-                                session.pause = null;
-                              }
-                            }),
-                            child: Text(
-                              session.pause == null ? 'Pause' : 'Resume',
-                            ),
-                          ),
-                        if (session.downloading) const SizedBox(height: 12),
-                        if (session.active)
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Continue in background'),
-                          ),
-                        OutlinedButton(
-                          onPressed: () {
-                            session.stop();
-                            Navigator.pop(context);
-                          },
-                          child: Text(
-                            session.step == _Step.finished ? 'Done' : 'Cancel',
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                      ),
+              ),
+            ),
           ),
         ),
       ),

@@ -1,3 +1,6 @@
+import 'package:tunomize/ui/core/section_title.dart';
+import 'package:tunomize/ui/core/library_panel.dart';
+import 'package:tunomize/ui/core/library_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/services/library_scan.dart';
@@ -106,27 +109,26 @@ class _DuplicatesState extends State<Duplicates> {
   @override
   Widget build(BuildContext context) {
     context.watch<StudioPreview>();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Duplicate finder'),
-        actions: [
-          IconButton(
-            tooltip: 'Scan again',
-            icon: const Icon(Icons.refresh),
-            onPressed: busy
-                ? null
-                : () {
-                    audio?.reset();
-                    setState(() {
-                      removed.clear();
-                      results = findDuplicates(
-                        context.read<CollectionViewModel>().tracks,
-                      );
-                    });
-                  },
-          ),
-        ],
-      ),
+    return LibraryPage(
+      icon: Icons.content_copy_rounded,
+      title: 'Duplicate finder',
+      actions: [
+        IconButton(
+          tooltip: 'Scan again',
+          icon: const Icon(Icons.refresh),
+          onPressed: busy
+              ? null
+              : () {
+                  audio?.reset();
+                  setState(() {
+                    removed.clear();
+                    results = findDuplicates(
+                      context.read<CollectionViewModel>().tracks,
+                    );
+                  });
+                },
+        ),
+      ],
       body: FutureBuilder(
         future: results,
         builder: (context, snapshot) {
@@ -175,11 +177,13 @@ class _DuplicatesState extends State<Duplicates> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      SectionTitle(
                         groups.isEmpty
                             ? 'No duplicates found'
                             : '${groups.length} groups to review',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        groups.isEmpty
+                            ? Icons.check_circle_outline
+                            : Icons.compare_arrows_rounded,
                       ),
                       if (groups.isNotEmpty)
                         const Text(
@@ -195,15 +199,20 @@ class _DuplicatesState extends State<Duplicates> {
                 );
               }
               final (exact, items) = groups[i - 1];
-              return Card(
-                child: ExpansionTile(
-                  key: PageStorageKey((exact, items.first.song.path)),
-                  title: Text(items.first.song.title),
-                  subtitle: Text(
-                    '${exact ? "Identical files" : "Same title and artist"} · ${items.length} files',
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: LibraryPanel(
+                  child: ExpansionTile(
+                    key: PageStorageKey((exact, items.first.song.path)),
+                    title: Text(items.first.song.title),
+                    subtitle: Text(
+                      '${exact ? "Identical files" : "Same title and artist"} · ${items.length} files',
+                    ),
+                    leading: Icon(exact ? Icons.copy_all : Icons.music_note),
+                    children: [
+                      for (final item in items) row(item, items, exact),
+                    ],
                   ),
-                  leading: Icon(exact ? Icons.copy_all : Icons.music_note),
-                  children: [for (final item in items) row(item, items, exact)],
                 ),
               );
             },

@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tunomize/domain/models/smart_rule.dart';
 import 'package:tunomize/ui/playlists/widgets/smart_dialog.dart';
 import 'package:tunomize/ui/home/widgets/listening_stats.dart';
+import 'package:tunomize/ui/home/widgets/discovery_screen.dart';
+import 'package:tunomize/ui/core/track_artwork_widget.dart';
 import 'package:tunomize/data/services/listening_log.dart';
 import 'package:tunomize/data/services/database_service.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
@@ -40,7 +42,14 @@ class _Preview extends Fake with ChangeNotifier implements StudioPreview {
   }
 }
 
+class _Events extends Fake implements DatabaseService {
+  @override
+  Future<List<Map<String, Object?>>> playEvents() async => [];
+}
+
 class _Playback extends Fake implements PlaybackRepository {
+  @override
+  final currentTrack = ValueNotifier<Track?>(null);
   @override
   final shuffle = ValueNotifier(false);
   @override
@@ -131,6 +140,41 @@ class _History extends Fake implements ListeningLog {
 }
 
 void main() {
+  testWidgets(
+    'discovery shows artwork and plays the expanded mix on a narrow screen',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final library = _Library()
+        ..tracks.add(
+          Track(
+            title: 'Orbit',
+            artist: 'Band',
+            path: 'a',
+            duration: Duration.zero,
+          ),
+        );
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<DatabaseService>.value(value: _Events()),
+            Provider<PlaybackRepository>.value(value: _Playback()),
+            ChangeNotifierProvider<PlayerViewModel>.value(value: _Player()),
+            ChangeNotifierProvider<CollectionViewModel>.value(value: library),
+            ChangeNotifierProvider<PlaylistViewModel>.value(value: _Lists()),
+          ],
+          child: const MaterialApp(home: DiscoveryScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(MusicBackground), findsOneWidget);
+      await tester.tap(find.text('Never played'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrackArtworkWidget), findsOneWidget);
+      await tester.tap(find.text('Orbit'));
+      expect(library.queue, library.tracks);
+    },
+  );
   testWidgets('artist stays left on hover without an album', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -464,7 +508,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsNothing);
     await tester.scrollUntilVisible(
-      find.text('Genres'),
+      find.text('Genres').hitTestable(),
       120,
       scrollable: find.byType(Scrollable).first,
     );
