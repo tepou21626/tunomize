@@ -1,3 +1,7 @@
+import 'package:tunomize/data/repositories/albums_repository.dart';
+import 'package:tunomize/domain/models/album.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
 import 'package:material_ui/material_ui.dart'
     show MaterialApp, Scaffold, Dismissible, Offset, Icons, SizedBox, InkWell;
 import 'package:provider/provider.dart';
@@ -114,11 +118,26 @@ class _Storage extends Fake implements StorageService {
 }
 
 class _Files extends Fake implements FileService {
+  Uint8List? embedded;
   @override
-  Future<Uint8List?> loadEmbeddedAlbumCover(String path) async => null;
+  Future<Uint8List?> loadEmbeddedAlbumCover(String path) async => embedded;
+}
+
+class _Albums extends Fake implements AlbumsRepository {
+  @override
+  Album? albumByName(String name) =>
+      name == 'Record' ? Album(name: name, songs: []) : null;
+
+  @override
+  Future<Uint8List?> artworkForTrack(
+    Track track, {
+    bool embeddedOnly = false,
+  }) async => Uint8List.fromList([1]);
 }
 
 class _Tracks extends Fake implements TracksRepository {
+  @override
+  List<Track> get tracks => [];
   int plays = 0;
   @override
   Future<void> recordTrackPlayed(Track track) async {
@@ -142,6 +161,7 @@ void main() {
     duration: const Duration(minutes: 1),
   );
   late _Player player;
+  late _Files files;
   late _Tracks library;
   late _Storage storage;
   late PlaybackRepository repo;
@@ -149,7 +169,8 @@ void main() {
   setUp(() {
     player = _Player();
     repo = PlaybackRepository(
-      fileService: _Files(),
+      albumsRepository: _Albums(),
+      fileService: files = _Files(),
       musicPlayerService: player,
       storageService: storage = _Storage(),
       tracksRepository: library = _Tracks(),
@@ -165,6 +186,56 @@ void main() {
   });
 
   tearDown(() => options.values.clear());
+  for (final embedded in [false, true]) {
+    test(
+      embedded
+          ? 'playback prefers embedded art'
+          : 'playback falls back to album art',
+      () async {
+        if (embedded) files.embedded = Uint8List.fromList([2]);
+        await repo.setQueue([
+          Track(
+            title: 'A',
+            artist: 'B',
+            album: 'Record',
+            path: 'a',
+            duration: track.duration,
+          ),
+        ]);
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.selectedAlbumCover.value, [embedded ? 2 : 1]);
+      },
+    );
+  }
+  testWidgets('save loop markers, reopen and remove a clip', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await repo.setQueue([track]);
+    repo.loop.value = (const Duration(seconds: 3), const Duration(seconds: 8));
+    await tester.pumpWidget(
+      Provider<TracksRepository>.value(
+        value: library,
+        child: Provider<PlaybackRepository>.value(
+          value: repo,
+          child: const MaterialApp(home: Scaffold()),
+        ),
+      ),
+    );
+    void open() => showClips(tester.element(find.byType(Scaffold)));
+    open();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save clip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    repo.loop.value = null;
+    open();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0:03.0 – 0:08.0'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove clip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Play all clips'), findsNothing);
+    expect(repo.currentTrack.value?.path, track.path);
+  });
   testWidgets('docked queue menu only responds near the label and arrow', (
     tester,
   ) async {
@@ -249,6 +320,22 @@ void main() {
     stale();
     expect(repo.queue, orderedEquals([b, track, b]));
     expect(repo.currentIndex.value, 0);
+  });
+  test('clips of the same song advance independently', () async {
+    await repo.playClips([
+      (track, (path: 'a', start: 3000, end: 6000)),
+      (track, (path: 'a', start: 9000, end: 12000)),
+    ]);
+    expect(player.position, const Duration(seconds: 3));
+    player.positions.add(const Duration(seconds: 6));
+    await Future<void>.delayed(Duration.zero);
+    expect(player.position, const Duration(seconds: 9));
+    player.positions.add(const Duration(seconds: 12));
+    expect(repo.status.value, TrackStatus.PAUSED);
+    repo.seek(Duration.zero);
+    expect(player.position, const Duration(seconds: 9));
+    await repo.setQueue([track]);
+    expect(repo.currentClip, isNull);
   });
   test('loop seeks to A and sleep prevents queue advance', () async {
     await repo.setQueue([track, track.clone()..path = 'other']);
@@ -432,6 +519,7 @@ void main() {
     final b = track.clone()..path = 'b';
     final storage = _Storage();
     final restored = PlaybackRepository(
+      albumsRepository: _Albums(),
       fileService: _Files(),
       musicPlayerService: player,
       storageService: storage,

@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:flutter/services.dart';
@@ -170,6 +171,11 @@ class PlayerScreen extends StatelessWidget {
                                           ),
                                         ),
                                       ),
+                                    IconButton(
+                                      tooltip: 'Liked Clips',
+                                      icon: const Icon(Icons.content_cut),
+                                      onPressed: () => showClips(context),
+                                    ),
                                     IconButton(
                                       tooltip: 'Collapse player',
                                       onPressed: onToggleExpanded,

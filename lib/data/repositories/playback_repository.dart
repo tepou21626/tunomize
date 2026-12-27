@@ -1,3 +1,5 @@
+import 'package:tunomize/data/repositories/albums_repository.dart';
+import 'package:tunomize/domain/models/song_clip.dart';
 import 'package:tunomize/data/services/bluetooth_volume.dart';
 import 'package:tunomize/data/services/equalizer.dart';
 import 'package:tunomize/data/services/options.dart';
@@ -16,6 +18,29 @@ import 'package:tunomize/data/repositories/playlists_repository.dart';
 enum SleepEnd { song, album, queue }
 
 class PlaybackRepository {
+  // Attach bounds to individual queue occurrences so reordering preserves them.
+  final _clips = Expando<SongClip>();
+  SongClip? get currentClip {
+    final i = currentIndex.value;
+    return i == null || i >= _queue.length ? null : _clips[_queue[i]];
+  }
+
+  Future<void> playClips(List<(Track, SongClip)> entries) {
+    final songs = <Track>[];
+    for (final (song, clip) in entries) {
+      if (clip.path != song.path ||
+          clip.start < 0 ||
+          clip.end <= clip.start ||
+          clip.end > song.duration.inMilliseconds) {
+        throw ArgumentError('Invalid clip');
+      }
+      final item = song.clone();
+      _clips[item] = clip;
+      songs.add(item);
+    }
+    return setQueue(songs, shuffled: false);
+  }
+
   final stopAfter = ValueNotifier<SleepEnd?>(null);
   final loop = ValueNotifier<(Duration, Duration?)?>(null);
   Timer? _sleep;
@@ -42,6 +67,7 @@ class PlaybackRepository {
   }
 
   PlaybackRepository({
+    required AlbumsRepository albumsRepository,
     required FileService fileService,
     required MusicPlayerService musicPlayerService,
     required StorageService storageService,
@@ -49,6 +75,7 @@ class PlaybackRepository {
     required PlaylistsRepository playlistsRepository,
   }) {
     _fileService = fileService;
+    _albumsRepository = albumsRepository;
     _musicPlayerService = musicPlayerService;
     _storageService = storageService;
     _tracksRepository = tracksRepository;
@@ -73,7 +100,26 @@ class PlaybackRepository {
         return;
       }
       final index = _currentIndex.value;
-      if (crossfadeSeconds > 0 &&
+      final clip = currentClip;
+      if (clip != null &&
+          !_loading &&
+          _playWhenReady &&
+          position.inMilliseconds >= clip.end) {
+        if (_stopHere) {
+          setSleep();
+          pause();
+        } else if (index! + 1 < _queue.length || repeat.value) {
+          nextTrack();
+        } else {
+          pause();
+        }
+        return;
+      }
+      if (clip == null &&
+          (index == null ||
+              index + 1 >= _queue.length ||
+              _clips[_queue[index + 1]] == null) &&
+          crossfadeSeconds > 0 &&
           !_stopHere &&
           range == null &&
           !_loading &&
@@ -308,9 +354,17 @@ class PlaybackRepository {
   Future<void> _loadCover(Track track) async {
     final request = ++_coverRequest;
     _currentAlbumCover.value = null;
-    final bytes = track.artworkRevision > 0
+    Uint8List? bytes = track.artworkRevision > 0
         ? await _tracksRepository.artwork(track.path)
-        : await _fileService.loadEmbeddedAlbumCover(track.path);
+        : null;
+    if (bytes == null || bytes.isEmpty) {
+      bytes = await _fileService.loadEmbeddedAlbumCover(track.path);
+    }
+    if ((bytes == null || bytes.isEmpty) &&
+        request == _coverRequest &&
+        _albumsRepository.albumByName(track.album?.trim() ?? '') != null) {
+      bytes = await _albumsRepository.artworkForTrack(track);
+    }
     if (request == _coverRequest && _currentTrack.value?.path == track.path) {
       _currentAlbumCover.value = bytes;
     }
@@ -320,6 +374,7 @@ class PlaybackRepository {
   ValueNotifier<double> get currentVolume => _currentVolume;
 
   late final FileService _fileService;
+  late final AlbumsRepository _albumsRepository;
   late final MusicPlayerService _musicPlayerService;
   late final StorageService _storageService;
   late final TracksRepository _tracksRepository;
@@ -340,6 +395,8 @@ class PlaybackRepository {
   int? _lastSavedSelection;
 
   Future<void> savePlaybackState() async {
+    // Path-only snapshots would restore excerpts as entire songs.
+    if (_queue.any((item) => _clips[item] != null)) return;
     if (!Option.resume.enabled || Option.private.enabled) return;
     final track = _currentTrack.value;
     if (track == null && _selection == 0) return;
@@ -643,8 +700,20 @@ class PlaybackRepository {
     final track = _queue[index];
     _showTrack(index, Duration.zero, Duration.zero);
     try {
+      final clip = _clips[track];
+      if (clip != null) {
+        // A running player can start the new file before the initial seek.
+        await _musicPlayerService.pause();
+        if (selection != _selection) return;
+      }
       await _musicPlayerService.selectTrack(track);
       if (selection != _selection) return;
+      if (clip != null) {
+        final start = Duration(milliseconds: clip.start);
+        await _musicPlayerService.adjustPosition(start);
+        if (selection != _selection) return;
+        _activeTrackPosition.value = start;
+      }
       _loading = false;
       if (!_playWhenReady) return;
       await _startPlayback(selection, record: true);
@@ -715,10 +784,15 @@ class PlaybackRepository {
 
   Future<void> _startPlayback(int selection, {bool record = false}) async {
     try {
-      if (_completed ||
+      final clip = currentClip;
+      if ((clip != null &&
+              _activeTrackPosition.value.inMilliseconds >= clip.end) ||
+          _completed ||
           (_activeTrackDuration.value > Duration.zero &&
               _activeTrackPosition.value >= _activeTrackDuration.value)) {
-        await _musicPlayerService.adjustPosition(Duration.zero);
+        await _musicPlayerService.adjustPosition(
+          Duration(milliseconds: clip?.start ?? 0),
+        );
       }
       if (selection != _selection || !_playWhenReady) return;
       final guard = protection;
@@ -759,6 +833,12 @@ class PlaybackRepository {
 
   void seek(Duration position) {
     _cancelFade();
+    final clip = currentClip;
+    if (clip != null) {
+      position = Duration(
+        milliseconds: position.inMilliseconds.clamp(clip.start, clip.end),
+      );
+    }
     _musicPlayerService.adjustPosition(position);
     _activeTrackPosition.value = position;
     _lastSavedPositionSeconds = position.inSeconds;

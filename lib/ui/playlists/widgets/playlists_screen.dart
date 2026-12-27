@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/section_title.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
@@ -89,6 +90,11 @@ class PlaylistsScreen extends StatelessWidget {
                         ),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Liked Clips',
+                  icon: const Icon(Icons.content_cut),
+                  onPressed: () => showClips(context),
                 ),
                 IconButton(
                   tooltip: 'Create playlist',

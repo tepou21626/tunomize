@@ -104,6 +104,7 @@ Future<void> main() async {
             final tracksRepository = context.read<TracksRepository>();
             final playlistsRepository = context.read<PlaylistsRepository>();
             final playbackRepository = PlaybackRepository(
+              albumsRepository: context.read<AlbumsRepository>(),
               fileService: context.read<FileService>(),
               musicPlayerService: context.read<MusicPlayerService>(),
               storageService: context.read<StorageService>(),

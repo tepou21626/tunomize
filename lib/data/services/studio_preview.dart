@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/domain/models/song_clip.dart';
 import 'mp3_gain.dart';
 
 /// Shared across Studio visits so the Windows audio backend stays alive.
@@ -40,6 +41,7 @@ class StudioPreview extends ChangeNotifier {
   late final StreamSubscription<PlayerState> _states;
   Future<void> _pending = Future.value();
   Timer? _debounce;
+  StreamSubscription<Duration>? _clipPositions;
   Directory? _folder;
   (String, int)? _loaded;
   int _request = 0;
@@ -64,6 +66,7 @@ class StudioPreview extends ChangeNotifier {
   }
 
   void pause() {
+    _clearClip();
     if (!loading && active) position = _player.position;
     _request++;
     _debounce?.cancel();
@@ -83,9 +86,16 @@ class StudioPreview extends ChangeNotifier {
     }
   }
 
-  void play(String path, int steps, {bool adjusting = false}) {
+  void _clearClip() {
+    unawaited(_clipPositions?.cancel());
+    _clipPositions = null;
+  }
+
+  void play(String path, int steps, {bool adjusting = false, SongClip? clip}) {
     if (adjusting && !active) return;
+    _clearClip();
     if (active && !loading) position = _player.position;
+    if (clip != null) position = Duration(milliseconds: clip.start);
     if (!adjusting) _main.pause();
     final id = ++_request;
     _debounce?.cancel();
@@ -94,11 +104,11 @@ class StudioPreview extends ChangeNotifier {
     notifyListeners();
     unawaited(_player.pause());
     _debounce = Timer(Duration(milliseconds: adjusting ? 220 : 0), () {
-      _pending = _pending.then((_) => _start(id, path, steps));
+      _pending = _pending.then((_) => _start(id, path, steps, clip));
     });
   }
 
-  Future<void> _start(int id, String path, int steps) async {
+  Future<void> _start(int id, String path, int steps, SongClip? clip) async {
     if (id != _request) return;
     try {
       final newSource = _loaded != (path, steps);
@@ -139,6 +149,11 @@ class StudioPreview extends ChangeNotifier {
       await _player.setVolume(_volume.value);
       if (id != _request) return;
       loading = false;
+      if (clip != null) {
+        _clipPositions = positions.listen((value) {
+          if (id == _request && value.inMilliseconds >= clip.end) pause();
+        });
+      }
       unawaited(_player.play().catchError((Object e) => _fail(id, e)));
       notifyListeners();
     } catch (e) {

@@ -1,4 +1,9 @@
+﻿import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tunomize/data/repositories/tracks_repository.dart';
+import 'package:tunomize/domain/models/song_clip.dart';
+import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:just_audio/just_audio.dart';
@@ -12,7 +17,29 @@ import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/studio/studio_screen.dart';
 
+class _Songs extends Fake implements TracksRepository {
+  @override
+  List<Track> get tracks => [];
+}
+
 class _Main extends Fake implements PlaybackRepository {
+  @override
+  final currentTrack = ValueNotifier<Track?>(
+    Track(
+      title: 'Orbit',
+      artist: 'Artist',
+      path: 'orbit.mp3',
+      duration: const Duration(minutes: 3),
+    ),
+  );
+  @override
+  final activeTrackDuration = ValueNotifier(const Duration(minutes: 3));
+  @override
+  final activeTrackPosition = ValueNotifier(const Duration(seconds: 10));
+  @override
+  final loop = ValueNotifier<(Duration, Duration?)?>(null);
+  @override
+  SongClip? get currentClip => null;
   @override
   final ValueNotifier<TrackStatus> status = ValueNotifier(TrackStatus.PLAYING);
   @override
@@ -39,8 +66,9 @@ class _Audio extends Fake implements AudioPlayer {
   ProcessingState get processingState => ProcessingState.ready;
   @override
   PlayerState get playerState => PlayerState(playing, processingState);
+  final positions = StreamController<Duration>.broadcast(sync: true);
   @override
-  Stream<Duration> get positionStream => const Stream.empty();
+  Stream<Duration> get positionStream => positions.stream;
   @override
   Future<void> play() async => started = true;
   @override
@@ -64,7 +92,10 @@ class _Audio extends Fake implements AudioPlayer {
   @override
   Future<void> clearAudioSources() async => source = null;
   @override
-  Future<void> dispose() => states.close();
+  Future<void> dispose() async {
+    await positions.close();
+    await states.close();
+  }
 }
 
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
@@ -92,6 +123,143 @@ void main() {
     expect(result.frameMs, closeTo(26.122, .001));
     expect(data, original);
   });
+  testWidgets(
+    'clip preview stays in dialog and stops at the end or dismissal',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final audio = _Audio();
+      final main = _Main();
+      final preview = StudioPreview(main, player: audio);
+      addTearDown(preview.dispose);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<TracksRepository>.value(value: _Songs()),
+            Provider<PlaybackRepository>.value(value: main),
+            ChangeNotifierProvider<StudioPreview>.value(value: preview),
+          ],
+          child: const MaterialApp(home: Scaffold()),
+        ),
+      );
+      unawaited(showClips(tester.element(find.byType(Scaffold))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fine-tune'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byTooltip('Start later by 0.1 s'));
+      await tester.tap(find.byTooltip('Start later by 0.1 s'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('0:10.1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), '0:25');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Choose a time'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), '0:10.125');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Play clip'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pause clip'), findsOneWidget);
+      expect(audio.started, isTrue);
+      expect(audio.position, const Duration(milliseconds: 10125));
+      audio.positions.add(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.text('0:15.0'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .value,
+        closeTo(4875 / 14875, 0.001),
+      );
+      audio.position = const Duration(seconds: 15);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(audio.started, isFalse);
+      expect(find.text('Resume clip'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(audio.started, isTrue);
+      expect(audio.position, const Duration(seconds: 15));
+      audio.positions.add(audio.position);
+      await tester.pump();
+      final marker = find.byKey(const ValueKey('Timeline cursor'));
+      await tester.ensureVisible(marker);
+      await tester.pumpAndSettle();
+      await tester.dragFrom(tester.getCenter(marker), const Offset(-150, 0));
+      await tester.pumpAndSettle();
+      expect(audio.position.inMilliseconds, 10125);
+      expect(audio.started, isTrue);
+      audio.positions.add(const Duration(seconds: 25));
+      await tester.pumpAndSettle();
+      expect(audio.started, isFalse);
+      await tester.tap(find.text('Play clip'));
+      await tester.pumpAndSettle();
+      expect(audio.started, isTrue);
+      await tester.ensureVisible(find.byTooltip('Pause playback'));
+      await tester.tap(find.byTooltip('Pause playback'));
+      await tester.pumpAndSettle();
+      expect(audio.started, isFalse);
+      await tester.ensureVisible(find.byTooltip('Listen to song'));
+      await tester.tap(find.byTooltip('Listen to song'));
+      await tester.pumpAndSettle();
+      audio.positions.add(const Duration(seconds: 50));
+      await tester.pump();
+
+      await tester.dragFrom(tester.getCenter(marker), const Offset(-90, 0));
+      await tester.pumpAndSettle();
+      expect(audio.position.inMilliseconds, inExclusiveRange(10125, 25000));
+      expect(audio.started, isTrue);
+      expect(find.text('0:10.125 – 0:25.0'), findsOneWidget);
+      audio.positions.add(const Duration(seconds: 50));
+      await tester.pump();
+      await tester.tap(find.text('Start here'));
+      await tester.pumpAndSettle();
+      expect(audio.started, isTrue);
+      audio.positions.add(const Duration(seconds: 58));
+      await tester.pump();
+      await tester.tap(find.text('End here'));
+      await tester.pumpAndSettle();
+      expect(find.text('0:50.0 – 0:58.0'), findsOneWidget);
+      await tester.drag(
+        find.byKey(const ValueKey('Trim start')),
+        const Offset(250, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('0:57.0 – 0:58.0'), findsOneWidget);
+      await tester.drag(
+        find.byKey(const ValueKey('Trim end')),
+        const Offset(250, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('0:57.0 – 0:59.0'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      double selectionWidth() =>
+          tester.getCenter(find.byKey(const ValueKey('Trim end'))).dx -
+          tester.getCenter(find.byKey(const ValueKey('Trim start'))).dx;
+      final initialWidth = selectionWidth();
+      await tester.tap(find.byTooltip('Zoom out'));
+      await tester.pumpAndSettle();
+      expect(selectionWidth(), lessThan(initialWidth));
+      await tester.tap(find.byTooltip('Zoom in'));
+      await tester.pumpAndSettle();
+      expect(selectionWidth(), closeTo(initialWidth, 1));
+      await tester.tap(find.text('Full song'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fit clip'), findsOneWidget);
+      await tester.tap(find.text('Fit clip'));
+      await tester.pumpAndSettle();
+      expect(selectionWidth(), greaterThan(initialWidth));
+      expect(find.text('0:57.0 – 0:59.0'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(audio.started, isFalse);
+      expect(main.activeTrackPosition.value, const Duration(seconds: 10));
+    },
+  );
   testWidgets('first preview tap survives a delayed paused event', (
     tester,
   ) async {
