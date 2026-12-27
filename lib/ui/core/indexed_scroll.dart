@@ -32,9 +32,26 @@ class IndexedScroll extends StatefulWidget {
 }
 
 class _IndexedScrollState extends State<IndexedScroll> {
-  late final controller = ScrollController(
+  double? scrollRange;
+
+  static double thumbLength(double height, double range) =>
+      (height * height / (height + range)).clamp(
+        height < 36 ? height : 36.0,
+        height,
+      );
+
+  late final ScrollController controller = ScrollController(
     initialScrollOffset: (widget.initialIndex ?? 0) * widget.extent,
     keepScrollOffset: widget.initialIndex == null,
+    onAttach: (_) {
+      // A replacement list can attach before the old list is disposed.
+      // Refresh even when both lists have identical scroll metrics.
+      if (controller.positions.length > 1) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() {});
+        });
+      }
+    },
   );
   @override
   void dispose() {
@@ -51,28 +68,38 @@ class _IndexedScrollState extends State<IndexedScroll> {
       }
     }
     final entries = letters.entries.toList();
+    final top = entries.isEmpty ? 0.0 : 24.0;
+    final right = entries.isEmpty ? 0.0 : 26.0;
+    final padding = MediaQuery.paddingOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
         Padding(
-          padding: EdgeInsets.only(
-            right: entries.isEmpty ? 0 : 26,
-            top: entries.isEmpty ? 0 : 24,
-          ),
+          padding: EdgeInsets.only(right: right, top: top),
           child: ScrollConfiguration(
             behavior: ScrollConfiguration.of(
               context,
             ).copyWith(scrollbars: false),
-            child: RawScrollbar(
-              mouseCursor: windowsClickCursor,
-              thumbColor: Theme.of(context).colorScheme.primary,
-              minThumbLength: 36,
-              controller: controller,
-              thumbVisibility: true,
-              interactive: true,
-              thickness: 9,
-              radius: const Radius.circular(8),
-              child: widget.builder(controller),
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (notification) {
+                final m = notification.metrics;
+                final range = m.maxScrollExtent - m.minScrollExtent;
+                if (notification.depth == 0 && scrollRange != range) {
+                  setState(() => scrollRange = range);
+                }
+                return false;
+              },
+              child: RawScrollbar(
+                mouseCursor: windowsClickCursor,
+                thumbColor: Theme.of(context).colorScheme.primary,
+                minThumbLength: 36,
+                controller: controller,
+                thumbVisibility: true,
+                interactive: true,
+                thickness: 9,
+                radius: const Radius.circular(8),
+                child: widget.builder(controller),
+              ),
             ),
           ),
         ),
@@ -84,7 +111,7 @@ class _IndexedScrollState extends State<IndexedScroll> {
               listenable: controller,
               builder: (_, _) => Text(
                 widget.label(
-                  ((controller.hasClients ? controller.offset : 0) /
+                  ((controller.positions.length == 1 ? controller.offset : 0) /
                           widget.extent)
                       .floor()
                       .clamp(0, widget.count - 1),
@@ -95,38 +122,68 @@ class _IndexedScrollState extends State<IndexedScroll> {
           ),
           Positioned(
             right: 0,
-            top: 0,
-            bottom: 0,
+            top: top + padding.top,
+            bottom: padding.bottom,
             width: 26,
             child: LayoutBuilder(
-              builder: (_, box) {
+              builder: (context, box) {
+                final spacing = MediaQuery.textScalerOf(context).scale(14) + 10;
+                final height = box.maxHeight;
+                final range = scrollRange;
+                if (height <= 0 || range == null || range <= 0) {
+                  return const SizedBox.shrink();
+                }
+                final thumb = thumbLength(height, range);
+                final offsets = [
+                  for (final entry in entries)
+                    (entry.value * widget.extent).clamp(0.0, range),
+                ];
+                final centers = [
+                  for (final offset in offsets)
+                    thumb / 2 + offset / range * (height - thumb),
+                ];
+                // Leave room for the last initial without shifting section starts.
+                final shown = <int>[0];
+                for (var i = 1; i < centers.length; i++) {
+                  if (centers[i] - centers[shown.last] >= spacing &&
+                      (i == centers.length - 1 ||
+                          centers.last - centers[i] >= spacing)) {
+                    shown.add(i);
+                  }
+                }
+                final style = Theme.of(context).textTheme.labelLarge?.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                );
+
                 void jump(double y) {
-                  if (box.maxHeight <= 0 || !controller.hasClients) return;
-                  final entry =
-                      entries[(y / box.maxHeight * entries.length)
-                          .floor()
-                          .clamp(0, entries.length - 1)];
-                  controller.jumpTo(
-                    (entry.value * widget.extent).clamp(
-                      0,
-                      controller.position.maxScrollExtent,
-                    ),
-                  );
+                  if (!controller.hasClients) return;
+                  var nearest = 0;
+                  for (var i = 1; i < centers.length; i++) {
+                    if ((centers[i] - y).abs() < (centers[nearest] - y).abs()) {
+                      nearest = i;
+                    }
+                  }
+                  controller.jumpTo(offsets[nearest]);
                 }
 
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapDown: (d) => jump(d.localPosition.dy),
                   onVerticalDragUpdate: (d) => jump(d.localPosition.dy),
-                  child: Column(
+                  child: Stack(
                     children: [
-                      for (final entry in entries)
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
+                      for (final i in shown)
+                        Positioned(
+                          top: centers[i] - spacing / 2,
+                          height: spacing,
+                          left: 0,
+                          right: 0,
+                          child: Center(
                             child: Text(
-                              entry.key,
-                              style: Theme.of(context).textTheme.labelSmall,
+                              entries[i].key,
+                              style: style,
+                              maxLines: 1,
                             ),
                           ),
                         ),
@@ -138,11 +195,13 @@ class _IndexedScrollState extends State<IndexedScroll> {
           ),
         ],
         Positioned.fill(
+          top: top,
+          right: right,
           child: IgnorePointer(
             child: ListenableBuilder(
               listenable: controller,
               builder: (context, _) {
-                if (!controller.hasClients || widget.count == 0) {
+                if (controller.positions.length != 1 || widget.count == 0) {
                   return const SizedBox.shrink();
                 }
                 final pos = controller.position;
@@ -150,18 +209,13 @@ class _IndexedScrollState extends State<IndexedScroll> {
                   return const SizedBox.shrink();
                 }
                 // RawScrollbar insets its track by the system padding.
-                final padding = MediaQuery.paddingOf(context);
+
                 final height = pos.viewportDimension - padding.vertical;
                 if (height <= 0) return const SizedBox.shrink();
                 final range = pos.maxScrollExtent - pos.minScrollExtent;
                 final fraction = ((pos.pixels - pos.minScrollExtent) / range)
                     .clamp(0.0, 1.0);
-                final visible =
-                    (pos.extentInside - padding.vertical) / (height + range);
-                final thumb = (height * visible).clamp(
-                  height < 36 ? height : 36.0,
-                  height,
-                );
+                final thumb = thumbLength(height, range);
                 final center = thumb / 2 + fraction * (height - thumb);
                 const markerSize = 56.0;
                 final markerCenter = height <= markerSize

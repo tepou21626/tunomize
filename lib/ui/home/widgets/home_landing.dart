@@ -704,25 +704,6 @@ class _HomeCardRowState extends State<HomeCardRow> {
     super.dispose();
   }
 
-  void _wheel(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent ||
-        event.kind != PointerDeviceKind.mouse ||
-        event.scrollDelta.dx != 0 ||
-        !controller.hasClients) {
-      return;
-    }
-    final position = controller.position;
-    final delta = event.scrollDelta.dy;
-    // Leave the wheel to the vertical Home list when the row reaches an edge.
-    if (delta == 0 ||
-        (delta > 0 ? position.extentAfter : position.extentBefore) <= 0) {
-      return;
-    }
-    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-      if (controller.hasClients) controller.position.pointerScroll(delta);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final behavior = ScrollConfiguration.of(context);
@@ -735,19 +716,17 @@ class _HomeCardRowState extends State<HomeCardRow> {
           DesktopHover.item(child: widget.itemBuilder(context, index)),
     );
     if (Theme.of(context).platform != TargetPlatform.windows) return list;
-    return Listener(
-      onPointerSignal: _wheel,
-      child: ScrollConfiguration(
-        behavior: behavior.copyWith(
-          scrollbars: false,
-          dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
-        ),
-        child: Scrollbar(
-          controller: controller,
-          thumbVisibility: true,
-          interactive: true,
-          child: list,
-        ),
+    return ScrollConfiguration(
+      behavior: behavior.copyWith(
+        scrollbars: false,
+        pointerAxisModifiers: const {},
+        dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+      ),
+      child: Scrollbar(
+        controller: controller,
+        thumbVisibility: true,
+        interactive: true,
+        child: list,
       ),
     );
   }

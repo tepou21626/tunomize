@@ -182,6 +182,11 @@ void main() {
     final hover = find.ancestor(of: arrow, matching: find.byType(DesktopHover));
     final menu = find.descendant(of: hover, matching: find.byType(InkWell));
     expect(tester.widget<InkWell>(menu).onTap, isNotNull);
+    expect(tester.widget<InkWell>(menu).mouseCursor, SystemMouseCursors.click);
+    expect(
+      tester.getTopLeft(find.text('Play queue')).dx,
+      tester.getTopLeft(find.text('Track 1 of 1')).dx,
+    );
     final bounds = tester.getRect(hover);
     expect(bounds.contains(tester.getCenter(arrow)), isTrue);
     expect(bounds.right - tester.getTopRight(arrow).dx, lessThan(12));

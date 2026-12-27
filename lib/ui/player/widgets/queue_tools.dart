@@ -102,10 +102,16 @@ class _ToolsState extends State<_Tools> {
         ),
         actions: [
           TextButton(
+            style: const ButtonStyle(
+              mouseCursor: WidgetStateMouseCursor.clickable,
+            ),
             onPressed: () => Navigator.pop(c),
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: const ButtonStyle(
+              mouseCursor: WidgetStateMouseCursor.clickable,
+            ),
             onPressed: () => Navigator.pop(c, true),
             child: const Text('Play'),
           ),
@@ -159,12 +165,14 @@ class _ToolsState extends State<_Tools> {
                         children: [
                           for (final n in [15, 30, 60])
                             ActionChip(
+                              mouseCursor: WidgetStateMouseCursor.clickable,
                               label: Text('$n min'),
                               onPressed: () =>
                                   p.setSleep(after: Duration(minutes: n)),
                             ),
                           for (final end in SleepEnd.values)
                             ChoiceChip(
+                              mouseCursor: WidgetStateMouseCursor.clickable,
                               label: Text('After ${end.name}'),
                               selected: p.stopAfter.value == end,
                               onSelected: (v) =>
@@ -172,6 +180,7 @@ class _ToolsState extends State<_Tools> {
                             ),
                           if (until != null || p.stopAfter.value != null)
                             ActionChip(
+                              mouseCursor: WidgetStateMouseCursor.clickable,
                               label: const Text('Cancel timer'),
                               onPressed: () => p.setSleep(),
                             ),
@@ -184,6 +193,7 @@ class _ToolsState extends State<_Tools> {
                         runSpacing: 6,
                         children: [
                           ActionChip(
+                            mouseCursor: WidgetStateMouseCursor.clickable,
                             label: Text(
                               range == null
                                   ? 'Set A'
@@ -195,6 +205,7 @@ class _ToolsState extends State<_Tools> {
                             },
                           ),
                           ActionChip(
+                            mouseCursor: WidgetStateMouseCursor.clickable,
                             label: Text(
                               range?.$2 == null
                                   ? 'Set B'
@@ -208,6 +219,7 @@ class _ToolsState extends State<_Tools> {
                           ),
                           if (range != null)
                             ActionChip(
+                              mouseCursor: WidgetStateMouseCursor.clickable,
                               label: const Text('Clear loop'),
                               onPressed: () => p.loop.value = null,
                             ),
@@ -225,6 +237,7 @@ class _ToolsState extends State<_Tools> {
                 decoration: InputDecoration(
                   labelText: 'Save queue as',
                   suffixIcon: IconButton(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
                     tooltip: 'Save queue',
                     icon: const Icon(Icons.save),
                     onPressed: () => run(() async {
@@ -245,11 +258,13 @@ class _ToolsState extends State<_Tools> {
               ),
             for (final entry in saved.entries)
               ListTile(
+                mouseCursor: WidgetStateMouseCursor.clickable,
                 title: Text(entry.key),
                 leading: const Icon(Icons.play_arrow),
                 onTap: () =>
                     run(() => restore((entry.value as List).cast<String>())),
                 trailing: IconButton(
+                  mouseCursor: WidgetStateMouseCursor.clickable,
                   tooltip: 'Remove saved queue',
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => run(() async {
@@ -259,10 +274,16 @@ class _ToolsState extends State<_Tools> {
                         title: Text('Remove ${entry.key}?'),
                         actions: [
                           TextButton(
+                            style: const ButtonStyle(
+                              mouseCursor: WidgetStateMouseCursor.clickable,
+                            ),
                             onPressed: () => Navigator.pop(c),
                             child: const Text('Cancel'),
                           ),
                           TextButton(
+                            style: const ButtonStyle(
+                              mouseCursor: WidgetStateMouseCursor.clickable,
+                            ),
                             onPressed: () => Navigator.pop(c, true),
                             child: const Text('Remove'),
                           ),
@@ -280,6 +301,9 @@ class _ToolsState extends State<_Tools> {
               runSpacing: 6,
               children: [
                 TextButton(
+                  style: const ButtonStyle(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
+                  ),
                   onPressed: () => run(() async {
                     final file = await FilePicker.pickFile(
                       type: FileType.custom,
@@ -306,6 +330,9 @@ class _ToolsState extends State<_Tools> {
                   child: const Text('Import M3U'),
                 ),
                 TextButton(
+                  style: const ButtonStyle(
+                    mouseCursor: WidgetStateMouseCursor.clickable,
+                  ),
                   onPressed: p.queue.isEmpty
                       ? null
                       : () => run(() async {
@@ -329,6 +356,9 @@ class _ToolsState extends State<_Tools> {
       ),
       actions: [
         TextButton(
+          style: const ButtonStyle(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+          ),
           onPressed: () => Navigator.pop(context),
           child: const Text('Done'),
         ),

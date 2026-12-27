@@ -236,7 +236,7 @@ void main() {
   });
 
   testWidgets(
-    'Windows card rows scroll by mouse and release the wheel at the edge',
+    'Windows card rows drag horizontally and leave the wheel to the page',
     (tester) async {
       final page = ScrollController();
       addTearDown(page.dispose);
@@ -274,23 +274,21 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await wheel(120);
-      expect(row.offset, 120);
-      expect(page.offset, 0);
+      await wheel(40);
+      expect(row.offset, 0);
+      expect(page.offset, 40);
       await tester.drag(
         find.byType(HomeCardRow),
         const Offset(-160, 0),
         kind: PointerDeviceKind.mouse,
       );
       await tester.pumpAndSettle();
-      expect(row.offset, greaterThan(120));
-      await wheel(2000);
-      expect(row.offset, row.position.maxScrollExtent);
-      expect(find.text('Card 11').hitTestable(), findsOneWidget);
-      await wheel(80);
-      expect(page.offset, 80);
-      await wheel(-100);
-      expect(row.offset, lessThan(row.position.maxScrollExtent));
+      final draggedOffset = row.offset;
+      expect(draggedOffset, greaterThan(0));
+      expect(page.offset, 40);
+      await wheel(-40);
+      expect(row.offset, draggedOffset);
+      expect(page.offset, 0);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );

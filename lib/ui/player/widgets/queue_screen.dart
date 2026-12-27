@@ -178,6 +178,7 @@ class _QueueState extends State<QueueScreen> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(12),
                         hoverColor: Colors.transparent,
+                        mouseCursor: SystemMouseCursors.click,
                         onTap: () => openQueueTools(context, player),
                         child: const Padding(
                           padding: EdgeInsets.symmetric(
@@ -198,7 +199,12 @@ class _QueueState extends State<QueueScreen> {
                   ),
                   subtitle: current == null
                       ? null
-                      : Text('Track ${current + 1} of ${tracks.length}'),
+                      : Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 6),
+                          child: Text(
+                            'Track ${current + 1} of ${tracks.length}',
+                          ),
+                        ),
                   trailing: tracks.isEmpty
                       ? null
                       : const QueueModes(spacing: 6),
