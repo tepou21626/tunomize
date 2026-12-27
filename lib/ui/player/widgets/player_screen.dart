@@ -1,3 +1,5 @@
+import 'package:tunomize/data/services/options.dart';
+import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:flutter/services.dart';
 import 'player_background.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
@@ -54,7 +56,10 @@ class PlayerScreen extends StatelessWidget {
                             top: 0,
                             left: 0,
                             right: 0,
-                            child: IgnorePointer(child: old),
+                            child: HeroMode(
+                              enabled: false,
+                              child: IgnorePointer(child: old),
+                            ),
                           ),
                         ?current,
                       ],
@@ -225,6 +230,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = viewModel.selectedAlbumCover.value;
+    final playback = context.read<PlaybackRepository?>();
     final isWindows = Theme.of(context).platform == TargetPlatform.windows;
     return GestureDetector(
       onHorizontalDragEnd: (event) {
@@ -242,6 +248,38 @@ class _CollapsedPlayerBar extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (playback != null)
+            ListenableBuilder(
+              listenable: options,
+              builder: (_, _) {
+                if (!Option.nextPreview.enabled) return const SizedBox.shrink();
+                return ListenableBuilder(
+                  listenable: Listenable.merge([
+                    playback.queueChanged,
+                    playback.currentIndex,
+                    playback.repeat,
+                  ]),
+                  builder: (_, _) {
+                    final tracks = playback.queue;
+                    final index = (playback.currentIndex.value ?? -1) + 1;
+                    if (tracks.isEmpty ||
+                        index >= tracks.length && !playback.repeat.value) {
+                      return const SizedBox.shrink();
+                    }
+                    final next = tracks[index % tracks.length];
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        'Up next · ${next.title} — ${next.artist}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           _CollapsedSeekBar(key: ValueKey(track.path), viewModel: viewModel),
           SizedBox(
             height:
@@ -377,6 +415,7 @@ class _CollapsedSeekBarState extends State<_CollapsedSeekBar> {
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
             ),
             child: Slider(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               value: progress,
               label: windows ? elapsed : null,
               onChanged: end <= 0

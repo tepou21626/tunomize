@@ -128,3 +128,20 @@ class PlaybackIcon extends StatelessWidget {
     ),
   );
 }
+
+class LikeIcon extends StatelessWidget {
+  const LikeIcon(this.liked, {super.key});
+  final bool liked;
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: motionDuration(context, 240),
+    switchInCurve: Curves.easeOutBack,
+    transitionBuilder: (child, animation) =>
+        ScaleTransition(scale: animation, child: child),
+    child: Icon(
+      liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      key: ValueKey(liked),
+      color: liked ? Theme.of(context).colorScheme.error : null,
+    ),
+  );
+}

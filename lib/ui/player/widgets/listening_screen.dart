@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'dart:isolate';
+import 'package:flutter/services.dart';
+import 'package:tunomize/data/services/tag_file.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
@@ -15,7 +19,7 @@ import 'package:tunomize/data/services/mp3_gain.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 
-enum VisualStyle { off, bars, wave, dots }
+enum VisualStyle { off, bars, wave, dots, waveform }
 
 class ListeningScreen extends StatefulWidget {
   const ListeningScreen({
@@ -129,6 +133,18 @@ class _ListeningScreenState extends State<ListeningScreen> {
                     ),
                   ),
                 ),
+              if (!compact && Option.intensity.enabled)
+                const IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Colors.black26],
+                      ),
+                    ),
+                  ),
+                ),
               child!,
             ],
           );
@@ -232,9 +248,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
                     ),
                     iconSize: compact ? 24 : 38,
                     onPressed: song == null ? null : player.toggleTrackStatus,
-                    icon: Icon(
-                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                    ),
+                    icon: PlaybackIcon(playing: playing),
                   ),
                   IconButton(
                     tooltip: 'Next',
@@ -251,7 +265,8 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       width: 396,
                       child: Row(
                         children: [
-                          SizedBox.square(dimension: 104, child: art),
+                          if (Option.compactArtwork.enabled)
+                            SizedBox.square(dimension: 104, child: art),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -289,9 +304,13 @@ class _ListeningScreenState extends State<ListeningScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   title,
-                  if (song != null && style != VisualStyle.off)
+                  if (song != null)
+                    _Quality(key: ValueKey(song.path), path: song.path),
+                  if (song != null &&
+                      style != VisualStyle.off &&
+                      style != VisualStyle.waveform)
                     _Visualizer(
-                      key: ValueKey(song.path),
+                      key: ValueKey((_Visualizer, song.path)),
                       path: song.path,
                       style: style,
                       player: player,
@@ -308,22 +327,31 @@ class _ListeningScreenState extends State<ListeningScreen> {
                         if (end <= 0) return const SizedBox(height: 16);
                         return ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 380),
-                          child: Slider(
-                            max: end.toDouble(),
-                            value: player
-                                .activeTrackPosition
-                                .value
-                                .inMilliseconds
-                                .clamp(0, end)
-                                .toDouble(),
-                            onChanged: (v) => player.seekTo(
-                              Duration(milliseconds: v.round()),
+                          child: _SeekSurface(
+                            key: ValueKey(song.path),
+                            path: song.path,
+                            enabled: style == VisualStyle.waveform,
+                            child: Slider(
+                              max: end.toDouble(),
+                              value: player
+                                  .activeTrackPosition
+                                  .value
+                                  .inMilliseconds
+                                  .clamp(0, end)
+                                  .toDouble(),
+                              onChanged: (v) => player.seekTo(
+                                Duration(milliseconds: v.round()),
+                              ),
                             ),
                           ),
                         );
                       },
                     ),
                   controls,
+                  if (playback != null && song != null) ...[
+                    const SizedBox(height: 8),
+                    const ShuffleChip(),
+                  ],
                   if (song != null) ...[
                     const SizedBox(height: 12),
                     Row(
@@ -337,9 +365,11 @@ class _ListeningScreenState extends State<ListeningScreen> {
                                 ? 'Unlike song'
                                 : 'Like song',
                             isSelected: playlists.isLiked(song),
-                            selectedIcon: const Icon(Icons.favorite_rounded),
-                            icon: const Icon(Icons.favorite_border_rounded),
-                            onPressed: () => playlists.toggleLiked(song),
+                            icon: LikeIcon(playlists.isLiked(song)),
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              playlists.toggleLiked(song);
+                            },
                           ),
                       ],
                     ),
@@ -392,6 +422,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
                               checked: value == style,
                               child: Text(switch (value) {
                                 VisualStyle.off => 'Off',
+                                VisualStyle.waveform => 'Waveform seek bar',
                                 VisualStyle.bars => 'Bars',
                                 VisualStyle.wave => 'Wave',
                                 VisualStyle.dots => 'Dots',
@@ -412,7 +443,28 @@ class _ListeningScreenState extends State<ListeningScreen> {
                             onPageChanged: (i) => setState(() => page = i),
                             children: [
                               Center(
-                                child: AspectRatio(aspectRatio: 1, child: art),
+                                child: GestureDetector(
+                                  onHorizontalDragEnd: (event) {
+                                    final speed = event.primaryVelocity ?? 0;
+                                    if (speed.abs() < 180) return;
+                                    HapticFeedback.selectionClick();
+                                    speed < 0
+                                        ? player.next()
+                                        : player.previous();
+                                  },
+                                  child: AspectRatio(
+                                    aspectRatio: 1,
+                                    child:
+                                        song == null ||
+                                            motionDuration(context) ==
+                                                Duration.zero
+                                        ? art
+                                        : Hero(
+                                            tag: ('playing-cover', song.path),
+                                            child: art,
+                                          ),
+                                  ),
+                                ),
                               ),
                               if (song != null)
                                 LyricsView(
@@ -587,6 +639,7 @@ class _LevelPainter extends CustomPainter {
           } else {
             path.lineTo(point.dx, point.dy);
           }
+        case VisualStyle.waveform:
         case VisualStyle.off:
           break;
       }
@@ -600,4 +653,113 @@ class _LevelPainter extends CustomPainter {
       old.style != style ||
       old.data != data ||
       old.color != color;
+}
+
+Future<String> _quality(String path) => Isolate.run(() {
+  final format = path.split('.').last.toUpperCase();
+  try {
+    final tags = readLibraryMetadata(File(path));
+    final rate = tags.sampleRate ?? 0;
+    final bits = tags.bitrate ?? 0;
+    return [
+      format,
+      if (rate > 0) '${rate / 1000} kHz',
+      if (bits > 0) '${bits > 10000 ? (bits / 1000).round() : bits} kbps',
+    ].join(' · ');
+  } catch (_) {
+    return format;
+  }
+});
+
+class _Quality extends StatefulWidget {
+  const _Quality({super.key, required this.path});
+  final String path;
+  @override
+  State<_Quality> createState() => _QualityState();
+}
+
+class _QualityState extends State<_Quality> {
+  late final quality = _quality(widget.path);
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: quality,
+    builder: (_, snapshot) => Text(
+      snapshot.data ?? '',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelSmall,
+    ),
+  );
+}
+
+class _SeekSurface extends StatefulWidget {
+  const _SeekSurface({
+    super.key,
+    required this.path,
+    required this.enabled,
+    required this.child,
+  });
+  final String path;
+  final bool enabled;
+  final Slider child;
+  @override
+  State<_SeekSurface> createState() => _SeekState();
+}
+
+class _SeekState extends State<_SeekSurface> {
+  late final envelope = loadEnvelope(widget.path);
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    final theme = Theme.of(context).colorScheme;
+    return FutureBuilder(
+      future: envelope,
+      builder: (_, snapshot) {
+        final data = snapshot.data;
+        if (data == null || data.levels.isEmpty) return widget.child;
+        return CustomPaint(
+          painter: _WaveSeek(
+            data,
+            widget.child.value / widget.child.max,
+            theme.primary,
+          ),
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: Colors.transparent,
+              inactiveTrackColor: Colors.transparent,
+            ),
+            child: widget.child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _WaveSeek extends CustomPainter {
+  _WaveSeek(this.data, this.position, this.color);
+  final FrameEnvelope data;
+  final double position;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    final width = size.width - 48;
+    for (double x = 0; x < width; x += 4) {
+      final level = data.levels[(x / width * data.levels.length).floor()];
+      final h = 2 + level / 255 * 14;
+      paint.color = x / width <= position ? color : color.withValues(alpha: .3);
+      canvas.drawLine(
+        Offset(x + 24, size.height / 2 - h),
+        Offset(x + 24, size.height / 2 + h),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WaveSeek old) =>
+      old.position != position || old.color != color || old.data != data;
 }

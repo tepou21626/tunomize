@@ -499,6 +499,27 @@ class PlaybackRepository {
     savePlaybackState();
   }
 
+  void Function() removeWithUndo(int index) {
+    final track = _queue[index];
+    final slot = _sourceOrder?[index];
+    removeTrack(index);
+    final revision = queueChanged.value;
+    return () {
+      if (queueChanged.value != revision) return;
+      if (_queue.isEmpty) {
+        enqueue(track);
+        return;
+      }
+      _cancelFade();
+      _queue.insert(index, track);
+      if (slot != null) _sourceOrder!.insert(index, slot);
+      final current = currentIndex.value;
+      if (current != null && index <= current) currentIndex.value = current + 1;
+      queueChanged.value++;
+      savePlaybackState();
+    };
+  }
+
   void removeTrack(int index) {
     final current = currentIndex.value;
     if (current == null) return;

@@ -1,3 +1,8 @@
+import 'package:material_ui/material_ui.dart'
+    show MaterialApp, Scaffold, Dismissible, Offset, Icons, SizedBox, InkWell;
+import 'package:provider/provider.dart';
+import 'package:tunomize/ui/player/widgets/queue_screen.dart';
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:tunomize/ui/settings/widgets/extra_settings.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'dart:math';
@@ -160,6 +165,69 @@ void main() {
   });
 
   tearDown(() => options.values.clear());
+  testWidgets('docked queue menu only responds near the label and arrow', (
+    tester,
+  ) async {
+    await repo.setQueue([track]);
+    await tester.pumpWidget(
+      Provider<PlaybackRepository>.value(
+        value: repo,
+        child: const MaterialApp(
+          home: Scaffold(body: SizedBox(width: 370, child: QueueScreen())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final arrow = find.byIcon(Icons.expand_more).hitTestable();
+    final hover = find.ancestor(of: arrow, matching: find.byType(DesktopHover));
+    final menu = find.descendant(of: hover, matching: find.byType(InkWell));
+    expect(tester.widget<InkWell>(menu).onTap, isNotNull);
+    final bounds = tester.getRect(hover);
+    expect(bounds.contains(tester.getCenter(arrow)), isTrue);
+    expect(bounds.right - tester.getTopRight(arrow).dx, lessThan(12));
+  });
+
+  testWidgets('queue swipe and undo preserve the current song', (tester) async {
+    final b = track.clone()..path = 'b';
+    await repo.setQueue([track, b]);
+    await tester.pumpWidget(
+      Provider<PlaybackRepository>.value(
+        value: repo,
+        child: const MaterialApp(home: Scaffold(body: QueueScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Dismissible).last, const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(repo.queue, [track]);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(repo.queue, [track, b]);
+    expect(repo.currentIndex.value, 0);
+    await tester.tap(find.text('Smart Shuffle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discovery'));
+    await tester.pumpAndSettle();
+    expect(repo.shuffleMode.value, ShuffleMode.discovery);
+    expect(find.text('Discovery'), findsOneWidget);
+  });
+  test('undo restores shuffled slots and ignores later edits', () async {
+    final b = track.clone()..path = 'b';
+    final songs = [track, b, track];
+    await repo.setQueue(songs, startIndex: 1);
+    repo.selectShuffleMode(ShuffleMode.balanced);
+    final undo = repo.removeWithUndo(1);
+    undo();
+    undo();
+    repo.toggleShuffle();
+    expect(repo.queue, orderedEquals(songs));
+    expect(repo.currentIndex.value, 1);
+    final stale = repo.removeWithUndo(0);
+    await repo.enqueue(b);
+    stale();
+    expect(repo.queue, orderedEquals([b, track, b]));
+    expect(repo.currentIndex.value, 0);
+  });
   test('loop seeks to A and sleep prevents queue advance', () async {
     await repo.setQueue([track, track.clone()..path = 'other']);
     repo.loop.value = (const Duration(seconds: 3), const Duration(seconds: 7));

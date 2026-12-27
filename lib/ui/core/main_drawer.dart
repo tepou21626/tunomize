@@ -1,3 +1,6 @@
+import 'package:provider/provider.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'playback_motion.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
 import 'package:tunomize/ui/core/brand_surface.dart';
@@ -144,15 +147,20 @@ class MusicNavigation extends StatelessWidget {
     required this.onItemClicked,
     this.sidebar = false,
     this.extended = false,
+    this.width = 224,
+    this.openPlaylist,
   });
   final int selectedIndex;
   final ValueChanged<int> onItemClicked;
   final bool sidebar, extended;
+  final double width;
+  final ValueChanged<int>? openPlaylist;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     if (sidebar) {
+      final playlists = context.watch<PlaylistViewModel?>();
       return Material(
         color: colors.surfaceContainerLow,
         child: AnimatedSize(
@@ -160,7 +168,7 @@ class MusicNavigation extends StatelessWidget {
           curve: Curves.easeInOutCubic,
           alignment: AlignmentDirectional.centerStart,
           child: SizedBox(
-            width: extended ? 224 : 72,
+            width: extended ? width : 72,
             child: SafeArea(
               top: false,
               child: ListView(
@@ -195,6 +203,36 @@ class MusicNavigation extends StatelessWidget {
                           isSelected: selectedIndex == item.id,
                           icon: Icon(item.icon),
                           onPressed: () => onItemClicked(item.id),
+                        ),
+                      ),
+                  ],
+                  if (extended &&
+                      playlists != null &&
+                      playlists.userPlaylists.isNotEmpty) ...[
+                    const Divider(),
+                    const Padding(
+                      padding: EdgeInsets.all(10),
+                      child: Text('Drop songs into playlists'),
+                    ),
+                    for (final list in playlists.userPlaylists)
+                      DragTarget<Track>(
+                        onAcceptWithDetails: (d) async {
+                          await playlists.addTrack(list, d.data);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Added to ${list.name}')),
+                            );
+                          }
+                        },
+                        builder: (_, items, _) => ListTile(
+                          selected: items.isNotEmpty,
+                          leading: const Icon(Icons.playlist_add),
+                          title: Text(
+                            list.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => openPlaylist?.call(list.id),
                         ),
                       ),
                   ],

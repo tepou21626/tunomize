@@ -121,12 +121,14 @@ class _ToolsState extends State<_Tools> {
   @override
   Widget build(BuildContext context) {
     final p = widget.player;
+    final heading = Theme.of(context).textTheme.titleSmall;
     return AlertDialog(
       title: const Text('Queue tools'),
       scrollable: true,
       content: SizedBox(
-        width: 440,
+        width: 480,
         child: Column(
+          spacing: 12,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (message != null) Text(message!),
@@ -143,15 +145,17 @@ class _ToolsState extends State<_Tools> {
                   final pos = p.activeTrackPosition.value;
                   final until = p.sleepUntil.value;
                   return Column(
+                    spacing: 8,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Sleep timer'),
+                      Text('Sleep timer', style: heading),
                       if (until != null)
                         Text(
                           'Pause at ${TimeOfDay.fromDateTime(until).format(context)}',
                         ),
                       Wrap(
-                        spacing: 6,
+                        spacing: 10,
+                        runSpacing: 6,
                         children: [
                           for (final n in [15, 30, 60])
                             ActionChip(
@@ -173,10 +177,11 @@ class _ToolsState extends State<_Tools> {
                             ),
                         ],
                       ),
-                      const Divider(),
-                      Text('A–B loop · ${pos.inSeconds}s'),
+                      const Divider(height: 16),
+                      Text('A–B loop · ${pos.inSeconds}s', style: heading),
                       Wrap(
-                        spacing: 6,
+                        spacing: 10,
+                        runSpacing: 6,
                         children: [
                           ActionChip(
                             label: Text(
@@ -208,7 +213,7 @@ class _ToolsState extends State<_Tools> {
                             ),
                         ],
                       ),
-                      const Divider(),
+                      const Divider(height: 16),
                     ],
                   );
                 },
@@ -271,6 +276,8 @@ class _ToolsState extends State<_Tools> {
                 ),
               ),
             Wrap(
+              spacing: 12,
+              runSpacing: 6,
               children: [
                 TextButton(
                   onPressed: () => run(() async {

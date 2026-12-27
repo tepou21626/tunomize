@@ -151,52 +151,67 @@ void main() {
     expect(library.fallbacks, ['0']);
   });
 
-  testWidgets('song lifts and scales on hover without moving the next row', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<CollectionViewModel>.value(value: _Library()),
-          ChangeNotifierProvider<PlaylistViewModel>.value(value: _Playlists()),
-        ],
-        child: const MaterialApp(home: Scaffold(body: TrackListView())),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final row = find.byType(TrackListItemWidget).first;
-    final pop = find.descendant(of: row, matching: find.byType(HoverPop)).first;
-    final surface = find
-        .descendant(of: pop, matching: find.byType(Material))
-        .first;
-    final next = find.byType(TrackListItemWidget).at(1);
-    final nextBounds = tester.getRect(next);
-    Rect bounds() {
-      final box = tester.renderObject<RenderBox>(surface);
-      return Rect.fromPoints(
-        box.localToGlobal(Offset.zero),
-        box.localToGlobal(box.size.bottomRight(Offset.zero)),
+  testWidgets(
+    'song lifts and scales on hover without moving the next row',
+    (tester) async {
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<CollectionViewModel>.value(
+              value: _Library(),
+            ),
+            ChangeNotifierProvider<PlaylistViewModel>.value(
+              value: _Playlists(),
+            ),
+          ],
+          child: const MaterialApp(home: Scaffold(body: TrackListView())),
+        ),
       );
-    }
+      await tester.pumpAndSettle();
+      final row = find.byType(TrackListItemWidget).first;
+      final pop = find
+          .descendant(of: row, matching: find.byType(HoverPop))
+          .first;
+      final surface = find
+          .descendant(of: pop, matching: find.byType(Material))
+          .first;
+      final next = find.byType(TrackListItemWidget).at(1);
+      final nextBounds = tester.getRect(next);
+      Rect bounds() {
+        final box = tester.renderObject<RenderBox>(surface);
+        return Rect.fromPoints(
+          box.localToGlobal(Offset.zero),
+          box.localToGlobal(box.size.bottomRight(Offset.zero)),
+        );
+      }
 
-    final rest = bounds();
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    const outside = Offset(-10, -10);
-    await mouse.addPointer(location: outside);
-    addTearDown(mouse.removePointer);
-    await mouse.moveTo(rest.center);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
-    final halfway = bounds();
-    expect(halfway.width, greaterThan(rest.width));
-    await tester.pumpAndSettle();
-    expect(bounds().width, greaterThan(halfway.width));
-    expect(bounds().center.dy, lessThan(rest.center.dy));
-    expect(tester.getRect(next), nextBounds);
-    await mouse.moveTo(outside);
-    await tester.pumpAndSettle();
-    expect(bounds(), rest);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+      final rest = bounds();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      const outside = Offset(-10, -10);
+      await mouse.addPointer(location: outside);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(rest.center);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final halfway = bounds();
+      expect(halfway.width, greaterThan(rest.width));
+      await tester.pumpAndSettle();
+      if (windowsClickCursor != null) {
+        expect(find.byTooltip('Queue song'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+      expect(bounds().width, greaterThan(halfway.width));
+      expect(bounds().center.dy, lessThan(rest.center.dy));
+      expect(tester.getRect(next), nextBounds);
+      await mouse.moveTo(outside);
+      await tester.pumpAndSettle();
+      expect(bounds(), rest);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+    }),
+  );
 
   test('returning past 32 covers reuses the original image bytes', () async {
     final files = _Files();

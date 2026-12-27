@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'player_metadata.dart';
@@ -212,10 +213,11 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                             tooltip: isLiked ? 'Unlike song' : 'Like song',
                             onPressed: track == null
                                 ? null
-                                : () => playlists.toggleLiked(track),
-                            icon: Icon(
-                              isLiked ? Icons.favorite : Icons.favorite_border,
-                            ),
+                                : () {
+                                    HapticFeedback.selectionClick();
+                                    playlists.toggleLiked(track);
+                                  },
+                            icon: LikeIcon(isLiked),
                             color: isLiked
                                 ? Theme.of(context).colorScheme.error
                                 : Theme.of(

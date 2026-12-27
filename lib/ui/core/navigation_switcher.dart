@@ -3,9 +3,14 @@ import 'playback_motion.dart';
 
 /// Animates only the changing content, leaving persistent controls in place.
 class NavigationSwitcher extends StatelessWidget {
-  const NavigationSwitcher({super.key, required this.child});
+  const NavigationSwitcher({
+    super.key,
+    required this.child,
+    this.animate = true,
+  });
 
   final Widget child;
+  final bool animate;
 
   static Widget _transition(Widget child, Animation<double> animation) {
     return FadeTransition(
@@ -33,15 +38,17 @@ class NavigationSwitcher extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => ClipRect(
-    child: AnimatedSwitcher(
-      duration: motionDuration(context, 320),
-      reverseDuration: motionDuration(context, 160),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeIn,
-      transitionBuilder: _transition,
-      layoutBuilder: _layout,
-      child: child,
-    ),
-  );
+  Widget build(BuildContext context) => !animate
+      ? child
+      : ClipRect(
+          child: AnimatedSwitcher(
+            duration: motionDuration(context, 320),
+            reverseDuration: motionDuration(context, 160),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: _transition,
+            layoutBuilder: _layout,
+            child: child,
+          ),
+        );
 }

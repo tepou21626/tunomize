@@ -151,6 +151,7 @@ class _TrackListViewState extends State<TrackListView> {
           onNotification: _onScroll,
           child: IndexedScroll(
             key: PageStorageKey((_sort, _query.isEmpty)),
+            alphabet: widget.source == null && _sort == PlaylistSort.title,
             count: tracks.length,
             extent: 92 + (Option.density.value - 1) * 6 + extraHeight * 1.6,
             label: (i) => switch (_sort) {

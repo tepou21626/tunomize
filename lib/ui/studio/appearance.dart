@@ -208,6 +208,19 @@ class _Appearance extends StatelessWidget {
               },
             ),
             const Divider(height: 24),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Preview next song in mini player'),
+              value: Option.nextPreview.enabled,
+              onChanged: (v) => Option.nextPreview.set(v ? 1 : 0),
+            ),
+            if (Theme.of(context).platform == TargetPlatform.windows)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show artwork in compact player'),
+                value: Option.compactArtwork.enabled,
+                onChanged: (v) => Option.compactArtwork.set(v ? 1 : 0),
+              ),
             slider('Background opacity', Option.intensity, '%'),
             slider('Background blur', Option.blur, ''),
             slider('Artwork corners', Option.corners, ' px'),

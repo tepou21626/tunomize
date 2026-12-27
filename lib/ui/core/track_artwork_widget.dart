@@ -221,7 +221,9 @@ class _TrackArtworkWidgetState extends State<TrackArtworkWidget> {
             builder: (context, snapshot) {
               final image = snapshot.data;
               if (snapshot.connectionState != ConnectionState.done) {
-                return placeholder;
+                return ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                );
               }
               if (image != null) {
                 if (image.isNotEmpty && _failed[image] != true) {

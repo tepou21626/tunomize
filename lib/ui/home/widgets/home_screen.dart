@@ -8,6 +8,8 @@ import 'package:tunomize/data/services/studio_preview.dart';
 import 'package:tunomize/ui/studio/appearance.dart';
 import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
+import 'package:tunomize/ui/player/player_view_model.dart';
+import 'play_pause_shortcut.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'home_landing.dart';
@@ -247,6 +249,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     });
   }
 
+  double railWidth = 224;
+  bool dock = false;
   bool? _extended;
   Future<void> _search() async {
     final track = await showDialog<Track>(
@@ -333,164 +337,242 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onItemClicked: _onItemClicked,
       sidebar: sidebar,
       extended: extended,
+      width: railWidth,
+      openPlaylist: _openPlaylist,
     );
     final preview = _selectedIndex == 5 ? context.read<StudioPreview>() : null;
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 68,
-        flexibleSpace: BrandSurface(preview: preview),
-        actionsPadding: const EdgeInsetsDirectional.only(end: 12),
-        actions: [
-          IconButton(
-            tooltip: 'Search library',
-            icon: const Icon(Icons.search_rounded),
-            onPressed: _search,
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'Player and home',
-            style: IconButton.styleFrom(
-              backgroundColor: colors.surface,
-              foregroundColor: colors.primary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            icon: const Icon(Icons.tune_rounded),
-            onSelected: _action,
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'listen',
-                child: Text('Immersive player'),
-              ),
-              if (Platform.isWindows)
-                const PopupMenuItem(
-                  value: 'compact',
-                  child: Text('Compact player'),
-                ),
-              const PopupMenuItem(
-                value: 'stats',
-                child: Text('Listening statistics'),
-              ),
-              const PopupMenuItem(value: 'home', child: Text('Customize home')),
-            ],
-          ),
-        ],
-        leadingWidth: sidebar && !expandable ? 12 : 68,
-        titleSpacing: 4,
-        backgroundColor: colors.surfaceContainerLow,
-        shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
-        title: DesktopHover(
-          radius: 10,
-          overlay: false,
-          child: InkWell(
-            hoverDuration: hoverDuration(context),
-            mouseCursor: windowsClickCursor,
-            borderRadius: BorderRadius.circular(10),
-            onTap: () => _onItemClicked(0),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: TunomizeBrand(widget.title),
-            ),
-          ),
-        ),
-        automaticallyImplyLeading: false,
-        leading: sidebar
-            ? (expandable
-                  ? IconButton(
-                      tooltip: extended ? 'Collapse sidebar' : 'Expand sidebar',
-                      icon: Icon(
-                        extended ? Icons.menu_open_rounded : Icons.menu_rounded,
+    final playback = context.read<PlaybackRepository>();
+    return CallbackShortcuts(
+      bindings: {
+        if (Platform.isWindows) ...{
+          const PlayPauseShortcut(): () =>
+              context.read<PlayerViewModel>().toggleTrackStatus(),
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+              _search,
+          const SingleActivator(LogicalKeyboardKey.keyP, control: true):
+              _openPlayer,
+          const SingleActivator(LogicalKeyboardKey.arrowRight, control: true):
+              playback.nextTrack,
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true):
+              playback.previousTrack,
+          const SingleActivator(LogicalKeyboardKey.keyQ, control: true): () =>
+              _onItemClicked(4),
+        },
+      },
+      child: Focus(
+        autofocus: Platform.isWindows,
+        child: Scaffold(
+          appBar: AppBar(
+            toolbarHeight: 68,
+            flexibleSpace: BrandSurface(preview: preview),
+            actionsPadding: const EdgeInsetsDirectional.only(end: 12),
+            actions: [
+              if (sidebar)
+                IconButton(
+                  tooltip: 'Keyboard shortcuts',
+                  icon: const Icon(Icons.keyboard_outlined),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Keyboard shortcuts'),
+                      content: const Text(
+                        'Space    Play/Pause\nCtrl + F    Search\nCtrl + P    Immersive player\nCtrl + Q    Play queue\nCtrl + ←    Previous\nCtrl + →    Next',
                       ),
-                      onPressed: () => setState(() => _extended = !extended),
-                    )
-                  : const SizedBox.shrink())
-            : Builder(
-                builder: (context) {
-                  return Center(
-                    child: IconButton(
-                      tooltip: MaterialLocalizations.of(
-                        context,
-                      ).openAppDrawerTooltip,
-                      style: IconButton.styleFrom(
-                        backgroundColor: colors.primaryContainer,
-                        foregroundColor: colors.onPrimaryContainer,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Done'),
                         ),
-                      ),
-                      icon: const Icon(Icons.menu),
-                      onPressed: () {
-                        Scaffold.of(context).openDrawer();
-                      },
+                      ],
                     ),
-                  );
-                },
-              ),
-      ),
-      bottomNavigationBar: sidebar ? null : navigation,
-      body: Row(
-        children: [
-          if (sidebar) navigation,
-          Expanded(
-            key: const ValueKey('content'),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                MusicBackground(preview: preview),
-                Provider<OpenCollection>.value(
-                  value: _openCollection,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: NavigationSwitcher(
-                          child: switch (_selectedIndex) {
-                            6 => const LibraryTools(),
-                            5 => const StudioTabs(),
-                            4 => const QueueScreen(),
-                            1 => CollectionScreen(
-                              key: ValueKey(_jump),
-                              tab: _tab,
-                              initialGenre: _initialGenre,
-                            ),
-                            2 => const SettingsScreen(),
-                            3 => PlaylistsScreen(
-                              key: ValueKey(_selectedPlaylistId),
-                              selectedPlaylistId: _selectedPlaylistId,
-                            ),
-                            _ => HomeLanding(
-                              onCustomize: () => _action("home"),
-                              order: context
-                                  .watch<SettingsViewModel>()
-                                  .visibleHome,
-                              onNavigate: _onItemClicked,
-                              onPlaylist: _openPlaylist,
-                            ),
-                          },
-                        ),
-                      ),
-                      PlayerScreen(
-                        onOpenPlayer: _openPlayer,
-                        isExpanded: _isPlayerPanelExpanded,
-                        onPlaylistSelected: _openPlaylist,
-                        onToggleExpanded: () => setState(() {
-                          _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
-                        }),
-                      ),
-                    ],
                   ),
                 ),
-              ],
+              if (sidebar && width >= 1200)
+                IconButton(
+                  tooltip: 'Dock queue',
+                  isSelected: dock,
+                  onPressed: () => setState(() => dock = !dock),
+                  icon: const Icon(Icons.view_sidebar_outlined),
+                ),
+              IconButton(
+                tooltip: 'Search library',
+                icon: const Icon(Icons.search_rounded),
+                onPressed: _search,
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Player and home',
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.surface,
+                  foregroundColor: colors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.tune_rounded),
+                onSelected: _action,
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'listen',
+                    child: Text('Immersive player'),
+                  ),
+                  if (Platform.isWindows)
+                    const PopupMenuItem(
+                      value: 'compact',
+                      child: Text('Compact player'),
+                    ),
+                  const PopupMenuItem(
+                    value: 'stats',
+                    child: Text('Listening statistics'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'home',
+                    child: Text('Customize home'),
+                  ),
+                ],
+              ),
+            ],
+            leadingWidth: sidebar && !expandable ? 12 : 68,
+            titleSpacing: 4,
+            backgroundColor: colors.surfaceContainerLow,
+            shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
+            title: DesktopHover(
+              radius: 10,
+              overlay: false,
+              child: InkWell(
+                hoverDuration: hoverDuration(context),
+                mouseCursor: windowsClickCursor,
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _onItemClicked(0),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: TunomizeBrand(widget.title),
+                ),
+              ),
             ),
+            automaticallyImplyLeading: false,
+            leading: sidebar
+                ? (expandable
+                      ? IconButton(
+                          tooltip: extended
+                              ? 'Collapse sidebar'
+                              : 'Expand sidebar',
+                          icon: Icon(
+                            extended
+                                ? Icons.menu_open_rounded
+                                : Icons.menu_rounded,
+                          ),
+                          onPressed: () =>
+                              setState(() => _extended = !extended),
+                        )
+                      : const SizedBox.shrink())
+                : Builder(
+                    builder: (context) {
+                      return Center(
+                        child: IconButton(
+                          tooltip: MaterialLocalizations.of(
+                            context,
+                          ).openAppDrawerTooltip,
+                          style: IconButton.styleFrom(
+                            backgroundColor: colors.primaryContainer,
+                            foregroundColor: colors.onPrimaryContainer,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(Icons.menu),
+                          onPressed: () {
+                            Scaffold.of(context).openDrawer();
+                          },
+                        ),
+                      );
+                    },
+                  ),
           ),
-        ],
+          bottomNavigationBar: sidebar ? null : navigation,
+          body: Row(
+            children: [
+              if (sidebar) navigation,
+              if (extended)
+                MouseRegion(
+                  cursor: SystemMouseCursors.resizeColumn,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragUpdate: (d) => setState(
+                      () =>
+                          railWidth = (railWidth + d.delta.dx).clamp(208, 320),
+                    ),
+                    child: const SizedBox(
+                      width: 8,
+                      child: VerticalDivider(width: 8),
+                    ),
+                  ),
+                ),
+              Expanded(
+                key: const ValueKey('content'),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    MusicBackground(preview: preview),
+                    Provider<OpenCollection>.value(
+                      value: _openCollection,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: NavigationSwitcher(
+                              // Avoid compositing two full desktop pages at once.
+                              animate: !Platform.isWindows,
+                              child: switch (_selectedIndex) {
+                                6 => const LibraryTools(),
+                                5 => const StudioTabs(),
+                                4 => const QueueScreen(),
+                                1 => CollectionScreen(
+                                  key: ValueKey(_jump),
+                                  tab: _tab,
+                                  initialGenre: _initialGenre,
+                                ),
+                                2 => const SettingsScreen(),
+                                3 => PlaylistsScreen(
+                                  key: ValueKey(_selectedPlaylistId),
+                                  selectedPlaylistId: _selectedPlaylistId,
+                                ),
+                                _ => HomeLanding(
+                                  onCustomize: () => _action("home"),
+                                  order: context
+                                      .watch<SettingsViewModel>()
+                                      .visibleHome,
+                                  onNavigate: _onItemClicked,
+                                  onPlaylist: _openPlaylist,
+                                ),
+                              },
+                            ),
+                          ),
+                          PlayerScreen(
+                            onOpenPlayer: _openPlayer,
+                            isExpanded: _isPlayerPanelExpanded,
+                            onPlaylistSelected: _openPlaylist,
+                            onToggleExpanded: () => setState(() {
+                              _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
+                            }),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (dock && sidebar && width >= 1200 && _selectedIndex != 4)
+                const SizedBox(width: 370, child: QueueScreen()),
+            ],
+          ),
+          drawer: sidebar
+              ? null
+              : MainDrawer(
+                  preview: preview,
+                  selectedIndex: _selectedIndex,
+                  onItemClicked: _onItemClicked,
+                ),
+        ),
       ),
-      drawer: sidebar
-          ? null
-          : MainDrawer(
-              preview: preview,
-              selectedIndex: _selectedIndex,
-              onItemClicked: _onItemClicked,
-            ),
     );
   }
 }

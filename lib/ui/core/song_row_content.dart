@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
@@ -66,7 +67,13 @@ class SongRowContent extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           if (position == null)
-            SizedBox(width: 96, child: trailing)
+            // Reserve the Windows hover action before the pointer enters.
+            SizedBox(
+              width:
+                  (windowsClickCursor == null ? 2 : 3) *
+                  kMinInteractiveDimension,
+              child: trailing,
+            )
           else ...[
             ?trailing,
             const SizedBox(width: 4),

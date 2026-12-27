@@ -1,3 +1,5 @@
+import 'package:tunomize/data/services/database_service.dart';
+import 'package:tunomize/domain/discovery.dart';
 import 'package:flutter/gestures.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/ui/core/section_title.dart';
@@ -27,7 +29,7 @@ import 'package:tunomize/ui/playlists/widgets/playlist_artwork.dart';
 import 'listening_stats.dart';
 import 'discovery_screen.dart';
 
-class HomeLanding extends StatelessWidget {
+class HomeLanding extends StatefulWidget {
   const HomeLanding({
     super.key,
     this.order,
@@ -41,7 +43,35 @@ class HomeLanding extends StatelessWidget {
   final ValueChanged<int> onPlaylist;
 
   @override
+  State<HomeLanding> createState() => _HomeLandingState();
+}
+
+class _HomeLandingState extends State<HomeLanding> {
+  late final history = context.read<DatabaseService?>()?.playEvents();
+  @override
   Widget build(BuildContext context) {
+    const mixes = {
+      'On repeat',
+      'Made for you',
+      'Forgotten favorites',
+      'Rediscover an album',
+    };
+    if (Option.private.enabled || widget.order?.any(mixes.contains) != true) {
+      return content(context, null);
+    }
+    return FutureBuilder(
+      future: history,
+      builder: (_, snapshot) => content(
+        context,
+        snapshot.connectionState == ConnectionState.waiting
+            ? null
+            : snapshot.data ?? const [],
+      ),
+    );
+  }
+
+  Widget content(BuildContext context, List<Map<String, Object?>>? events) {
+    final HomeLanding(:order, :onCustomize, :onNavigate, :onPlaylist) = widget;
     final library = context.watch<CollectionViewModel>();
     final model = context.watch<PlaylistViewModel>();
     final playlists = model.playlists;
@@ -136,9 +166,14 @@ class HomeLanding extends StatelessWidget {
 
     final playback = context.read<PlaybackRepository?>();
     final byPath = {
-      if (order != null)
+      if (order != null || lastPlayed != null)
         for (final t in songs) t.path: t,
     };
+    int songCount(Iterable<String> paths) =>
+        paths.where(byPath.containsKey).length;
+    final lastPlayedCount = lastPlayed == null
+        ? 0
+        : songCount(lastPlayed.trackPaths);
     final recent = playback == null || Option.private.enabled
         ? <Track>[]
         : playback.recentlyPlayed
@@ -236,6 +271,40 @@ class HomeLanding extends StatelessWidget {
         ),
       ],
     );
+    final mixes = <String, List<Track>>{};
+    if (events != null && order != null && songs.isNotEmpty) {
+      final counts = <String, int>{};
+      final cutoff = DateTime(now.year, now.month, now.day - 29);
+      for (final event in events) {
+        final date = DateTime.tryParse(event['day'] as String);
+        final path = event['path'] as String;
+        if (date != null && !date.isBefore(cutoff)) {
+          counts[path] = (counts[path] ?? 0) + 1;
+        }
+      }
+      final repeated = songs.where((t) => (counts[t.path] ?? 0) > 1).toList()
+        ..sort((a, b) => counts[b.path]!.compareTo(counts[a.path]!));
+      final artists = {
+        for (final t in songs)
+          if (counts.containsKey(t.path) || model.isLiked(t)) t.artist,
+      };
+      mixes['On repeat'] = repeated.take(12).toList();
+      mixes['Made for you'] = queue(
+        songs.where((t) => artists.contains(t.artist)),
+      );
+      if (order.contains('Forgotten favorites') ||
+          order.contains('Rediscover an album')) {
+        final picks = discoveryMixes(
+          songs,
+          events,
+          model.isLiked,
+          random: math.Random(day),
+        );
+        mixes['Forgotten favorites'] = picks['Forgotten favorites']!;
+        mixes['Rediscover an album'] =
+            picks['Album roulette']?.take(1).toList() ?? [];
+      }
+    }
     final blocks = <String, List<Widget>>{
       if (songs.isNotEmpty && order != null)
         'Discover': [
@@ -254,6 +323,15 @@ class HomeLanding extends StatelessWidget {
             ),
           ),
         ],
+      for (final entry in mixes.entries)
+        if (entry.value.isNotEmpty && order!.contains(entry.key))
+          entry.key: [
+            shelf(
+              entry.key,
+              entry.value,
+              albums: entry.key == 'Rediscover an album',
+            ),
+          ],
       if (recent.isNotEmpty)
         'Recently played': [shelf('Recently played', recent)],
       if (artists.isNotEmpty)
@@ -380,6 +458,7 @@ class HomeLanding extends StatelessWidget {
               itemCount: math.min(playlists.length, 12),
               itemBuilder: (_, i) {
                 final list = playlists[i];
+                final count = songCount(list.trackPaths);
                 final tracks = list.trackPaths
                     .map((p) => byPath[p])
                     .whereType<Track>()
@@ -387,8 +466,7 @@ class HomeLanding extends StatelessWidget {
                     .toList();
                 return _ShelfCard(
                   title: list.name,
-                  subtitle:
-                      "${list.trackPaths.length} ${list.trackPaths.length == 1 ? 'song' : 'songs'}",
+                  subtitle: count == 1 ? '1 song' : '$count songs',
                   onTap: () => onPlaylist(list.id),
                   artwork: SizedBox.square(
                     dimension: 124,
@@ -464,9 +542,7 @@ class HomeLanding extends StatelessWidget {
                 : PlaylistArtwork(lastPlayed),
             title: lastPlayed.name,
             subtitle: Text(
-              lastPlayed.trackPaths.length == 1
-                  ? '1 track'
-                  : '${lastPlayed.trackPaths.length} tracks',
+              lastPlayedCount == 1 ? '1 track' : '$lastPlayedCount tracks',
             ),
             onTap: () => onPlaylist(lastPlayed.id),
           ),

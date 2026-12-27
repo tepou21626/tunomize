@@ -7,6 +7,7 @@ import 'package:tunomize/ui/home/widgets/discovery_screen.dart';
 import 'package:tunomize/ui/core/track_artwork_widget.dart';
 import 'package:tunomize/data/services/listening_log.dart';
 import 'package:tunomize/data/services/database_service.dart';
+import 'package:tunomize/ui/core/main_drawer.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'dart:typed_data';
 import 'package:tunomize/ui/player/widgets/listening_screen.dart';
@@ -92,6 +93,8 @@ class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
   bool isLiked(Track track) => false;
   @override
   final playlists = [const Playlist(id: 1, name: 'Drive', trackPaths: [])];
+  @override
+  List<Playlist> get userPlaylists => playlists;
 }
 
 class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
@@ -140,6 +143,33 @@ class _History extends Fake implements ListeningLog {
 }
 
 void main() {
+  testWidgets('expanded sidebar shows one drop target per playlist', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final lists = _Lists()
+      ..playlists.add(const Playlist(id: 2, name: 'Focus', trackPaths: []));
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PlaylistViewModel>.value(
+        value: lists,
+        child: MaterialApp(
+          home: Scaffold(
+            body: MusicNavigation(
+              sidebar: true,
+              extended: true,
+              selectedIndex: 0,
+              onItemClicked: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Drop songs into playlists'), findsOneWidget);
+    expect(find.text('Drive'), findsOneWidget);
+    expect(find.text('Focus'), findsOneWidget);
+    expect(find.byType(DragTarget<Track>), findsNWidgets(2));
+  });
   testWidgets(
     'discovery shows artwork and plays the expanded mix on a narrow screen',
     (tester) async {
@@ -335,7 +365,7 @@ void main() {
     lists.playlists[0] = const Playlist(
       id: 1,
       name: 'Drive',
-      trackPaths: ['0', '1', '2', '3'],
+      trackPaths: ['0', '1', '2', '3', 'missing'],
     );
     var customized = false;
     await tester.pumpWidget(
@@ -361,6 +391,7 @@ void main() {
     expect(library.queue, unorderedEquals(library.tracks));
     await tester.drag(find.byType(ListView).first, const Offset(0, -500));
     await tester.pumpAndSettle();
+    expect(find.text('4 songs'), findsOneWidget);
     await tester.tap(find.text('Customize home'));
     expect(customized, isTrue);
   });
@@ -546,10 +577,20 @@ void main() {
       expect(find.byTooltip('Pause'), findsOneWidget);
       await tester.tap(find.byTooltip('Visualizer'));
       await tester.pumpAndSettle();
-      for (final name in ['Off', 'Wave', 'Bars', 'Dots']) {
+      for (final name in ['Off', 'Wave', 'Bars', 'Dots', 'Waveform seek bar']) {
         expect(find.text(name), findsOneWidget);
       }
-      await tester.tap(find.text('Off'));
+      await tester.tap(find.text('Wave'), warnIfMissed: false);
+      // The loading indicator animates while the audio isolate runs.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(find.text('Wave'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Visualizer'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Off'), warnIfMissed: false);
       await tester.pumpAndSettle();
       var pinned = false;
       await tester.pumpWidget(
@@ -897,9 +938,14 @@ void main() {
     expect(page, 2);
     expect(playlist, 1);
     expect(find.text('Last played playlist'), findsNothing);
-    lists.lastPlayedPlaylist = lists.playlists.first;
+    lists.lastPlayedPlaylist = const Playlist(
+      id: 1,
+      name: 'Drive',
+      trackPaths: ['missing'],
+    );
     await tester.pumpWidget(app(false));
     expect(find.text('Last played playlist'), findsOneWidget);
+    expect(find.text('0 tracks'), findsOneWidget);
     playlist = null;
     await tester.tap(find.text('Drive').first);
     expect(playlist, 1);

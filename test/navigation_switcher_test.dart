@@ -3,6 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 
 void main() {
+  testWidgets('instant navigation replaces the page in one frame', (
+    tester,
+  ) async {
+    Widget page(String label) => MaterialApp(
+      home: NavigationSwitcher(
+        animate: false,
+        child: Text(label, key: ValueKey(label)),
+      ),
+    );
+    await tester.pumpWidget(page('Home'));
+    await tester.pumpWidget(page('Songs'));
+    expect(find.text('Home', skipOffstage: false), findsNothing);
+    expect(find.text('Songs'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
   for (final reduced in [false, true]) {
     testWidgets('navigation respects reduced motion ($reduced)', (
       tester,

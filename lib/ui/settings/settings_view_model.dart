@@ -70,6 +70,10 @@ class SettingsViewModel extends ChangeNotifier {
     'Favorite artists',
     'Recently added',
     'Discover',
+    'Made for you',
+    'On repeat',
+    'Forgotten favorites',
+    'Rediscover an album',
   ];
   List<String> homeOrder = sections;
   int _hidden = 0;

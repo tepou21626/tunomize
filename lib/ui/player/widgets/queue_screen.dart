@@ -1,8 +1,9 @@
-import 'package:tunomize/ui/core/overflow_label.dart';
+import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'package:tunomize/domain/smart_shuffle.dart';
 import 'package:tunomize/ui/core/library_panel.dart';
-import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
+import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -12,27 +13,64 @@ Future<void> _chooseShuffle(
   BuildContext context,
   PlaybackRepository player,
 ) async {
-  final mode = await showDialog<ShuffleMode>(
+  final mode = await showModalBottomSheet<ShuffleMode>(
     context: context,
-    builder: (context) => SimpleDialog(
-      title: const Text('Smart Shuffle'),
-      children: [
-        for (final mode in ShuffleMode.values)
+    showDragHandle: true,
+    useSafeArea: true,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
           ListTile(
-            selected: player.shuffleMode.value == mode,
-            leading: Icon(
-              player.shuffleMode.value == mode
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
+            title: Text(
+              'Smart Shuffle',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            title: Text(mode.label),
-            subtitle: Text(mode.description),
-            onTap: () => Navigator.pop(context, mode),
           ),
-      ],
+          for (final mode in ShuffleMode.values)
+            ListTile(
+              leading: CircleAvatar(
+                child: Icon(switch (mode) {
+                  ShuffleMode.random => Icons.shuffle,
+                  ShuffleMode.balanced => Icons.balance,
+                  ShuffleMode.discovery => Icons.explore,
+                  ShuffleMode.favorites => Icons.favorite,
+                  ShuffleMode.fresh => Icons.history,
+                }),
+              ),
+              selected:
+                  player.shuffle.value && player.shuffleMode.value == mode,
+              title: Text(mode.label),
+              subtitle: Text(mode.description),
+              onTap: () => Navigator.pop(context, mode),
+            ),
+        ],
+      ),
     ),
   );
   if (mode != null) player.selectShuffleMode(mode);
+}
+
+class ShuffleChip extends StatelessWidget {
+  const ShuffleChip({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final player = context.read<PlaybackRepository>();
+    return ListenableBuilder(
+      listenable: Listenable.merge([player.shuffle, player.shuffleMode]),
+      builder: (_, _) => ActionChip(
+        mouseCursor: SystemMouseCursors.click,
+        avatar: const Icon(Icons.shuffle, size: 18),
+        label: Text(
+          player.shuffle.value
+              ? player.shuffleMode.value.label
+              : 'Smart Shuffle',
+        ),
+        onPressed: () => _chooseShuffle(context, player),
+      ),
+    );
+  }
 }
 
 class QueueModes extends StatelessWidget {
@@ -73,39 +111,89 @@ class QueueModes extends StatelessWidget {
   }
 }
 
-class QueueScreen extends StatelessWidget {
+class QueueScreen extends StatefulWidget {
   const QueueScreen({super.key});
+  @override
+  State<QueueScreen> createState() => _QueueState();
+}
 
+class _QueueState extends State<QueueScreen> {
+  bool hideHistory = false;
   @override
   Widget build(BuildContext context) {
     final player = context.read<PlaybackRepository>();
     return ListenableBuilder(
       listenable: Listenable.merge([player.queueChanged, player.currentIndex]),
       builder: (context, _) {
+        final tracks = player.queue;
+        final current = player.currentIndex.value;
+        final offset = hideHistory ? current ?? 0 : 0;
+        final minutes = tracks
+            .skip((current ?? -1) + 1)
+            .fold(Duration.zero, (d, t) => d + t.duration)
+            .inMinutes;
         final extent =
             80.0 +
             (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 100) *
                 2.5;
-        final tracks = player.queue;
-        final current = player.currentIndex.value;
+        void remove(int index) {
+          final undo = player.removeWithUndo(index);
+          final revision = player.queueChanged.value;
+          final messenger = ScaffoldMessenger.of(context);
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text('Removed ${tracks[index].title}'),
+                action: SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () {
+                    if (player.queueChanged.value == revision) {
+                      undo();
+                    } else {
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('Queue changed. Could not undo.'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+            );
+        }
+
         return Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
-            spacing: 12,
+            spacing: 8,
             children: [
               LibraryPanel(
                 child: ListTile(
-                  title: InkWell(
-                    onTap: () => openQueueTools(context, player),
-                    child: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          'Play queue',
-                          style: Theme.of(context).appBarTheme.titleTextStyle,
+                  horizontalTitleGap: 20,
+                  title: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: DesktopHover(
+                      scale: 1.02,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        hoverColor: Colors.transparent,
+                        onTap: () => openQueueTools(context, player),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 4,
+                            children: [
+                              Flexible(child: Text('Play queue')),
+                              Icon(Icons.expand_more, size: 20),
+                            ],
+                          ),
                         ),
-                        const Icon(Icons.expand_more),
-                      ],
+                      ),
                     ),
                   ),
                   subtitle: current == null
@@ -113,102 +201,111 @@ class QueueScreen extends StatelessWidget {
                       : Text('Track ${current + 1} of ${tracks.length}'),
                   trailing: tracks.isEmpty
                       ? null
-                      : const QueueModes(spacing: 12),
+                      : const QueueModes(spacing: 6),
                 ),
               ),
               if (current != null)
-                TextButton.icon(
-                  onPressed: () => _chooseShuffle(context, player),
-                  icon: const Icon(Icons.shuffle),
-                  label: Text(
-                    'Smart Shuffle · ${player.shuffleMode.value.label} ${player.shuffle.value ? "" : "(off)"}'
-                        .trim(),
-                  ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const ShuffleChip(),
+                    if (current > 0)
+                      IconButton(
+                        tooltip: hideHistory ? 'Show history' : 'Hide history',
+                        isSelected: !hideHistory,
+                        icon: const Icon(Icons.history),
+                        onPressed: () =>
+                            setState(() => hideHistory = !hideHistory),
+                      ),
+                    if (context.read<PlaylistViewModel?>() != null)
+                      IconButton(
+                        tooltip: 'Save queue to playlist',
+                        icon: const Icon(Icons.playlist_add),
+                        onPressed: () => addTracksToPlaylist(context, tracks),
+                      ),
+                    Text(
+                      'Up next · ${minutes ~/ 60}h ${minutes % 60}m',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ],
                 ),
               Expanded(
                 child: LibraryPanel(
                   child: tracks.isEmpty
-                      ? Center(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CircleAvatar(
-                                  radius: 32,
-                                  backgroundColor: Theme.of(
-                                    context,
-                                  ).colorScheme.primaryContainer,
-                                  foregroundColor: Theme.of(
-                                    context,
-                                  ).colorScheme.onPrimaryContainer,
-                                  child: const Icon(
-                                    Icons.queue_music_rounded,
-                                    size: 32,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'Your queue is empty',
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Play a song to start your queue.',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
+                      ? const Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.queue_music, size: 40),
+                              Text('Your queue is empty'),
+                              Text('Play a song to start your queue.'),
+                            ],
                           ),
                         )
                       : IndexedScroll(
-                          initialIndex: current ?? 0,
-                          count: tracks.length,
+                          key: ValueKey(hideHistory),
+                          initialIndex: (current ?? 0) - offset,
+                          count: tracks.length - offset,
                           extent: extent,
-                          label: (i) => '${i + 1} / ${tracks.length}',
+                          label: (i) => '${i + offset + 1} / ${tracks.length}',
                           builder: (controller) => ReorderableListView.builder(
                             scrollController: controller,
                             itemExtent: extent,
                             buildDefaultDragHandles: false,
-                            itemCount: tracks.length,
-                            onReorderItem: player.moveTrack,
-                            itemBuilder: (context, index) {
+                            itemCount: tracks.length - offset,
+                            onReorderItem: (a, b) =>
+                                player.moveTrack(a + offset, b + offset),
+                            itemBuilder: (context, row) {
+                              final index = row + offset;
                               final track = tracks[index];
-                              return ListTile(
-                                key: ValueKey((track.path, index)),
-                                selected: index == current,
-                                mouseCursor: SystemMouseCursors.click,
-                                leading: ReorderableDragStartListener(
-                                  index: index,
-                                  child: const DesktopHover(
-                                    child: SizedBox(
+                              return Dismissible(
+                                key: ValueKey((
+                                  track.path,
+                                  index,
+                                  player.queueChanged.value,
+                                )),
+                                direction: DismissDirection.endToStart,
+                                background: ColoredBox(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.errorContainer,
+                                  child: const Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Icon(Icons.delete_outline),
+                                  ),
+                                ),
+                                onDismissed: (_) => remove(index),
+                                child: ListTile(
+                                  selected: index == current,
+                                  leading: ReorderableDragStartListener(
+                                    index: row,
+                                    child: const SizedBox(
                                       width: 36,
                                       height: 48,
                                       child: Icon(Icons.drag_handle),
                                     ),
                                   ),
-                                ),
-                                title: OverflowLabel(
-                                  track.title,
-                                  style: index == current
-                                      ? const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                        )
-                                      : null,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: OverflowLabel(
-                                  track.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                onTap: () => player.playAtIndex(index),
-                                trailing: IconButton(
-                                  tooltip: 'Remove from queue',
-                                  icon: const Icon(Icons.close),
-                                  onPressed: () => player.removeTrack(index),
+                                  title: Text(
+                                    track.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    index == current
+                                        ? 'Now playing · ${track.artist}'
+                                        : index == (current ?? -2) + 1
+                                        ? 'Up next · ${track.artist}'
+                                        : track.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  onTap: () => player.playAtIndex(index),
+                                  trailing: IconButton(
+                                    tooltip: 'Remove from queue',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => remove(index),
+                                  ),
                                 ),
                               );
                             },

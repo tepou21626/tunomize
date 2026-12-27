@@ -40,22 +40,28 @@ class PlayerCover extends StatelessWidget {
       ),
       child: Center(child: Icon(Icons.graphic_eq_rounded, color: Colors.white)),
     );
-    final artwork = ClipRRect(
-      borderRadius: BorderRadius.circular(Option.corners.value / 2),
-      child: SizedBox.square(
-        dimension: size,
-        child: AnimatedSwitcher(
-          duration: motionDuration(context),
-          child: cover == null || cover!.isEmpty
-              ? placeholder
-              : Image.memory(
-                  cover!,
-                  key: ObjectKey(cover),
-                  width: size,
-                  height: size,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => placeholder,
-                ),
+    final artwork = HeroMode(
+      enabled: motionDuration(context) != Duration.zero,
+      child: Hero(
+        tag: ('playing-cover', track.path),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Option.corners.value / 2),
+          child: SizedBox.square(
+            dimension: size,
+            child: AnimatedSwitcher(
+              duration: motionDuration(context),
+              child: cover == null || cover!.isEmpty
+                  ? placeholder
+                  : Image.memory(
+                      cover!,
+                      key: ObjectKey(cover),
+                      width: size,
+                      height: size,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => placeholder,
+                    ),
+            ),
+          ),
         ),
       ),
     );

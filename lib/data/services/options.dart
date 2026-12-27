@@ -24,6 +24,8 @@ enum Option {
   amoled,
   corners(24, 48),
   density(1, 2),
+  nextPreview,
+  compactArtwork(1),
   albumLayout(2, 3);
 
   const Option([this.initial = 0, this.max = 1]);

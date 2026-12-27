@@ -34,6 +34,7 @@ class TrackListItemWidget extends StatefulWidget {
 }
 
 class _TrackListItemWidgetState extends State<TrackListItemWidget> {
+  final menu = GlobalKey<PopupMenuButtonState<String>>();
   bool _isHovering = false;
 
   Future<void> _enqueue(Track track) async {
@@ -83,7 +84,7 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
         final playback = context.read<PlaybackRepository?>();
         final desktop = windowsClickCursor != null;
         final highlighted = desktop && _isHovering;
-        return SelectableTrack(
+        final tile = SelectableTrack(
           track: track,
           child: MouseRegion(
             key: ValueKey(track.path),
@@ -158,20 +159,23 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                         selector: (_, playlists) => playlists.isLiked(track),
                         builder: (context, liked, _) => Row(
                           mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.end,
                           children: [
+                            if (highlighted)
+                              IconButton(
+                                tooltip: 'Queue song',
+                                icon: const Icon(Icons.add_to_queue),
+                                onPressed: () => _enqueue(track),
+                              ),
                             IconButton(
                               tooltip: liked ? 'Unlike song' : 'Like song',
                               onPressed: () => context
                                   .read<PlaylistViewModel>()
                                   .toggleLiked(track),
-                              icon: Icon(
-                                liked ? Icons.favorite : Icons.favorite_border,
-                                color: liked
-                                    ? Theme.of(context).colorScheme.error
-                                    : colors.onSurfaceVariant,
-                              ),
+                              icon: LikeIcon(liked),
                             ),
                             PopupMenuButton<String>(
+                              key: menu,
                               tooltip: 'Track options',
                               icon: Icon(
                                 Icons.more_horiz_rounded,
@@ -261,6 +265,22 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                 ),
               ),
             ),
+          ),
+        );
+        if (!desktop) return tile;
+        return GestureDetector(
+          onSecondaryTap: () => menu.currentState?.showButtonMenu(),
+          child: Draggable<Track>(
+            data: track,
+            feedback: Material(
+              elevation: 6,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(track.title),
+              ),
+            ),
+            child: tile,
           ),
         );
       },

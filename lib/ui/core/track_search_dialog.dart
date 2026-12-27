@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/hover_text.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
@@ -35,6 +36,10 @@ class TrackSearchDialog extends StatefulWidget {
 }
 
 class _TrackSearchDialogState extends State<TrackSearchDialog> {
+  static final recent = <String>[];
+  bool favorites = false;
+  String? format;
+  String extension(Track track) => track.path.split('.').last.toUpperCase();
   final TextEditingController _queryController = TextEditingController();
   final Set<_TrackSearchField> _selectedFields = {
     _TrackSearchField.title,
@@ -70,11 +75,21 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
     final colors = theme.colorScheme;
     final collection = context.watch<CollectionViewModel>();
     final query = _queryController.text.trim().toLowerCase();
+    final playlists = context.watch<PlaylistViewModel?>();
+    final formats =
+        collection.tracks
+            .map(extension)
+            .where((f) => f.length <= 5)
+            .toSet()
+            .toList()
+          ..sort();
     final suggestions =
         collection.tracks
             .where(
               (track) =>
                   !widget.excludedPaths.contains(track.path) &&
+                  (!favorites || playlists?.isLiked(track) == true) &&
+                  (format == null || extension(track) == format) &&
                   _matches(track, query),
             )
             .toList()
@@ -142,6 +157,27 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                       ),
                       onChanged: (_) => setState(() {}),
                     ),
+                    if (query.isEmpty &&
+                        !Option.private.enabled &&
+                        recent.isNotEmpty)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            for (final term in recent)
+                              InputChip(
+                                avatar: const Icon(Icons.history, size: 16),
+                                label: Text(term),
+                                onDeleted: () =>
+                                    setState(() => recent.remove(term)),
+                                onPressed: () => setState(
+                                  () => _queryController.text = term,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     const SizedBox(height: 14),
                     Text(
                       'Search in',
@@ -151,7 +187,8 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                     ),
                     const SizedBox(height: 6),
                     Wrap(
-                      spacing: 4,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
                         for (final field in _TrackSearchField.values)
                           FilterChip(
@@ -165,6 +202,27 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                                 _selectedFields.remove(field);
                               }
                             }),
+                          ),
+                      ],
+                    ),
+                    if (playlists != null || formats.isNotEmpty)
+                      const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (playlists != null)
+                          FilterChip(
+                            label: const Text('Favorites'),
+                            selected: favorites,
+                            onSelected: (v) => setState(() => favorites = v),
+                          ),
+                        for (final f in formats)
+                          FilterChip(
+                            label: Text(f),
+                            selected: format == f,
+                            onSelected: (v) =>
+                                setState(() => format = v ? f : null),
                           ),
                       ],
                     ),
@@ -232,7 +290,15 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                                 : Icons.add_circle_outline_rounded,
                             color: colors.primary,
                           ),
-                          onTap: () => Navigator.pop(context, track),
+                          onTap: () {
+                            if (query.isNotEmpty && !Option.private.enabled) {
+                              recent
+                                ..remove(query)
+                                ..insert(0, query);
+                              if (recent.length > 6) recent.removeLast();
+                            }
+                            Navigator.pop(context, track);
+                          },
                         ),
                       ),
                     );
