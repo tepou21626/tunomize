@@ -147,7 +147,11 @@ class LikeIcon extends StatelessWidget {
     child: Icon(
       liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
       key: ValueKey(liked),
-      color: liked ? Theme.of(context).colorScheme.error : null,
+      color: liked
+          ? (Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFFFF91AE)
+                : const Color(0xFFB51C50))
+          : null,
     ),
   );
 }

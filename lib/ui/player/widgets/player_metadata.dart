@@ -58,9 +58,7 @@ class PlayerCover extends StatelessWidget {
                   : Image.memory(
                       cover!,
                       key: ObjectKey(cover),
-                      cacheWidth:
-                          (size * MediaQuery.devicePixelRatioOf(context))
-                              .ceil(),
+                      filterQuality: FilterQuality.high,
                       width: size,
                       height: size,
                       fit: BoxFit.cover,

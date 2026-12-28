@@ -1,5 +1,5 @@
 import 'package:tunomize/ui/core/section_reveal.dart';
-import 'package:tunomize/data/services/options.dart';
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -143,18 +143,14 @@ class _TrackListViewState extends State<TrackListView> {
                     ].any((text) => text.toLowerCase().contains(_query)),
                   )
                   .toList();
-        final scale = MediaQuery.textScalerOf(context);
-        final extraHeight = (scale.scale(16) + scale.scale(14) - 30).clamp(
-          0.0,
-          double.infinity,
-        );
+        final extent = UiMetrics.songExtent(context);
         final list = NotificationListener<ScrollUpdateNotification>(
           onNotification: _onScroll,
           child: IndexedScroll(
             key: PageStorageKey((_sort, _query.isEmpty)),
             alphabet: widget.source == null && _sort == PlaylistSort.title,
             count: tracks.length,
-            extent: 92 + (Option.density.value - 1) * 6 + extraHeight * 1.6,
+            extent: extent,
             label: (i) => switch (_sort) {
               PlaylistSort.year => tracks[i].year?.year.toString() ?? '\u2014',
               PlaylistSort.added => MaterialLocalizations.of(
@@ -166,8 +162,7 @@ class _TrackListViewState extends State<TrackListView> {
               builder: (reveal) => ListView.builder(
                 controller: controller,
                 // Let the sliver calculate the destination without laying out skipped rows.
-                itemExtent:
-                    92 + (Option.density.value - 1) * 6 + extraHeight * 1.6,
+                itemExtent: extent,
                 padding: widget.source == null
                     ? const EdgeInsets.fromLTRB(16, 12, 16, 96)
                     : TrackListView.listPadding,
@@ -191,7 +186,7 @@ class _TrackListViewState extends State<TrackListView> {
                       showYear: _sort == PlaylistSort.year,
                       track: tracks[index],
                       leading: SizedBox.square(
-                        dimension: 68,
+                        dimension: UiMetrics.artwork,
                         child: TrackArtworkPlaceholder(colorIndex: index),
                       ),
                     ),
@@ -257,7 +252,24 @@ class _TrackListViewState extends State<TrackListView> {
                 fit: StackFit.expand,
                 children: [
                   if (tracks.isEmpty)
-                    const Center(child: Text("No matching songs"))
+                    Center(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.search_off_rounded, size: 40),
+                            const Text('No matching songs'),
+                            TextButton(
+                              onPressed: () => setState(() {
+                                _query = '';
+                                _searching = false;
+                              }),
+                              child: const Text('Clear filter'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
                   else
                     list,
                   if (tracks.isNotEmpty && !TrackSelection.active(context))

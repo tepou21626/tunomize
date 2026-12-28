@@ -41,10 +41,8 @@ class PlayerScreen extends StatelessWidget {
               child: PlayerBackground(
                 collapsed: !isExpanded,
                 cover: viewModel.selectedAlbumCover.value,
-                child: AnimatedSize(
-                  duration: motionDuration(context, isExpanded ? 360 : 280),
-                  curve: Curves.easeInOutCubic,
-                  alignment: Alignment.topCenter,
+                child: _PlayerSize(
+                  expanded: isExpanded,
                   child: AnimatedSwitcher(
                     duration: motionDuration(context, 200),
                     switchInCurve: Curves.easeOut,
@@ -66,131 +64,153 @@ class PlayerScreen extends StatelessWidget {
                       ],
                     ),
                     child: isExpanded
-                        ? Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 22,
-                                  top: 8,
-                                  right: 12,
-                                  bottom: 0,
-                                ),
-                                child: Row(
-                                  children: [
-                                    SizedBox.square(
-                                      dimension: 19,
-                                      child: ValueListenableBuilder(
-                                        valueListenable:
-                                            viewModel.selectedTrackStatus,
-                                        builder: (context, status, _) =>
-                                            PlaybackWave(
-                                              playing:
-                                                  status == TrackStatus.PLAYING,
+                        ? ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight:
+                                  MediaQuery.sizeOf(context).height * .56,
+                            ),
+                            child: SingleChildScrollView(
+                              primary: false,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: 22,
+                                      top: 8,
+                                      right: 12,
+                                      bottom: 0,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        SizedBox.square(
+                                          dimension: 19,
+                                          child: ValueListenableBuilder(
+                                            valueListenable:
+                                                viewModel.selectedTrackStatus,
+                                            builder: (context, status, _) =>
+                                                PlaybackWave(
+                                                  playing:
+                                                      status ==
+                                                      TrackStatus.PLAYING,
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.primary,
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'NOW PLAYING',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
                                               color: Theme.of(
                                                 context,
                                               ).colorScheme.primary,
-                                            ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'NOW PLAYING',
-                                      style: TextStyle(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.primary,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.2,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    _ImmersiveButton(onOpenPlayer),
-                                    if (Theme.of(context).platform ==
-                                        TargetPlatform.android)
-                                      IconButton(
-                                        tooltip: 'Volume',
-                                        icon: const Icon(
-                                          Icons.volume_up_rounded,
-                                        ),
-                                        onPressed: () => showModalBottomSheet<void>(
-                                          context: context,
-                                          builder: (_) => SafeArea(
-                                            child: Padding(
-                                              padding: const EdgeInsets.all(20),
-                                              child: Row(
-                                                children: [
-                                                  const Icon(
-                                                    Icons.volume_up_rounded,
-                                                  ),
-                                                  Expanded(
-                                                    child: ValueListenableBuilder(
-                                                      valueListenable: viewModel
-                                                          .currentVolume,
-                                                      builder: (_, volume, _) =>
-                                                          Slider(
-                                                            value: volume,
-                                                            onChanged: viewModel
-                                                                .adjustVolume,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                  IconButton(
-                                                    tooltip:
-                                                        'Change audio output',
-                                                    icon: const Icon(
-                                                      Icons
-                                                          .speaker_group_outlined,
-                                                    ),
-                                                    onPressed: () async {
-                                                      try {
-                                                        await const MethodChannel(
-                                                          'tunomize/widget',
-                                                        ).invokeMethod<void>(
-                                                          'output',
-                                                        );
-                                                      } on PlatformException {
-                                                        if (context.mounted) {
-                                                          ScaffoldMessenger.of(
-                                                            context,
-                                                          ).showSnackBar(
-                                                            const SnackBar(
-                                                              content: Text(
-                                                                'Could not open audio output settings.',
-                                                              ),
-                                                            ),
-                                                          );
-                                                        }
-                                                      }
-                                                    },
-                                                  ),
-                                                ],
-                                              ),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 1.2,
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    IconButton(
-                                      tooltip: 'Clip editor',
-                                      onLongPress: () => instantClip(context),
-                                      icon: const Icon(Icons.content_cut),
-                                      onPressed: () => showClips(context),
+                                        _ImmersiveButton(onOpenPlayer),
+                                        if (Theme.of(context).platform ==
+                                            TargetPlatform.android)
+                                          IconButton(
+                                            tooltip: 'Volume',
+                                            icon: const Icon(
+                                              Icons.volume_up_rounded,
+                                            ),
+                                            onPressed: () => showModalBottomSheet<void>(
+                                              context: context,
+                                              builder: (_) => SafeArea(
+                                                child: Padding(
+                                                  padding: const EdgeInsets.all(
+                                                    20,
+                                                  ),
+                                                  child: Row(
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.volume_up_rounded,
+                                                      ),
+                                                      Expanded(
+                                                        child: ValueListenableBuilder(
+                                                          valueListenable:
+                                                              viewModel
+                                                                  .currentVolume,
+                                                          builder:
+                                                              (
+                                                                _,
+                                                                volume,
+                                                                _,
+                                                              ) => Slider(
+                                                                value: volume,
+                                                                onChanged: viewModel
+                                                                    .adjustVolume,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                      IconButton(
+                                                        tooltip:
+                                                            'Change audio output',
+                                                        icon: const Icon(
+                                                          Icons
+                                                              .speaker_group_outlined,
+                                                        ),
+                                                        onPressed: () async {
+                                                          try {
+                                                            await const MethodChannel(
+                                                              'tunomize/widget',
+                                                            ).invokeMethod<
+                                                              void
+                                                            >('output');
+                                                          } on PlatformException {
+                                                            if (context
+                                                                .mounted) {
+                                                              ScaffoldMessenger.of(
+                                                                context,
+                                                              ).showSnackBar(
+                                                                const SnackBar(
+                                                                  content: Text(
+                                                                    'Could not open audio output settings.',
+                                                                  ),
+                                                                ),
+                                                              );
+                                                            }
+                                                          }
+                                                        },
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        IconButton(
+                                          tooltip: 'Clip editor',
+                                          onLongPress: () =>
+                                              instantClip(context),
+                                          icon: const Icon(Icons.content_cut),
+                                          onPressed: () => showClips(context),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Collapse player',
+                                          onPressed: onToggleExpanded,
+                                          icon: const Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    IconButton(
-                                      tooltip: 'Collapse player',
-                                      onPressed: onToggleExpanded,
-                                      icon: const Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                  MiniPlayerView(
+                                    onPlaylistSelected: onPlaylistSelected,
+                                  ),
+                                ],
                               ),
-                              MiniPlayerView(
-                                onPlaylistSelected: onPlaylistSelected,
-                              ),
-                            ],
+                            ),
                           )
                         : _CollapsedPlayerBar(
                             track: track,
@@ -205,6 +225,23 @@ class PlayerScreen extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _PlayerSize extends StatelessWidget {
+  const _PlayerSize({required this.expanded, required this.child});
+  final bool expanded;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final duration = motionDuration(context, expanded ? 360 : 280);
+    if (duration == Duration.zero) return child;
+    return AnimatedSize(
+      duration: duration,
+      curve: Curves.easeInOutCubic,
+      alignment: Alignment.topCenter,
+      child: child,
     );
   }
 }
@@ -309,7 +346,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
                     PlayerCover(
                       track: track,
                       cover: cover,
-                      size: 50,
+                      size: 48,
                       popOnHover: isWindows,
                     ),
                     const SizedBox(width: 12),

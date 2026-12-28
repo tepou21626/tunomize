@@ -143,7 +143,8 @@ void main() {
     }
     expect(restored.visibleHome, hasLength(1));
     restored.resetHome();
-    expect(restored.visibleHome, SettingsViewModel.sections);
+    expect(restored.visibleHome, SettingsViewModel.defaultHomeOrder);
+    expect(restored.visibleHome, unorderedEquals(SettingsViewModel.sections));
     expect(restored.artworkTheme, isTrue);
     db.ready.complete();
     await repo.refreshMostPlayed();

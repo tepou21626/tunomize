@@ -7,6 +7,52 @@ import 'package:tunomize/domain/models/track.dart';
 
 void main() {
   test(
+    'only unambiguous matches can replace a local song after verification',
+    () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final target = await File('${dir.path}/Song.mp3').writeAsString('old');
+      final source = await File('${dir.path}/new.mp3').writeAsString('new');
+      Track track(File f) => Track(
+        path: f.path,
+        title: 'song',
+        artist: 'a',
+        duration: Duration.zero,
+      );
+      final hash = (await SongIndex.build([
+        track(source),
+      ], (_) {})).songs.single.hash;
+      final song = SharedSong(hash, 'song', 3, 'song.mp3');
+      final local = track(target);
+      expect(replacementTargets([song], [local], [local]), isEmpty);
+      expect(replacementTargets([song, song], [local], []), isEmpty);
+      expect(
+        replacementTargets(
+          [song],
+          [local, track(File('${dir.path}/other/Song.mp3'))],
+          [],
+        ),
+        isEmpty,
+      );
+      final renamed = SharedSong.read(
+        (await SongIndex.build([track(source)], (_) {})).songs.single.toJson(),
+      );
+      expect(
+        replacementTargets([renamed], [local], [])[hash]?.path,
+        target.path,
+      );
+      expect(replacementTargets([song, renamed], [local], []), isEmpty);
+      final dest = replacementTargets([song], [local], [])[hash]!;
+      await source.writeAsString('bad');
+      await expectLater(replaceSong(source, dest, song), throwsFormatException);
+      expect(await target.readAsString(), 'old');
+      await source.writeAsString('new');
+      await replaceSong(source, dest, song);
+      expect(await target.readAsString(), 'new');
+      expect(await dir.list().length, 2);
+    },
+  );
+  test(
     'HTTPS requires pin and approval, verifies contents and preserves existing files',
     () async {
       final dir = await Directory.systemTemp.createTemp();

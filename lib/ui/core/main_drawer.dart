@@ -281,10 +281,13 @@ class MusicNavigation extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
+                          Tooltip(
+                            message: item.label,
+                            excludeFromSemantics: true,
                             child: Text(
                               item.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
                                     color: selectedIndex == item.id

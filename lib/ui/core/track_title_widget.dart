@@ -1,6 +1,7 @@
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/ui/core/hover_text.dart';
 import 'desktop_hover.dart';
+import 'current_track_highlight.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/edit_track_dialog_widget.dart';
@@ -19,7 +20,13 @@ class _TrackTitleWidgetState extends State<TrackTitleWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final defaultStyle = Theme.of(context).textTheme.titleMedium;
+    final theme = Theme.of(context);
+    final defaultStyle = CurrentTrackHighlight.isCurrent(context)
+        ? theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w700,
+          )
+        : theme.textTheme.titleMedium;
     final hoverStyle = defaultStyle?.copyWith(
       color: Theme.of(context).colorScheme.primary,
       decoration: TextDecoration.underline,

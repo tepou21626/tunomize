@@ -201,7 +201,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
                           cover,
                           fit: BoxFit.cover,
                           key: ObjectKey(cover),
-                          cacheWidth: compact ? 200 : 1000,
+                          filterQuality: FilterQuality.high,
                           errorBuilder: (_, _, _) => const Icon(Icons.album),
                         ),
                 ),

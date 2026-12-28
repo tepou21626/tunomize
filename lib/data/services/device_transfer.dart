@@ -1,3 +1,4 @@
+import 'library_scan.dart' show duplicateKey;
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:convert';
@@ -37,12 +38,22 @@ class SharedSong {
   final String hash, name;
   final int size;
   final String original;
-  const SharedSong(this.hash, this.name, this.size, this.original);
+  final String title, artist;
+  const SharedSong(
+    this.hash,
+    this.name,
+    this.size,
+    this.original, {
+    this.title = '',
+    this.artist = '',
+  });
   Map<String, Object> toJson() => {
     'hash': hash,
     'name': name,
     'size': size,
     'filename': original,
+    'title': title,
+    'artist': artist,
   };
   factory SharedSong.read(Map data) {
     final song = SharedSong(
@@ -50,10 +61,14 @@ class SharedSong {
       data['name'] as String,
       data['size'] as int,
       data['filename'] as String,
+      title: data['title'] as String? ?? '',
+      artist: data['artist'] as String? ?? '',
     );
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(song.hash) ||
         song.size <= 0 ||
         song.name.length > 512 ||
+        song.title.length > 512 ||
+        song.artist.length > 512 ||
         song.original.length > 512) {
       throw const FormatException('Invalid song');
     }
@@ -107,6 +122,8 @@ class SongIndex {
           ),
           size,
           file.uri.pathSegments.last,
+          title: track.title.length <= 512 ? track.title : '',
+          artist: track.artist.length <= 512 ? track.artist : '',
         ),
       );
     }
@@ -427,5 +444,75 @@ Future<void> saveSong(File source, Directory folder, SharedSong song) async {
       rethrow;
     }
     return;
+  }
+}
+
+Map<String, File> replacementTargets(
+  List<SharedSong> remote,
+  List<Track> tracks,
+  Iterable<Track> protectedTracks,
+) {
+  final local = <Object, List<File>>{};
+  Iterable<Object> keys(String filename, String title, String artist) sync* {
+    yield filename.toLowerCase();
+    final key = duplicateKey(title, artist);
+    if (key.$1.isNotEmpty && key.$2.isNotEmpty) yield key;
+  }
+
+  for (final track in tracks) {
+    if (!track.path.toLowerCase().endsWith('.mp3')) continue;
+    final file = File(track.path);
+    for (final key in keys(
+      file.uri.pathSegments.last,
+      track.title,
+      track.artist,
+    )) {
+      (local[key] ??= []).add(file);
+    }
+  }
+  final excluded = protectedTracks.map((t) => t.path).toSet();
+  final targets = <String, File>{};
+  final claimed = <String>{};
+  for (final song in remote) {
+    final candidates = <String, File>{};
+    for (final key in keys(song.original, song.title, song.artist)) {
+      for (final file in local[key] ?? const <File>[]) {
+        candidates[file.path] = file;
+      }
+    }
+    for (final path in candidates.keys) {
+      if (!claimed.add(path)) excluded.add(path);
+    }
+    if (candidates.length == 1) targets[song.hash] = candidates.values.single;
+  }
+  targets.removeWhere((_, file) => excluded.contains(file.path));
+  return targets;
+}
+
+Future<void> replaceSong(File source, File target, SharedSong song) async {
+  final before = await target.stat();
+  if (!target.path.toLowerCase().endsWith('.mp3') ||
+      await FileSystemEntity.type(target.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+    throw FileSystemException('Invalid replacement target', target.path);
+  }
+  final dir = await target.parent.createTemp('.tunomize-');
+  final staged = File('${dir.path}/incoming.mp3');
+  try {
+    await source.copy(staged.path);
+    if (await _hash(staged.path) != song.hash) {
+      throw const FormatException('Replacement failed verification');
+    }
+    final current = await target.stat();
+    if (before.modified != current.modified || before.size != current.size) {
+      throw FileSystemException(
+        'Track changed during replacement',
+        target.path,
+      );
+    }
+    await staged.rename(target.path);
+  } finally {
+    if (await staged.exists()) await staged.delete();
+    await dir.delete();
   }
 }

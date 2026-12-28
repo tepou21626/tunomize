@@ -183,6 +183,8 @@ class _TransferSession extends ChangeNotifier {
   bool includeData = false;
   bool twoWay = false;
   bool returning = false;
+  bool replaceExisting = false;
+  Map<String, File> targets = {};
   Uint8List? manifest;
   final matches = <String, Track>{};
   String status = '', query = '', ip = '';
@@ -405,6 +407,12 @@ class _TransferSession extends ChangeNotifier {
     if (returning && !peer.hasData) {
       throw const FormatException('Missing return library');
     }
+    if (!returning) {
+      targets = replacementTargets(remote, tracks, [
+        ...matches.values,
+        ...deletionMatches.values,
+      ]);
+    }
     selected.addAll(missing.map((s) => s.hash));
     step = _Step.review;
     report(
@@ -571,6 +579,7 @@ class _TransferSession extends ChangeNotifier {
         : await folder.create(recursive: true);
     final batch = missing.where((s) => selected.contains(s.hash)).toList();
     var saved = 0;
+    var added = false;
     downloading = true;
     try {
       for (final song in batch) {
@@ -586,7 +595,23 @@ class _TransferSession extends ChangeNotifier {
           },
           (source) async {
             check();
-            if (scoped) {
+            final target = replaceExisting ? targets[song.hash] : null;
+            if (target != null) {
+              try {
+                await replaceSong(source, target, song);
+              } on FileSystemException catch (error) {
+                if (!scoped ||
+                    ![1, 13].contains(error.osError?.errorCode) ||
+                    await const MethodChannel(
+                          'tunomize/write',
+                        ).invokeMethod<bool>('requestWrite', target.path) !=
+                        true) {
+                  rethrow;
+                }
+                check();
+                await replaceSong(source, target, song);
+              }
+            } else if (scoped) {
               await const MethodChannel('tunomize/media').invokeMethod<void>(
                 'publishSong',
                 {'path': source.path, 'name': song.filename},
@@ -594,6 +619,7 @@ class _TransferSession extends ChangeNotifier {
             } else {
               await saveSong(source, folder, song);
             }
+            if (target == null) added = true;
             saved++;
           },
         );
@@ -604,11 +630,12 @@ class _TransferSession extends ChangeNotifier {
         progress = null;
         report('Updating music library...');
         final dirs = settings.musicDirectories;
-        if (dirs.any(
-          (d) =>
-              folder.path == d ||
-              folder.path.startsWith('$d${Platform.pathSeparator}'),
-        )) {
+        if (!added ||
+            dirs.any(
+              (d) =>
+                  folder.path == d ||
+                  folder.path.startsWith('$d${Platform.pathSeparator}'),
+            )) {
           await settings.rescan();
         } else {
           await settings.setMusicDirectories([...dirs, folder.path]);
@@ -711,9 +738,7 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                       onChanged: (a) => setState(() => session.ip = a!),
                     )
                   else
-                    Text(
-                      '${session.status} Save to Music/Tunomize and add it to the library.',
-                    ),
+                    Text('${session.status} New copies go to Music/Tunomize.'),
                   if (sending || session.client?.hasData == true)
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
@@ -860,6 +885,16 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                         }
                       },
                     ),
+                  if (!sending && session.targets.isNotEmpty)
+                    CheckboxListTile(
+                      title: const Text('Replace matching MP3s'),
+                      subtitle: const Text(
+                        'Replace audio and tags at the paths shown below. Matches use filename or title and artist. Uncheck a song to skip it. Ambiguous matches save as copies.',
+                      ),
+                      value: session.replaceExisting,
+                      onChanged: (v) =>
+                          setState(() => session.replaceExisting = v == true),
+                    ),
                   if (sending || session.missing.isNotEmpty)
                     TextField(
                       decoration: const InputDecoration(
@@ -920,7 +955,13 @@ class _DeviceTransferState extends State<DeviceTransferScreen> {
                   final (id, name, detail) = visible[i];
                   return CheckboxListTile(
                     title: Text(name),
-                    subtitle: detail.isEmpty ? null : Text(detail),
+                    subtitle: session.targets.containsKey(id)
+                        ? Text(
+                            '$detail\n${session.replaceExisting ? "Replace" : "Keep"} ${session.targets[id]!.path}',
+                          )
+                        : detail.isEmpty
+                        ? null
+                        : Text(detail),
                     value: session.selected.contains(id),
                     onChanged: (v) => setState(() {
                       if (v == true) {

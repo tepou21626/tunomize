@@ -17,6 +17,8 @@ void main() {
         ),
       ),
     );
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     for (final label in ['Home', 'Collection', 'Playlists', 'Queue']) {
       await tester.tap(find.text(label));
     }

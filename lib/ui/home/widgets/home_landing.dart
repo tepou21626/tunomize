@@ -11,6 +11,7 @@ import 'package:tunomize/ui/core/hover_title.dart';
 import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'dart:math' as math;
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'dart:typed_data';
 import 'package:tunomize/ui/core/album_accent.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
@@ -157,7 +158,10 @@ class _HomeLandingState extends State<HomeLanding> {
       int page, {
       String? genreName,
     }) => Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      padding: const EdgeInsets.only(
+        top: UiMetrics.sectionGap,
+        bottom: UiMetrics.gap,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -328,8 +332,13 @@ class _HomeLandingState extends State<HomeLanding> {
           if (counts.containsKey(t.path) || model.isLiked(t)) t.artist,
       };
       mixes['On repeat'] = repeated.take(12).toList();
+      final onRepeat = mixes['On repeat']!.map((t) => t.path).toSet();
+      final familiar = songs.where((t) => artists.contains(t.artist));
+      final alternatives = familiar.where((t) => !onRepeat.contains(t.path));
       mixes['Made for you'] = queue(
-        songs.where((t) => artists.contains(t.artist)),
+        order.contains('On repeat') && alternatives.isNotEmpty
+            ? alternatives
+            : familiar,
       );
       if (order.contains('Forgotten favorites') ||
           order.contains('Rediscover an album')) {
@@ -599,7 +608,12 @@ class _HomeLandingState extends State<HomeLanding> {
     };
     return SectionReveal(
       builder: (reveal) => ListView(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+        padding: const EdgeInsets.fromLTRB(
+          UiMetrics.inset,
+          UiMetrics.gap,
+          UiMetrics.inset,
+          28,
+        ),
         children: [
           for (final (i, key)
               in (order ?? blocks.keys).where(blocks.containsKey).indexed)
@@ -640,15 +654,15 @@ class _ShelfCard extends StatelessWidget {
   final Widget artwork;
   final VoidCallback onTap;
   static double height(BuildContext context) =>
-      160 + MediaQuery.textScalerOf(context).scale(40);
+      160 + MediaQuery.textScalerOf(context).scale(44);
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
       width: 144,
       child: Material(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        color: theme.colorScheme.surfaceContainerLow.withValues(alpha: .65),
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           mouseCursor: windowsClickCursor,
@@ -1001,12 +1015,7 @@ class _Spotlight extends StatelessWidget {
                                         : Image.memory(
                                             cover,
                                             key: ObjectKey(cover),
-                                            cacheWidth:
-                                                (side *
-                                                        MediaQuery.devicePixelRatioOf(
-                                                          context,
-                                                        ))
-                                                    .ceil(),
+                                            filterQuality: FilterQuality.high,
                                             width: side,
                                             height: side,
                                             fit: BoxFit.cover,

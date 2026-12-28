@@ -13,6 +13,9 @@ typedef Matches = ({
 String _key(String value) =>
     value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
+(String, String) duplicateKey(String title, String artist) =>
+    (_key(title), _key(artist));
+
 /// Never rely on an old scan to decide that a second copy still exists.
 Future<bool> stillMatched(Candidate item, List<Candidate> group, bool exact) =>
     Isolate.run(() async {
@@ -78,7 +81,7 @@ Future<Matches> findDuplicates(List<Track> songs) => Isolate.run(() async {
         hash: hash,
       );
       if (hash != null) (exact[hash] ??= []).add(item);
-      final key = (_key(song.title), _key(song.artist));
+      final key = duplicateKey(song.title, song.artist);
       if (key.$1.isNotEmpty && key.$2.isNotEmpty) {
         (similar[key] ??= []).add(item);
       }

@@ -37,7 +37,7 @@ class SettingsViewModel extends ChangeNotifier {
     await restorePreferences({
       'dark': false,
       'artwork': false,
-      'order': sections,
+      'order': defaultHomeOrder,
       'hidden': 0,
       'palette': 0,
       'fade': -5,
@@ -59,6 +59,7 @@ class SettingsViewModel extends ChangeNotifier {
     'Amber': Color(0xffcf7300),
     'Ocean': Color(0xff1264cf),
   };
+  // These indices are stored in the hidden-section mask and older backups.
   static const sections = [
     'Spotlight',
     'Daily picks',
@@ -75,7 +76,23 @@ class SettingsViewModel extends ChangeNotifier {
     'Forgotten favorites',
     'Rediscover an album',
   ];
-  List<String> homeOrder = sections;
+  static const defaultHomeOrder = [
+    'Spotlight',
+    'Daily picks',
+    'Recently played',
+    'Playlists',
+    'Made for you',
+    'Recently added',
+    'Discover',
+    'Last played playlist',
+    'Favorite artists',
+    'On repeat',
+    'Genre of the day',
+    'Forgotten favorites',
+    'Rediscover an album',
+    'Listening statistics',
+  ];
+  List<String> homeOrder = defaultHomeOrder;
   int _hidden = 0;
   Map<String, Object> backupPreferences() => {
     'dark': isDarkTheme,
@@ -151,10 +168,10 @@ class SettingsViewModel extends ChangeNotifier {
 
   void resetHome() {
     _hidden = 0;
-    homeOrder = sections;
+    homeOrder = defaultHomeOrder;
     notifyListeners();
     _storageService.savePreference('hiddenSections', 0);
-    _storageService.saveHomeOrder(sections);
+    _storageService.saveHomeOrder(defaultHomeOrder);
   }
 
   void reorderHome(int from, int to) {
@@ -234,7 +251,7 @@ class SettingsViewModel extends ChangeNotifier {
     artworkTheme = await _storageService.preference('artworkTheme', 0) == 1;
     homeOrder = {
       ...(await _storageService.homeOrder()).where(sections.contains),
-      ...sections,
+      ...defaultHomeOrder,
     }.toList();
     _hidden = await _storageService.preference('hiddenSections', 0);
     if (visibleHome.isEmpty) _hidden = 0;

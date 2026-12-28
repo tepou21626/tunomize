@@ -42,17 +42,18 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
           popOnHover: isWindows,
           track: track,
           cover: viewModel.selectedAlbumCover.value,
-          size: isWindows ? 80 : 52,
+          size: isWindows ? 88 : 72,
         );
         final artistName = track.artist;
         final albumName = track.album;
         final trackInfo = ListTile(
-          leading: isWindows ? null : artwork,
           title: Align(
             alignment: Alignment.centerLeft,
             child: PlayerSongTitle(
               track,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               onTap: () => editPlayerTrack(context, track),
             ),
           ),
@@ -96,6 +97,16 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Material(
+              color: Colors.transparent,
+              child: Row(
+                children: [
+                  const SizedBox(width: 16),
+                  artwork,
+                  Expanded(child: trackInfo),
+                ],
+              ),
+            ),
             // Slider + duration row
             ValueListenableBuilder(
               valueListenable: viewModel.activeTrackPosition,
@@ -144,6 +155,10 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                           Expanded(
                             child: Slider(
                               value: currentSeconds,
+                              semanticFormatterCallback: (value) =>
+                                  _formatDuration(
+                                    Duration(seconds: value.round()),
+                                  ),
                               max: maxSeconds,
                               // A zero duration means the source has not
                               // loaded, so seeking cannot work yet.
@@ -183,23 +198,48 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
               },
             ),
 
-            Material(
-              color: Colors.transparent,
-              child: isWindows
-                  ? Row(
-                      children: [
-                        const SizedBox(width: 16),
-                        artwork,
-                        Expanded(child: trackInfo),
-                      ],
-                    )
-                  : trackInfo,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Previous',
+                  iconSize: 30,
+                  icon: const Icon(Icons.skip_previous),
+                  onPressed: () {
+                    viewModel.previous();
+                  },
+                ),
+                ValueListenableBuilder(
+                  valueListenable: viewModel.selectedTrackStatus,
+                  builder: (context, status, _) {
+                    return IconButton.filled(
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(60),
+                        iconSize: 36,
+                      ),
+                      tooltip: status == TrackStatus.PLAYING ? 'Pause' : 'Play',
+                      onPressed: viewModel.toggleTrackStatus,
+                      icon: PlaybackIcon(
+                        playing: status == TrackStatus.PLAYING,
+                      ),
+                    );
+                  },
+                ),
+                IconButton(
+                  tooltip: 'Next',
+                  iconSize: 30,
+                  icon: const Icon(Icons.skip_next),
+                  onPressed: () {
+                    viewModel.next();
+                  },
+                ),
+              ],
             ),
+            const SizedBox(height: 12),
             Wrap(
-              spacing: buttonSpacing,
-              runSpacing: buttonSpacing,
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: buttonSpacing,
               children: [
                 Consumer<PlaylistViewModel>(
                   builder: (context, playlists, _) =>
@@ -217,11 +257,6 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                                     playlists.toggleLiked(track);
                                   },
                             icon: LikeIcon(isLiked),
-                            color: isLiked
-                                ? Theme.of(context).colorScheme.error
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
                           );
                         },
                       ),
@@ -237,30 +272,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                         ),
                 ),
                 QueueModes(spacing: buttonSpacing),
-                IconButton(
-                  icon: const Icon(Icons.skip_previous),
-                  onPressed: () {
-                    viewModel.previous();
-                  },
-                ),
-                ValueListenableBuilder(
-                  valueListenable: viewModel.selectedTrackStatus,
-                  builder: (context, status, _) {
-                    return IconButton.filled(
-                      tooltip: status == TrackStatus.PLAYING ? 'Pause' : 'Play',
-                      onPressed: viewModel.toggleTrackStatus,
-                      icon: PlaybackIcon(
-                        playing: status == TrackStatus.PLAYING,
-                      ),
-                    );
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.skip_next),
-                  onPressed: () {
-                    viewModel.next();
-                  },
-                ),
+                const ShuffleChip(),
                 if (Theme.of(context).platform != TargetPlatform.android)
                   ValueListenableBuilder(
                     valueListenable: viewModel.currentVolume,
@@ -269,6 +281,8 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                         width: 140,
                         child: Slider(
                           value: volume,
+                          semanticFormatterCallback: (v) =>
+                              'Volume ${(v * 100).round()}%',
                           min: 0.0,
                           max: 1.0,
                           onChanged: (value) {

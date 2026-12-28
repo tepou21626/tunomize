@@ -333,6 +333,10 @@ void main() {
       expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
       final valid = await tester.runAsync(() => cover(Colors.blue));
       await show(valid!);
+      expect(
+        tester.widget<Image>(find.byType(Image)).image,
+        MemoryImage(valid),
+      );
       for (
         var i = 0;
         i < 100 && tester.widget<RawImage>(find.byType(RawImage)).image == null;
@@ -579,7 +583,10 @@ void main() {
         child: MaterialApp(home: child),
       );
       SharedPreferences.setMockInitialValues({});
+      final artwork = await tester.runAsync(() => cover(Colors.blue));
+      player.selectedAlbumCover.value = artwork!;
       await tester.pumpWidget(app(const ListeningScreen()));
+      expect(find.image(MemoryImage(artwork)), findsOneWidget);
       expect(find.byTooltip('Synced lyrics'), findsOneWidget);
       await tester.tap(find.byTooltip('Equalizer'));
       await tester.pumpAndSettle();
@@ -611,6 +618,7 @@ void main() {
         app(ListeningScreen(onRestore: () {}, onPin: () => pinned = true)),
       );
       await tester.pumpAndSettle();
+      expect(find.image(MemoryImage(artwork)), findsOneWidget);
       await tester.tap(find.byTooltip('Always on top'));
       expect(pinned, isTrue);
       expect(find.byTooltip('Pause'), findsOneWidget);
@@ -794,6 +802,61 @@ void main() {
     expect(opens, 2);
   });
 
+  testWidgets('expanded controls stay grouped across widths and text scales', (
+    tester,
+  ) async {
+    final player = _Player();
+    player.selectedTrack.value = Track(
+      title: 'Long song title for narrow devices',
+      artist: 'An artist with a long name',
+      path: 'sample',
+      duration: const Duration(minutes: 4),
+    );
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final width in [320.0, 360.0, 768.0, 1280.0]) {
+      tester.view.physicalSize = Size(width, 720);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<PlaybackRepository>.value(value: _Playback()),
+            ChangeNotifierProvider<PlayerViewModel>.value(value: player),
+            ChangeNotifierProvider<PlaylistViewModel>.value(value: _Lists()),
+          ],
+          child: MaterialApp(
+            theme: ThemeData(
+              platform: width < 700
+                  ? TargetPlatform.android
+                  : TargetPlatform.windows,
+            ),
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(width == 320 ? 2 : 1),
+                  disableAnimations: true,
+                ),
+                child: Scaffold(
+                  body: PlayerScreen(
+                    isExpanded: true,
+                    onToggleExpanded: () {},
+                    onOpenPlayer: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final center = tester.getCenter(find.byTooltip('Play'));
+      expect(center.dx, closeTo(width / 2, 1));
+      for (final label in ['Previous', 'Next']) {
+        expect(tester.getCenter(find.byTooltip(label)).dy, center.dy);
+      }
+      expect(find.text('Smart Shuffle'), findsOneWidget);
+    }
+  });
   testWidgets('collapsed player grows on hover and still expands on tap', (
     tester,
   ) async {

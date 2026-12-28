@@ -18,21 +18,24 @@ class CollectionScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           toolbarHeight: 0,
-          bottom: const TabBar(
-            padding: EdgeInsets.symmetric(horizontal: 8),
-            indicatorPadding: EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-            splashBorderRadius: BorderRadius.all(Radius.circular(16)),
-            labelPadding: EdgeInsets.symmetric(horizontal: 4),
-            tabs: [
+          bottom: TabBar(
+            isScrollable:
+                MediaQuery.sizeOf(context).width < 360 ||
+                MediaQuery.textScalerOf(context).scale(14) > 16,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            indicatorPadding: const EdgeInsets.symmetric(
+              horizontal: 3,
+              vertical: 4,
+            ),
+            splashBorderRadius: const BorderRadius.all(Radius.circular(16)),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+            tabs: const [
               Tab(icon: Icon(Icons.music_note_rounded), text: 'Songs'),
               Tab(icon: Icon(Icons.person_rounded), text: 'Artists'),
               Tab(icon: Icon(Icons.album_rounded), text: 'Albums'),
               Tab(
                 icon: Icon(Icons.category_rounded),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('Genres & Tags'),
-                ),
+                child: Tooltip(message: 'Genres & Tags', child: Text('Genres')),
               ),
             ],
           ),

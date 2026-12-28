@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
 import 'package:tunomize/ui/core/section_title.dart';
@@ -33,10 +34,8 @@ class PlaylistsScreen extends StatelessWidget {
   Widget build(BuildContext context) => Consumer<PlaylistViewModel>(
     builder: (context, vm, _) {
       final playlists = vm.playlists;
-      if (playlists.any((p) => p.rule != null)) {
-        // Metadata edits and scan batches can change the matching songs.
-        context.watch<CollectionViewModel>();
-      }
+      // A rescan can change which saved paths resolve, even for manual playlists.
+      context.watch<CollectionViewModel?>();
       final systemPlaylists = playlists
           .where((playlist) => playlist.isSystemPlaylist)
           .toList();
@@ -178,6 +177,12 @@ class _Overview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final library = context.read<CollectionViewModel?>();
+    // Share one lookup across cards instead of indexing the library per playlist.
+    final available = library?.tracks.map((track) => track.path).toSet();
+    int count(Playlist list) => available == null
+        ? context.read<PlaylistViewModel>().tracksFor(list).length
+        : list.trackPaths.where(available.contains).length;
     return SectionReveal.list(
       padding: const EdgeInsets.all(18),
       children: [
@@ -189,7 +194,12 @@ class _Overview extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         for (var i = 0; i < systemPlaylists.length; i++)
-          _playlistCard(context, systemPlaylists[i], i + 1),
+          _playlistCard(
+            context,
+            systemPlaylists[i],
+            i + 1,
+            count(systemPlaylists[i]),
+          ),
         const SizedBox(height: 20),
         SectionTitle(
           'Your playlists',
@@ -203,6 +213,7 @@ class _Overview extends StatelessWidget {
             context,
             userPlaylists[i],
             systemPlaylists.length + i + 1,
+            count(userPlaylists[i]),
           ),
         if (userPlaylists.isNotEmpty) const SizedBox(height: 12),
         OutlinedButton.icon(
@@ -224,6 +235,7 @@ class _Overview extends StatelessWidget {
     BuildContext context,
     Playlist playlist,
     int tabIndex,
+    int songCount,
   ) => DesktopHover.item(
     child: Card(
       clipBehavior: Clip.antiAlias,
@@ -238,7 +250,7 @@ class _Overview extends StatelessWidget {
           color: Theme.of(context).colorScheme.primary,
         ),
         subtitle: HoverText(
-          '${playlist.rule == null ? "" : "Smart · "}${playlist.trackPaths.length} tracks',
+          '${playlist.rule == null ? "" : "Smart · "}$songCount ${songCount == 1 ? "song" : "songs"}',
         ),
         onTap: () => DefaultTabController.of(context).animateTo(tabIndex),
       ),
@@ -285,15 +297,16 @@ class _PlaylistPageState extends State<_PlaylistPage>
         key: ValueKey(track.path),
         child: DesktopHover.item(
           child: Card(
-            margin: const EdgeInsets.symmetric(vertical: 5),
+            elevation: 0,
+            margin: const EdgeInsets.symmetric(vertical: 3),
             color: theme.colorScheme.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(UiMetrics.rowRadius),
             ),
 
             child: InkWell(
               hoverDuration: hoverDuration(context),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(UiMetrics.rowRadius),
               mouseCursor: windowsClickCursor,
               onTap: play,
               child: SongRowContent(
@@ -316,14 +329,7 @@ class _PlaylistPageState extends State<_PlaylistPage>
                     IconButton(
                       tooltip: vm.isLiked(track) ? 'Unlike song' : 'Like song',
                       onPressed: () => vm.toggleLiked(track),
-                      icon: Icon(
-                        vm.isLiked(track)
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: vm.isLiked(track)
-                            ? Theme.of(context).colorScheme.error
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                      icon: LikeIcon(vm.isLiked(track)),
                     ),
                     if (!playlist.isSystemPlaylist && playlist.rule == null)
                       IconButton(
@@ -340,9 +346,7 @@ class _PlaylistPageState extends State<_PlaylistPage>
       );
     }
 
-    final extent =
-        92.0 +
-        (MediaQuery.textScalerOf(context).scale(16) - 16).clamp(0, 100) * 2.5;
+    final extent = UiMetrics.songExtent(context);
     final toolbar = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(

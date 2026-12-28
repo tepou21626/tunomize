@@ -1,3 +1,5 @@
+import 'package:tunomize/ui/core/track_artwork_widget.dart';
+import 'package:tunomize/ui/collection/view_model/collection_view_model.dart';
 import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'package:tunomize/domain/smart_shuffle.dart';
@@ -41,6 +43,9 @@ Future<void> _chooseShuffle(
               ),
               selected:
                   player.shuffle.value && player.shuffleMode.value == mode,
+              trailing: player.shuffle.value && player.shuffleMode.value == mode
+                  ? const Icon(Icons.check_rounded)
+                  : null,
               title: Text(mode.label),
               subtitle: Text(mode.description),
               onTap: () => Navigator.pop(context, mode),
@@ -61,7 +66,7 @@ class ShuffleChip extends StatelessWidget {
       listenable: Listenable.merge([player.shuffle, player.shuffleMode]),
       builder: (_, _) => ActionChip(
         mouseCursor: SystemMouseCursors.click,
-        avatar: const Icon(Icons.shuffle, size: 18),
+        avatar: const Icon(Icons.expand_more_rounded, size: 18),
         label: Text(
           player.shuffle.value
               ? player.shuffleMode.value.label
@@ -127,6 +132,8 @@ class _QueueState extends State<QueueScreen> {
       builder: (context, _) {
         final tracks = player.queue;
         final current = player.currentIndex.value;
+        final showArt = context.watch<CollectionViewModel?>() != null;
+        final remaining = tracks.length - (current ?? -1) - 1;
         final offset = hideHistory ? current ?? 0 : 0;
         final minutes = tracks
             .skip((current ?? -1) + 1)
@@ -231,7 +238,7 @@ class _QueueState extends State<QueueScreen> {
                         onPressed: () => addTracksToPlaylist(context, tracks),
                       ),
                     Text(
-                      'Up next · ${minutes ~/ 60}h ${minutes % 60}m',
+                      'Up next · $remaining · ${minutes ~/ 60}h ${minutes % 60}m',
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                   ],
@@ -284,13 +291,35 @@ class _QueueState extends State<QueueScreen> {
                                 onDismissed: (_) => remove(index),
                                 child: ListTile(
                                   selected: index == current,
-                                  leading: ReorderableDragStartListener(
-                                    index: row,
-                                    child: const SizedBox(
-                                      width: 36,
-                                      height: 48,
-                                      child: Icon(Icons.drag_handle),
-                                    ),
+                                  selectedTileColor: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer
+                                      .withValues(alpha: .48),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                  horizontalTitleGap: 8,
+                                  leading: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ReorderableDragStartListener(
+                                        index: row,
+                                        child: const SizedBox(
+                                          width: 36,
+                                          height: 48,
+                                          child: Icon(Icons.drag_handle),
+                                        ),
+                                      ),
+                                      if (showArt &&
+                                          MediaQuery.sizeOf(context).width >=
+                                              360)
+                                        TrackArtworkWidget(
+                                          key: ValueKey(track.path),
+                                          track: track,
+                                          colorIndex: index,
+                                          size: 40,
+                                        ),
+                                    ],
                                   ),
                                   title: Text(
                                     track.title,

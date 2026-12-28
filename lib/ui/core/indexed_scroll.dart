@@ -91,12 +91,14 @@ class _IndexedScrollState extends State<IndexedScroll> {
               },
               child: RawScrollbar(
                 mouseCursor: windowsClickCursor,
-                thumbColor: Theme.of(context).colorScheme.primary,
+                thumbColor: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withValues(alpha: .38),
                 minThumbLength: 36,
                 controller: controller,
                 thumbVisibility: true,
                 interactive: true,
-                thickness: 9,
+                thickness: 5,
                 radius: const Radius.circular(8),
                 child: widget.builder(controller),
               ),

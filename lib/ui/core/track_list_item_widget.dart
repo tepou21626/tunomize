@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'playback_motion.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'song_row_content.dart';
@@ -91,22 +92,23 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
             onEnter: (_) => setState(() => _isHovering = true),
             onExit: (_) => setState(() => _isHovering = false),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
+              padding: const EdgeInsets.symmetric(vertical: 3),
               child: HoverPop(
                 active: _isHovering,
                 child: Material(
                   color: colors.surface,
                   animationDuration: hoverDuration(context),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(UiMetrics.rowRadius),
                   ),
-                  elevation: highlighted ? 3 : 1,
+                  elevation: highlighted ? 1 : 0,
                   shadowColor: const Color(0x0C30215F),
                   child: InkWell(
                     hoverDuration: hoverDuration(context),
-                    hoverColor: desktop ? null : colors.primaryContainer,
+                    focusColor: colors.primary.withValues(alpha: .18),
+                    hoverColor: colors.onSurface.withValues(alpha: .06),
                     mouseCursor: windowsClickCursor,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(UiMetrics.rowRadius),
                     onTap:
                         widget.onPlay ??
                         () => viewModel.selectTrack(

@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'package:tunomize/ui/core/current_track_highlight.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
@@ -34,17 +35,17 @@ class SongRowContent extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final row = Container(
-      constraints: const BoxConstraints(minHeight: 82),
-      padding: const EdgeInsetsDirectional.only(start: 7, end: 14),
+      constraints: BoxConstraints(minHeight: UiMetrics.artwork + 10),
+      padding: const EdgeInsetsDirectional.only(start: 7, end: 6),
       child: Row(
         children: [
           leading ??
               Icon(
                 Icons.music_note_rounded,
-                size: 68,
+                size: UiMetrics.artwork,
                 color: theme.colorScheme.primary,
               ),
-          const SizedBox(width: 10),
+          const SizedBox(width: UiMetrics.gap),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -172,9 +173,9 @@ class SongMetadata extends StatelessWidget {
     }
     return Row(
       children: [
-        Flexible(child: link(artist, 1, track.artist)),
+        Flexible(flex: showYear ? 3 : 2, child: link(artist, 1, track.artist)),
         Text(' \u00b7 ', style: style),
-        Flexible(child: link(album, 2, album)),
+        Flexible(flex: 2, child: link(album, 2, album)),
       ],
     );
   }

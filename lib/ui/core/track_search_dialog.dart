@@ -27,8 +27,12 @@ class TrackSearchDialog extends StatefulWidget {
     this.excludedPaths = const {},
     this.selectOnly = false,
     this.playOnSelect = false,
+    this.openCollection,
+    this.openPlaylist,
   });
   final bool selectOnly, playOnSelect;
+  final void Function(int, String)? openCollection;
+  final ValueChanged<int>? openPlaylist;
 
   final Set<String> excludedPaths;
 
@@ -45,6 +49,7 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
   final Set<_TrackSearchField> _selectedFields = {
     _TrackSearchField.title,
     _TrackSearchField.artist,
+    _TrackSearchField.album,
   };
 
   @override
@@ -100,6 +105,77 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
             if (aStarts != bStarts) return aStarts ? -1 : 1;
             return sortKey(a.title).compareTo(sortKey(b.title));
           });
+    void remember() {
+      if (query.isEmpty || Option.private.enabled) return;
+      recent
+        ..remove(query)
+        ..insert(0, query);
+      if (recent.length > 6) recent.removeLast();
+    }
+
+    void select(Track track) {
+      remember();
+      Navigator.pop(context, track);
+    }
+
+    final groups = <String, List<(String, VoidCallback)>>{};
+    if (widget.playOnSelect &&
+        query.isNotEmpty &&
+        !favorites &&
+        format == null) {
+      bool matches(String name) => name.toLowerCase().contains(query);
+      if (widget.openCollection != null) {
+        if (_selectedFields.contains(_TrackSearchField.artist)) {
+          groups['Artists'] = [
+            for (final name in collection.artistNames.where(matches))
+              (name, () => widget.openCollection!(1, name)),
+          ];
+        }
+        if (_selectedFields.contains(_TrackSearchField.album)) {
+          groups['Albums'] = [
+            for (final name in collection.albumNames.where(matches))
+              (name, () => widget.openCollection!(2, name)),
+          ];
+        }
+      }
+      if (widget.openPlaylist != null && playlists != null) {
+        groups['Playlists'] = [
+          for (final list in playlists.playlists)
+            if (matches(list.name))
+              (list.name, () => widget.openPlaylist!(list.id)),
+        ];
+      }
+      groups.removeWhere((_, items) => items.isEmpty);
+    }
+    Widget matchText(String text) {
+      final start = text.toLowerCase().indexOf(query);
+      final end = start + query.length;
+      if (query.isEmpty ||
+          start < 0 ||
+          end > text.length ||
+          text.substring(start, end).toLowerCase() != query) {
+        return HoverText(text, maxLines: 1, overflow: TextOverflow.ellipsis);
+      }
+      return Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: text.substring(0, start)),
+            TextSpan(
+              text: text.substring(start, end),
+              style: TextStyle(
+                color: colors.onPrimaryContainer,
+                backgroundColor: colors.primaryContainer,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            TextSpan(text: text.substring(end)),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
+
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
       clipBehavior: Clip.antiAlias,
@@ -137,6 +213,12 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: _queryController,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) {
+                        if (query.isNotEmpty && suggestions.isNotEmpty) {
+                          select(suggestions.first);
+                        }
+                      },
                       autofocus: true,
                       decoration: InputDecoration(
                         hintText: 'Search your library',
@@ -234,18 +316,82 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                 ),
               ),
             ),
-            if (suggestions.isEmpty)
+            for (final group in groups.entries)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          group.key,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      SizedBox(
+                        height: 40 + MediaQuery.textScalerOf(context).scale(16),
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: group.value.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) {
+                            final (name, open) = group.value[i];
+                            return Center(
+                              child: ActionChip(
+                                label: matchText(name),
+                                onPressed: () {
+                                  remember();
+                                  Navigator.pop(context);
+                                  open();
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (groups.isNotEmpty && suggestions.isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text('Songs', style: theme.textTheme.titleSmall),
+                ),
+              ),
+            if (suggestions.isEmpty && groups.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
-                  child: Text(
-                    collection.isInitialized
-                        ? 'No matching songs found.'
-                        : 'Loading your music library...',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
+                  child: collection.isInitialized
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('No matching songs found.'),
+                            TextButton(
+                              onPressed: () => setState(() {
+                                _queryController.clear();
+                                favorites = false;
+                                format = null;
+                                _selectedFields
+                                  ..clear()
+                                  ..addAll([
+                                    _TrackSearchField.title,
+                                    _TrackSearchField.artist,
+                                    _TrackSearchField.album,
+                                  ]);
+                              }),
+                              child: const Text('Clear filters'),
+                            ),
+                          ],
+                        )
+                      : const Text('Loading your music library...'),
                 ),
               )
             else
@@ -278,16 +424,8 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                               track: track,
                               colorIndex: index,
                             ),
-                            title: HoverText(
-                              track.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: HoverText(
-                              details,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            title: matchText(track.title),
+                            subtitle: matchText(details),
                             trailing: Icon(
                               widget.playOnSelect
                                   ? Icons.play_arrow_rounded
@@ -296,15 +434,7 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                                   : Icons.add_circle_outline_rounded,
                               color: colors.primary,
                             ),
-                            onTap: () {
-                              if (query.isNotEmpty && !Option.private.enabled) {
-                                recent
-                                  ..remove(query)
-                                  ..insert(0, query);
-                                if (recent.length > 6) recent.removeLast();
-                              }
-                              Navigator.pop(context, track);
-                            },
+                            onTap: () => select(track),
                           ),
                         ),
                       ),

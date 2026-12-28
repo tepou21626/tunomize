@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'ui_metrics.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import '../collection/view_model/collection_view_model.dart';
@@ -189,9 +190,11 @@ class SelectableTrack extends StatelessWidget {
                         color: checked
                             ? Theme.of(
                                 context,
-                              ).colorScheme.primary.withValues(alpha: .14)
+                              ).colorScheme.secondary.withValues(alpha: .18)
                             : null,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(
+                          UiMetrics.rowRadius,
+                        ),
                       ),
                       child: CircleAvatar(
                         radius: 18,

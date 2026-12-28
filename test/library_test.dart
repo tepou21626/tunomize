@@ -1,5 +1,6 @@
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/ui/core/current_track_highlight.dart';
+import 'package:tunomize/ui/core/track_search_dialog.dart';
 import 'package:tunomize/domain/models/playlist.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
@@ -20,6 +21,12 @@ import 'package:tunomize/ui/library_tools/batch_editor.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
+  @override
+  bool get isInitialized => true;
+  @override
+  List<String> get artistNames => ['Avery Lane'];
+  @override
+  List<String> get albumNames => ['Low Tide'];
   @override
   final tracks = [
     for (final (i, title) in [
@@ -88,11 +95,50 @@ class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
 
 class _Playback extends Fake implements PlaybackRepository {
   @override
+  final status = ValueNotifier(TrackStatus.PAUSED);
+  @override
   final currentTrack = ValueNotifier<Track?>(null);
 }
 
 void main() {
-  testWidgets('highlight follows current path without requiring playback', (
+  testWidgets('global search clears filters and opens matching albums', (
+    tester,
+  ) async {
+    int? tab;
+    String? result;
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CollectionViewModel>.value(value: _Library()),
+          ChangeNotifierProvider<PlaylistViewModel>.value(value: _Lists()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: TrackSearchDialog(
+              playOnSelect: true,
+              openCollection: (i, name) {
+                tab = i;
+                result = name;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'missing');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'tide');
+    await tester.pumpAndSettle();
+    expect(find.text('Albums'), findsOneWidget);
+    await tester.ensureVisible(find.text('Low Tide'));
+    await tester.tap(find.text('Low Tide'));
+    await tester.pumpAndSettle();
+    expect(tab, 2);
+    expect(result, 'Low Tide');
+  });
+  testWidgets('highlight follows current path and announces playback', (
     tester,
   ) async {
     final playback = _Playback();
@@ -113,29 +159,35 @@ void main() {
         ),
       ),
     );
-    final outlined = find.byWidgetPredicate(
+    final highlighted = find.byWidgetPredicate(
       (w) =>
           w is DecoratedBox &&
           w.position == DecorationPosition.foreground &&
-          (w.decoration as BoxDecoration).border != null,
+          (w.decoration as BoxDecoration).color != null &&
+          (w.decoration as BoxDecoration).border == null,
     );
-    expect(outlined, findsNothing);
+    expect(highlighted, findsNothing);
     for (final track in tracks.take(2)) {
       playback.currentTrack.value = track.clone();
       await tester.pump();
-      expect(outlined, findsOneWidget);
+      expect(highlighted, findsOneWidget);
+      expect(find.bySemanticsLabel('Current track, paused'), findsOneWidget);
+      playback.status.value = TrackStatus.PLAYING;
+      await tester.pump();
+      expect(find.bySemanticsLabel('Now playing'), findsOneWidget);
+      playback.status.value = TrackStatus.PAUSED;
       expect(
-        find.descendant(of: outlined, matching: find.byType(Material)),
+        find.descendant(of: highlighted, matching: find.byType(Material)),
         findsWidgets,
       );
       expect(
-        find.descendant(of: outlined, matching: find.text(track.title)),
+        find.descendant(of: highlighted, matching: find.text(track.title)),
         findsOneWidget,
       );
     }
     playback.currentTrack.value = null;
     await tester.pump();
-    expect(outlined, findsNothing);
+    expect(highlighted, findsNothing);
   });
   testWidgets('add both selected songs to existing or new playlist', (
     tester,
@@ -395,7 +447,13 @@ void main() {
                       as RenderRepaintBoundary)
                   .toImage(pixelRatio: 2);
           final data = await image.toByteData(format: ui.ImageByteFormat.png);
-          await File('docs/$name.png').writeAsBytes(data!.buffer.asUint8List());
+          const directory = String.fromEnvironment(
+            'CAPTURE_DIR',
+            defaultValue: 'docs',
+          );
+          await File(
+            '$directory/$name.png',
+          ).writeAsBytes(data!.buffer.asUint8List());
           image.dispose();
         });
       }
@@ -407,7 +465,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tapAt(tester.getCenter(find.text('Year')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('2018'), findsOneWidget);
+    expect(find.textContaining('2018 · The Inlets'), findsOneWidget);
     await shot('songs');
     await tester.tap(find.text('Year'));
     await tester.pumpAndSettle();

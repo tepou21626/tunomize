@@ -14,6 +14,11 @@ import 'package:tunomize/ui/playlists/widgets/playlists_screen.dart';
 
 class _Library extends Fake with ChangeNotifier implements CollectionViewModel {
   _Library(this.bytes);
+  void clearTracks() {
+    tracks.clear();
+    notifyListeners();
+  }
+
   final Uint8List bytes;
   @override
   final tracks = [
@@ -51,6 +56,40 @@ class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
 }
 
 void main() {
+  testWidgets(
+    'playlist counts exclude missing files and refresh after a rescan',
+    (tester) async {
+      final library = _Library(Uint8List(0));
+      final lists = _Lists();
+      lists.playlists[1] = const Playlist(
+        id: 2,
+        name: 'Drive',
+        trackPaths: ['road', 'missing'],
+      );
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<CollectionViewModel>.value(value: library),
+            ChangeNotifierProvider<PlaylistViewModel>.value(value: lists),
+          ],
+          child: const MaterialApp(home: Scaffold(body: PlaylistsScreen())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final card = find.widgetWithText(ListTile, 'Drive');
+      expect(
+        find.descendant(of: card, matching: find.text('1 song')),
+        findsOneWidget,
+      );
+      library.clearTracks();
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: card, matching: find.text('0 songs')),
+        findsOneWidget,
+      );
+      expect(lists.playlists[1].trackPaths, ['road', 'missing']);
+    },
+  );
   for (final id in [1, 2]) {
     testWidgets('playlist $id uses the detail header and returns to overview', (
       tester,

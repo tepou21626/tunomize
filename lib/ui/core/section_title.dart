@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A common heading for sections that sit over the music background.
@@ -38,7 +39,12 @@ class SectionTitle extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Flexible(child: Text(title, style: theme.textTheme.titleLarge)),
+          Flexible(
+            child: Text(
+              title,
+              style: theme.textTheme.titleLarge?.merge(UiMetrics.heading),
+            ),
+          ),
           if (count != null) ...[
             const SizedBox(width: 10),
             DecoratedBox(

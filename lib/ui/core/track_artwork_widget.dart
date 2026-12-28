@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -37,7 +38,7 @@ class _SongRowArtworkState extends State<SongRowArtwork> {
       child: TrackArtworkWidget(
         track: widget.track,
         colorIndex: widget.colorIndex,
-        size: 68,
+        size: UiMetrics.artwork,
       ),
     ),
   );

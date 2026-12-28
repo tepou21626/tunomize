@@ -1,3 +1,4 @@
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'dart:async';
 import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -333,7 +334,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _search() async {
     final track = await showDialog<Track>(
       context: context,
-      builder: (_) => const TrackSearchDialog(playOnSelect: true),
+      builder: (_) => TrackSearchDialog(
+        playOnSelect: true,
+        openCollection: _openCollection,
+        openPlaylist: _openPlaylist,
+      ),
     );
     if (track == null || !mounted) return;
     final playback = context.read<PlaybackRepository>();
@@ -694,7 +699,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     textTheme: const TextTheme(
       headlineSmall: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.5),
       titleLarge: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.35),
-      titleMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0),
+      titleMedium: UiMetrics.songTitle,
       labelLarge: TextStyle(fontWeight: FontWeight.w600, letterSpacing: .1),
     ),
 
@@ -732,7 +737,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     ),
     sliderTheme: SliderThemeData(
       mouseCursor: cursor,
-      trackHeight: 6,
+      trackHeight: 4,
       inactiveTrackColor: colors.surfaceContainerHighest,
     ),
     dialogTheme: DialogThemeData(
