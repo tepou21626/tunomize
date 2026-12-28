@@ -3,6 +3,7 @@ import 'package:tunomize/data/services/options.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:tunomize/data/services/lyrics_file.dart';
+import 'clips_dialog.dart';
 import 'lyrics_editor.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +33,7 @@ class _LyricsViewState extends State<LyricsView> {
   void initState() {
     super.initState();
     options.addListener(_refresh);
-    widget.player.activeTrackPosition.addListener(sync);
+    widget.player.sourcePosition.addListener(sync);
     load();
   }
 
@@ -41,7 +42,7 @@ class _LyricsViewState extends State<LyricsView> {
     options.removeListener(_refresh);
     awakeLyrics.remove(this);
     syncWake();
-    widget.player.activeTrackPosition.removeListener(sync);
+    widget.player.sourcePosition.removeListener(sync);
     scroll.dispose();
     super.dispose();
   }
@@ -183,7 +184,7 @@ class _LyricsViewState extends State<LyricsView> {
 
   void sync() {
     if (lines == null) return;
-    final next = lyricIndex(lines!, widget.player.activeTrackPosition.value);
+    final next = lyricIndex(lines!, widget.player.sourcePosition.value);
     if (next == active) return;
     setState(() => active = next);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -284,7 +285,9 @@ class _LyricsViewState extends State<LyricsView> {
                 final line = lines![i];
                 return InkWell(
                   mouseCursor: WidgetStateMouseCursor.clickable,
-                  onTap: () => widget.player.seekTo(
+                  onLongPress: () =>
+                      clipLyrics(context, widget.path, lines!, i),
+                  onTap: () => widget.player.seekSource(
                     line.time.isNegative ? Duration.zero : line.time,
                   ),
                   child: Center(

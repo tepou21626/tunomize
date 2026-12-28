@@ -25,20 +25,56 @@ class PlaybackRepository {
     return i == null || i >= _queue.length ? null : _clips[_queue[i]];
   }
 
-  Future<void> playClips(List<(Track, SongClip)> entries) {
+  int _remaining = 0;
+  (Track, SongClip) Function()? _radio;
+  final _loops = Expando<int>();
+  final rewinds = <String, Map<int, int>>{};
+
+  void continueSong() {
+    if (currentClip == null) return;
+    final track = _queue[currentIndex.value!];
+    _radio = null;
+    _clips[track] = null;
+    loop.value = null;
+    queueChanged.value++;
+    if (!_playWhenReady) play();
+  }
+
+  Track _bounded(Track song, SongClip clip) {
+    if (clip.path != song.path ||
+        clip.start < 0 ||
+        clip.end <= clip.start ||
+        clip.end > song.duration.inMilliseconds) {
+      throw ArgumentError('Invalid clip');
+    }
+    final item = song.clone();
+    _clips[item] = clip;
+    return item;
+  }
+
+  Future<void> enqueueClip(Track song, SongClip clip) =>
+      enqueue(_bounded(song, clip));
+
+  bool _repeatClip() {
+    final clip = currentClip;
+    if (clip == null || _remaining == 0) return false;
+    if (_remaining > 0) _remaining--;
+    seek(Duration(milliseconds: clip.start));
+    return true;
+  }
+
+  Future<void> playClips(
+    List<(Track, SongClip)> entries, {
+    int plays = 1,
+    (Track, SongClip) Function()? radio,
+  }) {
     final songs = <Track>[];
     for (final (song, clip) in entries) {
-      if (clip.path != song.path ||
-          clip.start < 0 ||
-          clip.end <= clip.start ||
-          clip.end > song.duration.inMilliseconds) {
-        throw ArgumentError('Invalid clip');
-      }
-      final item = song.clone();
-      _clips[item] = clip;
+      final item = _bounded(song, clip);
+      _loops[item] = plays - 1;
       songs.add(item);
     }
-    return setQueue(songs, shuffled: false);
+    return setQueue(songs, shuffled: false, radio: radio);
   }
 
   final stopAfter = ValueNotifier<SleepEnd?>(null);
@@ -108,6 +144,8 @@ class PlaybackRepository {
         if (_stopHere) {
           setSleep();
           pause();
+        } else if (_repeatClip()) {
+          return;
         } else if (index! + 1 < _queue.length || repeat.value) {
           nextTrack();
         } else {
@@ -172,6 +210,7 @@ class PlaybackRepository {
           seek(loop.value!.$1);
           return;
         }
+        if (_repeatClip()) return;
         final index = _currentIndex.value;
         if (index != null && (index + 1 < _queue.length || repeat.value)) {
           nextTrack();
@@ -426,7 +465,9 @@ class PlaybackRepository {
     List<Track> tracks, {
     int startIndex = 0,
     bool? shuffled,
+    (Track, SongClip) Function()? radio,
   }) async {
+    _radio = radio;
     if (startIndex < 0 || startIndex >= tracks.length) return;
     final useShuffle = shuffled ?? shuffle.value;
     // Selecting another row in the same list needn't republish every
@@ -454,6 +495,7 @@ class PlaybackRepository {
     if (index < 0 || index >= tracks.length) return;
     pause();
     setSleep();
+    _radio = null;
     _queue
       ..clear()
       ..addAll(tracks);
@@ -698,6 +740,11 @@ class PlaybackRepository {
     _loading = true;
     _playWhenReady = autoplay;
     final track = _queue[index];
+    _remaining = _loops[track] ?? 0;
+    if (_radio != null && index == _queue.length - 1) {
+      final (song, clip) = _radio!();
+      unawaited(enqueueClip(song, clip));
+    }
     _showTrack(index, Duration.zero, Duration.zero);
     try {
       final clip = _clips[track];
@@ -706,9 +753,16 @@ class PlaybackRepository {
         await _musicPlayerService.pause();
         if (selection != _selection) return;
       }
-      await _musicPlayerService.selectTrack(track);
+      final duration = await _musicPlayerService.selectTrack(track);
       if (selection != _selection) return;
       if (clip != null) {
+        // The duration stream may not emit when switching ranges in one file.
+        if (_activeTrackDuration.value == Duration.zero) {
+          _activeTrackDuration.value =
+              duration != null && duration > Duration.zero
+              ? duration
+              : track.duration;
+        }
         final start = Duration(milliseconds: clip.start);
         await _musicPlayerService.adjustPosition(start);
         if (selection != _selection) return;
@@ -838,6 +892,14 @@ class PlaybackRepository {
       position = Duration(
         milliseconds: position.inMilliseconds.clamp(clip.start, clip.end),
       );
+    }
+    final path = currentTrack.value?.path;
+    if (path != null &&
+        clip == null &&
+        loop.value == null &&
+        (_activeTrackPosition.value - position).inSeconds >= 3) {
+      final counts = rewinds.putIfAbsent(path, () => {});
+      counts.update(position.inSeconds ~/ 5, (n) => n + 1, ifAbsent: () => 1);
     }
     _musicPlayerService.adjustPosition(position);
     _activeTrackPosition.value = position;

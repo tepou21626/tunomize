@@ -1,3 +1,6 @@
+import 'package:provider/provider.dart';
+import 'package:tunomize/ui/core/overflow_label.dart';
+import '../player_view_model.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/album_accent.dart';
 import 'package:tunomize/ui/core/player_hover.dart';
@@ -111,6 +114,36 @@ class _TrackCoverButtonState extends State<TrackCoverButton> {
         child: CoverPop(hovered: hovered, child: widget.child),
       ),
     );
+  }
+}
+
+class PlayerSongTitle extends StatelessWidget {
+  const PlayerSongTitle(this.track, {super.key, this.style, this.onTap});
+
+  final Track track;
+  final TextStyle? style;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final clip = context.select<PlayerViewModel, bool>(
+      (player) => player.isClip,
+    );
+    if (!clip && onTap == null) {
+      return OverflowLabel(
+        track.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
+    final link = PlayerLink(
+      track.title,
+      style: style,
+      popOnHover: Theme.of(context).platform == TargetPlatform.windows,
+      onTap: clip ? context.read<PlayerViewModel>().continueSong : onTap,
+    );
+    return clip ? Tooltip(message: 'Continue full song', child: link) : link;
   }
 }
 

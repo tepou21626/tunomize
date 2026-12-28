@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/track_search_dialog.dart';
@@ -613,6 +614,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 if (_selectedIndex == 5) 5: const StudioTabs(),
                                 if (_selectedIndex == 6)
                                   6: const LibraryTools(),
+                                if (_selectedIndex == 7) 7: const ClipsScreen(),
                               },
                             ),
                           ),
@@ -676,12 +678,14 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       surfaceContainer: const Color(0xff101010),
     );
   }
-  final cursor = windowsClickCursor;
+  const cursor = WidgetStateMouseCursor.clickable;
   final motion = ButtonStyle(
     mouseCursor: cursor,
     foregroundBuilder: _pressMotion,
   );
-  final hover = cursor == null ? null : colors.primary.withValues(alpha: .11);
+  final hover = windowsClickCursor == null
+      ? null
+      : colors.primary.withValues(alpha: .11);
   return ThemeData(
     colorScheme: colors,
     visualDensity: VisualDensity(vertical: (Option.density.value - 1) * 1.5),

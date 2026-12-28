@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:tunomize/ui/core/dialog_heading.dart';
 import 'package:tunomize/data/services/artwork_search.dart';
 
 typedef ArtworkLookup = Future<Uint8List?> Function(ArtworkSearch service);
@@ -66,12 +67,14 @@ class _OnlineArtworkDialogState extends State<OnlineArtworkDialog> {
       final bytes = snapshot.data;
       final error = snapshot.error;
       return AlertDialog(
-        title: Text(
-          loading
-              ? 'Searching online...'
-              : bytes != null
-              ? 'Artwork preview'
-              : 'Search online',
+        title: DialogHeading(
+          Text(
+            loading
+                ? 'Searching online...'
+                : bytes != null
+                ? 'Artwork preview'
+                : 'Search online',
+          ),
         ),
         content: loading
             ? const Center(heightFactor: 1, child: CircularProgressIndicator())
@@ -94,10 +97,11 @@ class _OnlineArtworkDialogState extends State<OnlineArtworkDialog> {
                     : 'No matching artwork found.',
               ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(loading || bytes != null ? 'Cancel' : 'Close'),
-          ),
+          if (loading || bytes != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
           if (bytes != null)
             FilledButton(
               onPressed: () => Navigator.pop(context, bytes),

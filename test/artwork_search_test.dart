@@ -101,7 +101,7 @@ void main() {
         ),
       ),
     );
-    for (final action in ['Cancel', 'Use artwork']) {
+    for (final action in ['Cancel', 'Close', 'Use artwork']) {
       await tester.tap(find.text('Find'));
       await tester.pump();
       // Native image decoding runs outside the fake widget clock.
@@ -118,9 +118,11 @@ void main() {
       expect(find.text("Use artwork"), findsOneWidget);
       await tester.pumpAndSettle();
       expect(result, isNull);
-      await tester.tap(find.text(action));
+      await tester.tap(
+        action == 'Close' ? find.byTooltip(action) : find.text(action),
+      );
       await tester.pumpAndSettle();
-      expect(result, action == 'Cancel' ? isNull : equals(image));
+      expect(result, action == 'Use artwork' ? equals(image) : isNull);
     }
   });
 }

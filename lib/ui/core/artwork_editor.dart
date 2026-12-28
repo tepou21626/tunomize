@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tunomize/ui/core/dialog_heading.dart';
 import 'artwork_picker.dart';
 import 'online_artwork_dialog.dart';
 import 'player_hover.dart';
@@ -40,7 +41,7 @@ class _ArtworkEditorState extends State<ArtworkEditor> {
     final source = await showDialog<_Source>(
       context: context,
       builder: (c) => SimpleDialog(
-        title: const Text('Edit artwork'),
+        title: const DialogHeading(Text('Edit artwork')),
         children: [
           ListTile(
             onTap: () => Navigator.pop(c, _Source.file),

@@ -172,7 +172,8 @@ class PlayerScreen extends StatelessWidget {
                                         ),
                                       ),
                                     IconButton(
-                                      tooltip: 'Liked Clips',
+                                      tooltip: 'Clip editor',
+                                      onLongPress: () => instantClip(context),
                                       icon: const Icon(Icons.content_cut),
                                       onPressed: () => showClips(context),
                                     ),
@@ -317,9 +318,8 @@ class _CollapsedPlayerBar extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          PlayerLink(
-                            track.title,
-                            popOnHover: isWindows,
+                          PlayerSongTitle(
+                            track,
                             onTap: isWindows
                                 ? () => editPlayerTrack(context, track)
                                 : onExpand,
@@ -411,30 +411,34 @@ class _CollapsedSeekBarState extends State<_CollapsedSeekBar> {
             : _preview ?? (position / end).clamp(0.0, 1.0);
         final windows = Theme.of(context).platform == TargetPlatform.windows;
         final elapsed = _time((progress * end).round());
-        final slider = SizedBox(
-          height: 24,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              showValueIndicator: windows ? ShowValueIndicator.onDrag : null,
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-            ),
-            child: Slider(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              value: progress,
-              label: windows ? elapsed : null,
-              onChanged: end <= 0
-                  ? null
-                  : (value) => setState(() => _preview = value),
-              onChangeEnd: end <= 0
-                  ? null
-                  : (value) {
-                      setState(() => _preview = null);
-                      player.seekTo(
-                        Duration(milliseconds: (value * end).round()),
-                      );
-                    },
+        final slider = ClipMarkers(
+          path: player.selectedTrack.value?.path,
+          total: end,
+          child: SizedBox(
+            height: 24,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                showValueIndicator: windows ? ShowValueIndicator.onDrag : null,
+                trackHeight: 3,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+              ),
+              child: Slider(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                value: progress,
+                label: windows ? elapsed : null,
+                onChanged: end <= 0
+                    ? null
+                    : (value) => setState(() => _preview = value),
+                onChangeEnd: end <= 0
+                    ? null
+                    : (value) {
+                        setState(() => _preview = null);
+                        player.seekTo(
+                          Duration(milliseconds: (value * end).round()),
+                        );
+                      },
+              ),
             ),
           ),
         );

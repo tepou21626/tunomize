@@ -11,6 +11,7 @@ import 'package:tunomize/ui/core/hover_text.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tunomize/ui/core/dialog_heading.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/playlist.dart';
 import 'package:tunomize/domain/models/track.dart';
@@ -524,7 +525,7 @@ Future<bool> addTracksToPlaylist(
       : await showDialog<int>(
           context: context,
           builder: (dialogContext) => SimpleDialog(
-            title: const Text('Add to playlist'),
+            title: const DialogHeading(Text('Add to playlist')),
             children: [
               ListTile(
                 onTap: () => Navigator.pop(dialogContext, -1),

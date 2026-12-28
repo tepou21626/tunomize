@@ -50,9 +50,8 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
           leading: isWindows ? null : artwork,
           title: Align(
             alignment: Alignment.centerLeft,
-            child: PlayerLink(
-              track.title,
-              popOnHover: isWindows,
+            child: PlayerSongTitle(
+              track,
               style: Theme.of(context).textTheme.titleMedium,
               onTap: () => editPlayerTrack(context, track),
             ),
@@ -109,7 +108,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                         : 1.0;
 
                     final currentSeconds =
-                        _dragValue ??
+                        _dragValue?.clamp(0.0, maxSeconds) ??
                         (position.inMilliseconds / 1000).clamp(0.0, maxSeconds);
 
                     final previewing = _dragValue != null;

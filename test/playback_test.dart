@@ -1,9 +1,20 @@
+import 'dart:ui' show PointerDeviceKind, Size;
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:tunomize/data/repositories/albums_repository.dart';
 import 'package:tunomize/domain/models/album.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
+import 'package:tunomize/ui/player/widgets/player_screen.dart';
 import 'package:material_ui/material_ui.dart'
-    show MaterialApp, Scaffold, Dismissible, Offset, Icons, SizedBox, InkWell;
+    show
+        MaterialApp,
+        Scaffold,
+        Dismissible,
+        Offset,
+        Icons,
+        SizedBox,
+        InkWell,
+        TextFormField;
 import 'package:provider/provider.dart';
 import 'package:tunomize/ui/player/widgets/queue_screen.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
@@ -137,6 +148,8 @@ class _Albums extends Fake implements AlbumsRepository {
 
 class _Tracks extends Fake implements TracksRepository {
   @override
+  final isInit = ValueNotifier(true);
+  @override
   List<Track> get tracks => [];
   int plays = 0;
   @override
@@ -207,6 +220,170 @@ void main() {
       },
     );
   }
+  testWidgets('instant clip can be named and added to a clip playlist', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await repo.setQueue([track]);
+    repo.seek(const Duration(seconds: 20));
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<TracksRepository>.value(value: library),
+          Provider<PlaybackRepository>.value(value: repo),
+        ],
+        child: const MaterialApp(home: Scaffold(body: ClipsScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save last 15s'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0:05.0 – 0:20.0'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show menu').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Name, tags & effects'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Solo');
+    await tester.enterText(find.byType(TextFormField).last, 'Road trip');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Solo'), findsOneWidget);
+    await tester.tap(find.textContaining('All clips'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Playlist · Road trip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Solo'), findsOneWidget);
+    await tester.tap(find.byTooltip('Discover clips'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clip Radio'));
+    await tester.pumpAndSettle();
+    expect(repo.queue.length, 2);
+  });
+  testWidgets(
+    'player markers show overlapping clips, queue and play exact ranges',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'likedClips.v1': <String>[
+          '["b",0,1000]',
+          '["a",6000,12000]',
+          '["a",3000,8000]',
+        ],
+      });
+      await repo.setQueue([track]);
+      await tester.pumpWidget(
+        Provider<PlaybackRepository>.value(
+          value: repo,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 320,
+                child: ClipMarkers(
+                  path: 'a',
+                  total: 60000,
+                  child: SizedBox(height: 24, width: 320),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Open clip 0:03.0 – 0:08.0'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Add clip to queue'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Add clip to queue').last);
+      await tester.pumpAndSettle();
+      expect(repo.queue.length, 2);
+      expect(repo.currentClip, isNull);
+      await tester.tap(find.byTooltip('Clips from this song'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('0:03.0 – 0:08.0'));
+      await tester.pumpAndSettle();
+      expect(repo.currentClip, (path: 'a', start: 3000, end: 8000));
+    },
+  );
+
+  testWidgets(
+    'clip editor only lists this song and retains other saved clips',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'likedClips.v1': <String>[
+          '["b",0,1000]',
+          '["a",6000,12000]',
+          '["a",3000,5000]',
+        ],
+      });
+      await repo.setQueue([track]);
+      await tester.pumpWidget(
+        Provider<PlaybackRepository>.value(
+          value: repo,
+          child: const MaterialApp(home: Scaffold()),
+        ),
+      );
+      unawaited(showClips(tester.element(find.byType(Scaffold))));
+      await tester.pumpAndSettle();
+      expect(find.text('Clips from this song'), findsOneWidget);
+      expect(find.byTooltip('Remove clip'), findsNWidgets(2));
+      final first = find.byTooltip('Remove clip').first;
+      await tester.ensureVisible(first);
+      await tester.pumpAndSettle();
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('likedClips.v1'), [
+        '["b",0,1000]',
+        '["a",6000,12000]',
+      ]);
+      await tester.ensureVisible(find.text('Play all clips'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Play all clips'));
+      await tester.pumpAndSettle();
+      expect(repo.queue.length, 1);
+      expect(repo.currentClip, (path: 'a', start: 6000, end: 12000));
+    },
+  );
+  testWidgets('Clips skips missing songs and plays saved ranges', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({
+      'likedClips.v1': <String>['["missing",0,1000]', '["a",3000,8000]'],
+    });
+    await repo.setQueue([track]);
+    await tester.pumpWidget(
+      Provider<TracksRepository>.value(
+        value: library,
+        child: Provider<PlaybackRepository>.value(
+          value: repo,
+          child: const MaterialApp(home: Scaffold(body: ClipsScreen())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Unavailable'), findsOneWidget);
+    expect(find.textContaining('0:03.0 – 0:08.0'), findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final (target, cursor) in [
+      ('Save last 15s', SystemMouseCursors.click),
+      ('Discover', SystemMouseCursors.click),
+      ('All clips', SystemMouseCursors.click),
+      ('Smart shuffle', SystemMouseCursors.click),
+      ('Medley', SystemMouseCursors.click),
+      ('Unavailable', SystemMouseCursors.basic),
+      ('0:03.0 – 0:08.0', SystemMouseCursors.click),
+    ]) {
+      await mouse.moveTo(tester.getCenter(find.textContaining(target)));
+      await tester.pumpAndSettle();
+      expect(tester.binding.mouseTracker.debugDeviceActiveCursor(1), cursor);
+    }
+    await tester.tap(find.text('Play all'));
+    await tester.pumpAndSettle();
+    expect(repo.currentClip, (path: 'a', start: 3000, end: 8000));
+  });
+
   testWidgets('save loop markers, reopen and remove a clip', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await repo.setQueue([track]);
@@ -216,24 +393,31 @@ void main() {
         value: library,
         child: Provider<PlaybackRepository>.value(
           value: repo,
-          child: const MaterialApp(home: Scaffold()),
+          child: const MaterialApp(home: Scaffold(body: ClipsScreen())),
         ),
       ),
     );
-    void open() => showClips(tester.element(find.byType(Scaffold)));
-    open();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No saved clips'), findsOneWidget);
+    await tester.tap(find.byTooltip('Manage clips'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save clip'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     repo.loop.value = null;
-    open();
+    expect(find.text('Play all'), findsOneWidget);
+    await tester.tap(find.byTooltip('Manage clips'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('0:03.0 – 0:08.0'), findsOneWidget);
+    expect(find.textContaining('0:03.0 – 0:08.0'), findsNWidgets(2));
+    await tester.ensureVisible(find.byTooltip('Remove clip'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Remove clip'));
     await tester.pumpAndSettle();
     expect(find.text('Play all clips'), findsNothing);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No saved clips'), findsOneWidget);
     expect(repo.currentTrack.value?.path, track.path);
   });
   testWidgets('docked queue menu only responds near the label and arrow', (
@@ -321,21 +505,101 @@ void main() {
     expect(repo.queue, orderedEquals([b, track, b]));
     expect(repo.currentIndex.value, 0);
   });
+  test('finite loops give way to a queued song', () async {
+    const c = (path: 'a', start: 3000, end: 6000);
+    await repo.playClips([(track, c)], plays: 2);
+    await repo.enqueue(track);
+    player.positions.add(const Duration(seconds: 6));
+    expect(player.position, const Duration(seconds: 3));
+    player.positions.add(const Duration(seconds: 6));
+    await Future<void>.delayed(Duration.zero);
+    expect(repo.currentIndex.value, 1);
+    expect(repo.currentClip, isNull);
+  });
+  testWidgets(
+    'song title continues a clip at its source time without restarting',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await repo.playClips([
+        (track, (path: 'a', start: 23000, end: 38000)),
+      ], plays: 0);
+      player.positions.add(const Duration(milliseconds: 30250));
+      final starts = player.starts;
+      expect(vm.activeTrackPosition.value, const Duration(milliseconds: 7250));
+      expect(vm.activeTrackDuration.value, const Duration(seconds: 15));
+      await tester.pumpWidget(
+        ChangeNotifierProvider<PlayerViewModel>.value(
+          value: vm,
+          child: MaterialApp(
+            home: Scaffold(
+              body: PlayerScreen(
+                isExpanded: false,
+                onToggleExpanded: () {},
+                onOpenPlayer: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Continue full song'), findsOneWidget);
+      await tester.tap(find.text(track.title));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Continue full song'), findsNothing);
+      expect(repo.currentClip, isNull);
+      expect(vm.activeTrackPosition.value, const Duration(milliseconds: 30250));
+      expect(vm.activeTrackDuration.value, track.duration);
+      expect(player.starts, starts);
+      player.positions.add(const Duration(seconds: 39));
+      expect(repo.status.value, TrackStatus.PLAYING);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  test('continuing keeps the source position and releases bounds', () async {
+    await repo.playClips([
+      (track, (path: 'a', start: 3000, end: 6000)),
+    ], plays: 0);
+    repo.seek(const Duration(seconds: 4));
+    repo.continueSong();
+    expect(repo.currentClip, isNull);
+    expect(vm.activeTrackPosition.value, const Duration(seconds: 4));
+    repo.seek(const Duration(seconds: 12));
+    expect(player.position, const Duration(seconds: 12));
+  });
+  test('radio supplies another clip and ends on queue replacement', () async {
+    final item = (track, (path: 'a', start: 3000, end: 6000));
+    await repo.playClips([item], radio: () => item);
+    expect(repo.queue.length, 2);
+    await repo.playAtIndex(1);
+    expect(repo.queue.length, 3);
+    await repo.setQueue([track]);
+    expect(repo.queue.length, 1);
+  });
   test('clips of the same song advance independently', () async {
     await repo.playClips([
       (track, (path: 'a', start: 3000, end: 6000)),
       (track, (path: 'a', start: 9000, end: 12000)),
     ]);
     expect(player.position, const Duration(seconds: 3));
+    expect(vm.activeTrackPosition.value, Duration.zero);
+    expect(vm.activeTrackDuration.value, const Duration(seconds: 3));
+    vm.seekTo(const Duration(milliseconds: 1500));
+    expect(player.position, const Duration(milliseconds: 4500));
+    expect(vm.activeTrackPosition.value, const Duration(milliseconds: 1500));
+    expect(vm.sourcePosition.value, player.position);
     player.positions.add(const Duration(seconds: 6));
     await Future<void>.delayed(Duration.zero);
     expect(player.position, const Duration(seconds: 9));
+    expect(vm.activeTrackPosition.value, Duration.zero);
     player.positions.add(const Duration(seconds: 12));
+    expect(vm.activeTrackPosition.value, vm.activeTrackDuration.value);
     expect(repo.status.value, TrackStatus.PAUSED);
     repo.seek(Duration.zero);
     expect(player.position, const Duration(seconds: 9));
     await repo.setQueue([track]);
     expect(repo.currentClip, isNull);
+    vm.seekTo(const Duration(seconds: 2));
+    expect(player.position, const Duration(seconds: 2));
   });
   test('loop seeks to A and sleep prevents queue advance', () async {
     await repo.setQueue([track, track.clone()..path = 'other']);

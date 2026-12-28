@@ -1,4 +1,4 @@
-﻿import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tunomize/data/repositories/tracks_repository.dart';
@@ -145,6 +145,19 @@ void main() {
       );
       unawaited(showClips(tester.element(find.byType(Scaffold))));
       await tester.pumpAndSettle();
+      Rect buttonRect(String text) => tester.getRect(
+        find.ancestor(
+          of: find.text(text),
+          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+        ),
+      );
+      final playButton = buttonRect('Play clip');
+      final saveButton = buttonRect('Save clip');
+      expect(
+        saveButton.left - playButton.right >= 12 ||
+            saveButton.top - playButton.bottom >= 12,
+        isTrue,
+      );
       await tester.tap(find.text('Fine-tune'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byTooltip('Start later by 0.1 s'));
@@ -254,7 +267,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(selectionWidth(), greaterThan(initialWidth));
       expect(find.text('0:57.0 – 0:59.0'), findsOneWidget);
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
       expect(audio.started, isFalse);
       expect(main.activeTrackPosition.value, const Duration(seconds: 10));

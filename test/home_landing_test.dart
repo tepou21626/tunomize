@@ -101,6 +101,8 @@ class _Lists extends Fake with ChangeNotifier implements PlaylistViewModel {
 
 class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
   @override
+  bool get isClip => false;
+  @override
   void next() => skips++;
   int skips = 0;
   Duration? sought;

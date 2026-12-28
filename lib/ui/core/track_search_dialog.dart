@@ -168,6 +168,7 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                           children: [
                             for (final term in recent)
                               InputChip(
+                                mouseCursor: WidgetStateMouseCursor.clickable,
                                 avatar: const Icon(Icons.history, size: 16),
                                 label: Text(term),
                                 onDeleted: () =>
@@ -214,12 +215,14 @@ class _TrackSearchDialogState extends State<TrackSearchDialog> {
                       children: [
                         if (playlists != null)
                           FilterChip(
+                            mouseCursor: WidgetStateMouseCursor.clickable,
                             label: const Text('Favorites'),
                             selected: favorites,
                             onSelected: (v) => setState(() => favorites = v),
                           ),
                         for (final f in formats)
                           FilterChip(
+                            mouseCursor: WidgetStateMouseCursor.clickable,
                             label: Text(f),
                             selected: format == f,
                             onSelected: (v) =>

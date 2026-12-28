@@ -6,6 +6,7 @@ import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'queue_screen.dart';
+import 'player_metadata.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'dart:ui' as ui;
 import 'package:tunomize/data/services/options.dart';
@@ -205,22 +206,26 @@ class _ListeningScreenState extends State<ListeningScreen> {
                         ),
                 ),
               );
+              final titleStyle =
+                  (compact
+                          ? theme.textTheme.titleMedium
+                          : theme.textTheme.headlineSmall)
+                      ?.copyWith(fontWeight: FontWeight.bold);
               final title = Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: compact
                     ? CrossAxisAlignment.start
                     : CrossAxisAlignment.center,
                 children: [
-                  OverflowLabel(
-                    song?.title ?? 'Choose a song in Library',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        (compact
-                                ? theme.textTheme.titleMedium
-                                : theme.textTheme.headlineSmall)
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
+                  if (song != null)
+                    PlayerSongTitle(song, style: titleStyle)
+                  else
+                    OverflowLabel(
+                      'Choose a song in Library',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
                   if (song != null)
                     OverflowLabel(
                       song.artist,
@@ -586,7 +591,7 @@ class _VisualizerState extends State<_Visualizer> {
           return const Center(child: LinearProgressIndicator());
         }
         return ValueListenableBuilder(
-          valueListenable: widget.player.activeTrackPosition,
+          valueListenable: widget.player.sourcePosition,
           builder: (context, position, _) => CustomPaint(
             painter: _LevelPainter(
               snapshot.requireData,

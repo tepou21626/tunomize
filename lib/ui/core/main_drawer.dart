@@ -135,6 +135,7 @@ const _primary = [
   (id: 4, label: 'Queue', icon: Icons.format_list_numbered_rounded),
 ];
 const _secondary = [
+  (id: 7, label: 'Clips', icon: Icons.content_cut),
   (id: 5, label: 'Studio', icon: Icons.graphic_eq_rounded),
   (id: 6, label: 'Library tools', icon: Icons.folder_copy_outlined),
   (id: 2, label: 'Settings', icon: Icons.tune_rounded),
