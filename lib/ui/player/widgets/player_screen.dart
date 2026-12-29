@@ -3,6 +3,7 @@ import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'package:flutter/services.dart';
 import 'player_background.dart';
+import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'package:tunomize/ui/core/playback_motion.dart';
 import 'player_metadata.dart';
 
@@ -115,7 +116,7 @@ class PlayerScreen extends StatelessWidget {
                                                   context,
                                                 ).colorScheme.primary,
                                                 fontSize: 10,
-                                                fontWeight: FontWeight.w800,
+                                                fontWeight: FontWeight.w600,
                                                 letterSpacing: 1.2,
                                               ),
                                             ),
@@ -125,9 +126,7 @@ class PlayerScreen extends StatelessWidget {
                                               TargetPlatform.android)
                                             IconButton(
                                               tooltip: 'Volume',
-                                              icon: const Icon(
-                                                Icons.volume_up_rounded,
-                                              ),
+                                              icon: _VolumeIcon(viewModel),
                                               onPressed: () => showModalBottomSheet<void>(
                                                 context: context,
                                                 builder: (_) => SafeArea(
@@ -138,10 +137,7 @@ class PlayerScreen extends StatelessWidget {
                                                         ),
                                                     child: Row(
                                                       children: [
-                                                        const Icon(
-                                                          Icons
-                                                              .volume_up_rounded,
-                                                        ),
+                                                        _VolumeIcon(viewModel),
                                                         Expanded(
                                                           child: ValueListenableBuilder(
                                                             valueListenable:
@@ -244,7 +240,7 @@ class _PlayerSize extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    final duration = motionDuration(context, expanded ? 360 : 280);
+    final duration = motionDuration(context, expanded ? 380 : 280);
     if (duration == Duration.zero) return child;
     return AnimatedSize(
       duration: duration,
@@ -295,7 +291,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
       onVerticalDragEnd: (event) {
         if ((event.primaryVelocity ?? 0) < -120) {
           HapticFeedback.selectionClick();
-          onExpand();
+          onOpenPlayer();
         }
       },
       child: Column(
@@ -371,7 +367,7 @@ class _CollapsedPlayerBar extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 16,
                               height: 1.2,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -391,14 +387,32 @@ class _CollapsedPlayerBar extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (MediaQuery.sizeOf(context).width >= 380 &&
+                        context.read<PlaylistViewModel?>() != null)
+                      Selector<PlaylistViewModel, bool>(
+                        selector: (_, lists) => lists.isLiked(track),
+                        builder: (context, liked, _) => IconButton(
+                          tooltip: liked ? 'Unlike song' : 'Like song',
+                          icon: LikeIcon(liked),
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            context.read<PlaylistViewModel>().toggleLiked(
+                              track,
+                            );
+                          },
+                        ),
+                      ),
                     IconButton(
                       tooltip: 'Previous',
                       onPressed: viewModel.previous,
-                      icon: const Icon(Icons.skip_previous),
+                      icon: const Icon(Icons.skip_previous_rounded),
                     ),
                     ValueListenableBuilder<TrackStatus>(
                       valueListenable: viewModel.selectedTrackStatus,
-                      builder: (context, status, _) => IconButton.filledTonal(
+                      builder: (context, status, _) => IconButton.filled(
+                        style: IconButton.styleFrom(
+                          shape: const CircleBorder(),
+                        ),
                         tooltip: status == TrackStatus.PLAYING
                             ? 'Pause'
                             : 'Play',
@@ -411,11 +425,12 @@ class _CollapsedPlayerBar extends StatelessWidget {
                     IconButton(
                       tooltip: 'Next',
                       onPressed: viewModel.next,
-                      icon: const Icon(Icons.skip_next),
+                      icon: const Icon(Icons.skip_next_rounded),
                     ),
                     if (isWindows && MediaQuery.sizeOf(context).width >= 760)
                       _HoverVolume(viewModel),
-                    _ImmersiveButton(onOpenPlayer),
+                    if (MediaQuery.sizeOf(context).width >= 440)
+                      _ImmersiveButton(onOpenPlayer),
                   ],
                 ),
               ),
@@ -432,6 +447,26 @@ class _CollapsedPlayerBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _VolumeIcon extends StatelessWidget {
+  const _VolumeIcon(this.player);
+  final PlayerViewModel player;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: player.currentVolume,
+    builder: (context, volume, _) {
+      final icon = volume == 0
+          ? Icons.volume_off_rounded
+          : volume < .5
+          ? Icons.volume_down_rounded
+          : Icons.volume_up_rounded;
+      return AnimatedSwitcher(
+        duration: motionDuration(context, 160),
+        child: Icon(icon, key: ValueKey(icon)),
+      );
+    },
+  );
 }
 
 class _HoverVolume extends StatelessWidget {
@@ -456,7 +491,7 @@ class _HoverVolume extends StatelessWidget {
       },
       onPressed: () =>
           controller.isOpen ? controller.close() : controller.open(),
-      icon: const Icon(Icons.volume_up_rounded),
+      icon: _VolumeIcon(player),
     ),
   );
 }
@@ -500,7 +535,7 @@ class _CollapsedSeekBarState extends State<_CollapsedSeekBar> {
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 showValueIndicator: windows ? ShowValueIndicator.onDrag : null,
-                trackHeight: 3,
+                trackHeight: _preview == null ? 3 : 6,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
               ),

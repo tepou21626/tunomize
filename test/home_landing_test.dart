@@ -433,6 +433,7 @@ void main() {
     );
     player.activeTrackDuration.value = const Duration(minutes: 2);
     player.activeTrackPosition.value = const Duration(seconds: 30);
+    var opened = false;
     var expanded = false;
     await tester.pumpWidget(
       ChangeNotifierProvider<PlayerViewModel>.value(
@@ -442,7 +443,7 @@ void main() {
             body: PlayerScreen(
               isExpanded: false,
               onToggleExpanded: () => expanded = true,
-              onOpenPlayer: () {},
+              onOpenPlayer: () => opened = true,
             ),
           ),
         ),
@@ -471,7 +472,8 @@ void main() {
       const Offset(0, -140),
       900,
     );
-    expect(expanded, isTrue);
+    expect(opened, isTrue);
+    expect(expanded, isFalse);
   });
 
   testWidgets('smart editor previews rules and rejects reversed ranges', (
@@ -595,6 +597,18 @@ void main() {
       player.selectedAlbumCover.value = artwork!;
       await tester.pumpWidget(app(const ListeningScreen()));
       expect(find.image(MemoryImage(artwork)), findsOneWidget);
+      final art = find.image(MemoryImage(artwork));
+      final bounds = tester.getRect(art);
+      expect(bounds.width, equals(bounds.height));
+      expect(bounds.width, greaterThan(100));
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpAndSettle();
+      final portrait = tester.getSize(art);
+      expect(portrait.width, portrait.height);
+      expect(portrait.width, greaterThan(200));
+      await tester.binding.setSurfaceSize(null);
+      await tester.pumpAndSettle();
       expect(find.byTooltip('Synced lyrics'), findsOneWidget);
       await tester.tap(find.byTooltip('Equalizer'));
       await tester.pumpAndSettle();
@@ -602,10 +616,13 @@ void main() {
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Play'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.getRect(art), bounds);
       expect(find.byTooltip('Pause'), findsOneWidget);
       await tester.tap(find.byTooltip('Visualizer'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       for (final name in ['Off', 'Wave', 'Bars', 'Dots', 'Waveform seek bar']) {
         expect(find.text(name), findsOneWidget);
       }
@@ -620,7 +637,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Off'), warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byTooltip('Pause'));
       await tester.pumpAndSettle();
+      expect(tester.getRect(art), bounds);
+      await tester.tap(find.byTooltip('Play'));
       var pinned = false;
       await tester.pumpWidget(
         app(ListeningScreen(onRestore: () {}, onPin: () => pinned = true)),
@@ -865,9 +887,7 @@ void main() {
       expect(find.text('Smart Shuffle'), findsOneWidget);
     }
   });
-  testWidgets('collapsed player grows on hover and still expands on tap', (
-    tester,
-  ) async {
+  testWidgets('player stays still on hover and expands on tap', (tester) async {
     final player = _Player();
     player.selectedTrack.value = Track(
       title: 'Song',
@@ -937,8 +957,8 @@ void main() {
     await mouse.moveTo(point);
     await tester.pumpAndSettle();
     expect(find.text('1:30'), findsNothing);
-    expect(tester.getCenter(title).dy, rest.dy - 4);
-    expectPlayerHeight(93);
+    expect(tester.getCenter(title).dy, rest.dy);
+    expectPlayerHeight(85);
     await tester.tapAt(point);
     expect(expanded, isTrue);
     await mouse.moveTo(Offset.zero);

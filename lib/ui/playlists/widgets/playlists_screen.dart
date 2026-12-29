@@ -548,9 +548,43 @@ Future<bool> addTracksToPlaylist(
   final playlist = vm.playlists.firstWhere((item) => item.id == id);
   await vm.addTracks(playlist, tracks);
   if (context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('Added to ${playlist.name}')));
+    final after = vm.playlists.where((p) => p.id == id).firstOrNull;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                Icons.check_circle_outline,
+                color: Theme.of(context).colorScheme.onInverseSurface,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Added to ${playlist.name}')),
+            ],
+          ),
+          action:
+              after == null ||
+                  after.trackPaths.length <= playlist.trackPaths.length
+              ? null
+              : SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () async {
+                    final restored = await vm.undoAddition(playlist, after);
+                    if (!restored && messenger.mounted) {
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Playlist changed. Review the songs in Playlists.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
+        ),
+      );
   }
   return true;
 }

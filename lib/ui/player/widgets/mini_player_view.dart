@@ -12,23 +12,10 @@ import 'package:tunomize/ui/collection/widgets/collection_screen.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 
-class MiniPlayerView extends StatefulWidget {
+class MiniPlayerView extends StatelessWidget {
   const MiniPlayerView({super.key, this.onPlaylistSelected});
 
   final ValueChanged<int>? onPlaylistSelected;
-
-  @override
-  State<MiniPlayerView> createState() => _MiniPlayerViewState();
-}
-
-class _MiniPlayerViewState extends State<MiniPlayerView> {
-  double? _dragValue; // temp value while dragging
-
-  String _formatDuration(Duration duration) {
-    final minutes = duration.inMinutes;
-    final seconds = duration.inSeconds % 60;
-    return "${minutes.toString().padLeft(1, '0')}:${seconds.toString().padLeft(2, '0')}";
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,9 +59,9 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                     child: PlayerLink(
                       'Playlist: ${playlist.name}',
                       popOnHover: isWindows,
-                      onTap: widget.onPlaylistSelected == null
+                      onTap: onPlaylistSelected == null
                           ? null
-                          : () => widget.onPlaylistSelected!(playlist.id),
+                          : () => onPlaylistSelected!(playlist.id),
                     ),
                   );
                 },
@@ -107,96 +94,7 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
                 ],
               ),
             ),
-            // Slider + duration row
-            ValueListenableBuilder(
-              valueListenable: viewModel.activeTrackPosition,
-              builder: (context, position, child) {
-                return ValueListenableBuilder(
-                  valueListenable: viewModel.activeTrackDuration,
-                  builder: (context, duration, child) {
-                    final maxSeconds = duration.inMilliseconds > 0
-                        ? duration.inMilliseconds / 1000
-                        : 1.0;
-
-                    final currentSeconds =
-                        _dragValue?.clamp(0.0, maxSeconds) ??
-                        (position.inMilliseconds / 1000).clamp(0.0, maxSeconds);
-
-                    final previewing = _dragValue != null;
-
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24.0,
-                        vertical: 0.0,
-                      ),
-                      child: Row(
-                        children: [
-                          // 👇 Current position with right padding
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4.0),
-                            child: Text(
-                              _formatDuration(
-                                Duration(seconds: currentSeconds.toInt()),
-                              ),
-                              style: TextStyle(
-                                fontWeight: previewing
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                color: previewing
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-
-                          // 👇 Slider takes available space
-                          Expanded(
-                            child: Slider(
-                              value: currentSeconds,
-                              semanticFormatterCallback: (value) =>
-                                  _formatDuration(
-                                    Duration(seconds: value.round()),
-                                  ),
-                              max: maxSeconds,
-                              // A zero duration means the source has not
-                              // loaded, so seeking cannot work yet.
-                              // Slider has no enabled flag; use null callbacks.
-                              onChanged: duration.inMilliseconds <= 0
-                                  ? null
-                                  : (value) {
-                                      setState(() {
-                                        _dragValue = value;
-                                      });
-                                    },
-                              onChangeEnd: duration.inMilliseconds <= 0
-                                  ? null
-                                  : (value) {
-                                      viewModel.seekTo(
-                                        Duration(
-                                          milliseconds: (value * 1000).round(),
-                                        ),
-                                      );
-                                      setState(() {
-                                        _dragValue = null;
-                                      });
-                                    },
-                            ),
-                          ),
-
-                          // 👇 Total duration with left padding
-                          Padding(
-                            padding: const EdgeInsets.only(left: 4.0),
-                            child: Text(_formatDuration(duration)),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+            _DetailedSeekBar(key: ValueKey(track.path), viewModel: viewModel),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -298,6 +196,108 @@ class _MiniPlayerViewState extends State<MiniPlayerView> {
             if (Theme.of(context).platform == TargetPlatform.android)
               const SizedBox(height: 16),
           ],
+        );
+      },
+    );
+  }
+}
+
+class _DetailedSeekBar extends StatefulWidget {
+  const _DetailedSeekBar({super.key, required this.viewModel});
+  final PlayerViewModel viewModel;
+  @override
+  State<_DetailedSeekBar> createState() => _DetailedSeekBarState();
+}
+
+class _DetailedSeekBarState extends State<_DetailedSeekBar> {
+  double? _dragValue; // temp value while dragging
+
+  String _formatDuration(Duration duration) {
+    final minutes = duration.inMinutes;
+    final seconds = duration.inSeconds % 60;
+    return "${minutes.toString().padLeft(1, '0')}:${seconds.toString().padLeft(2, '0')}";
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
+    return ValueListenableBuilder(
+      valueListenable: viewModel.activeTrackPosition,
+      builder: (context, position, child) {
+        return ValueListenableBuilder(
+          valueListenable: viewModel.activeTrackDuration,
+          builder: (context, duration, child) {
+            final maxSeconds = duration.inMilliseconds > 0
+                ? duration.inMilliseconds / 1000
+                : 1.0;
+
+            final currentSeconds =
+                _dragValue?.clamp(0.0, maxSeconds) ??
+                (position.inMilliseconds / 1000).clamp(0.0, maxSeconds);
+
+            final previewing = _dragValue != null;
+
+            return Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 0.0,
+              ),
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4.0),
+                    child: Text(
+                      _formatDuration(
+                        Duration(seconds: currentSeconds.toInt()),
+                      ),
+                      style: TextStyle(
+                        fontWeight: previewing
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                        color: previewing
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+
+                  Expanded(
+                    child: Slider(
+                      value: currentSeconds,
+                      semanticFormatterCallback: (value) =>
+                          _formatDuration(Duration(seconds: value.round())),
+                      max: maxSeconds,
+                      // A zero duration means the source has not
+                      // loaded, so seeking cannot work yet.
+                      // Slider has no enabled flag; use null callbacks.
+                      onChanged: duration.inMilliseconds <= 0
+                          ? null
+                          : (value) {
+                              setState(() {
+                                _dragValue = value;
+                              });
+                            },
+                      onChangeEnd: duration.inMilliseconds <= 0
+                          ? null
+                          : (value) {
+                              viewModel.seekTo(
+                                Duration(milliseconds: (value * 1000).round()),
+                              );
+                              setState(() {
+                                _dragValue = null;
+                              });
+                            },
+                    ),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4.0),
+                    child: Text(_formatDuration(duration)),
+                  ),
+                ],
+              ),
+            );
+          },
         );
       },
     );

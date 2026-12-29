@@ -57,6 +57,8 @@ class PlaylistViewModel extends ChangeNotifier {
   Future<void> likeTracks(List<Track> tracks) => _repository.likeTracks(tracks);
   Future<void> addTracks(Playlist playlist, List<Track> tracks) =>
       _repository.addTracks(playlist, tracks);
+  Future<bool> undoAddition(Playlist before, Playlist after) =>
+      _repository.undoAddition(before, after);
   Future<void> toggleLiked(Track track) => _repository.toggleLiked(track);
   Playlist? get activePlaylist {
     final queuePaths = _playback.queue.map((track) => track.path).toList();

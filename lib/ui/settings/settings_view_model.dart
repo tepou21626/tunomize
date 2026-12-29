@@ -59,6 +59,10 @@ class SettingsViewModel extends ChangeNotifier {
     'Amber': Color(0xffcf7300),
     'Ocean': Color(0xff1264cf),
   };
+
+  // Preserve selections from the expanded palette in preferences and exports.
+  static const retiredPalettes = {5: 0, 6: 4, 7: 1, 8: 2, 9: 3, 10: 0};
+  static int resolvePalette(int index) => retiredPalettes[index] ?? index;
   // These indices are stored in the hidden-section mask and older backups.
   static const sections = [
     'Spotlight',
@@ -122,7 +126,7 @@ class SettingsViewModel extends ChangeNotifier {
         order is! List ||
         order.length != expected.length ||
         !order.toSet().containsAll(expected) ||
-        !within('palette', 0, palettes.length - 1) ||
+        !within('palette', 0, palettes.length + retiredPalettes.length - 1) ||
         !within('hidden', 0, (1 << expected.length) - 2) ||
         !within('fade', -12, 12) ||
         values['fade'] == 0 ||
@@ -147,7 +151,10 @@ class SettingsViewModel extends ChangeNotifier {
       'hiddenSections',
       values['hidden'] as int,
     );
-    await _storageService.savePreference('palette', values['palette'] as int);
+    await _storageService.savePreference(
+      'palette',
+      resolvePalette(values['palette'] as int),
+    );
     await _storageService.savePreference('fade', values['fade'] as int);
     await _storageService.saveRecent(
       values['recentLimit'] as int,
@@ -247,10 +254,9 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> _loadThemePreference() async {
     _isDarkTheme = await _storageService.loadDarkThemeEnabled();
     notifyListeners();
-    palette = (await _storageService.preference(
-      'palette',
-      0,
-    )).clamp(0, palettes.length - 1);
+    palette = resolvePalette(
+      await _storageService.preference('palette', 0),
+    ).clamp(0, palettes.length - 1);
     artworkTheme = await _storageService.preference('artworkTheme', 0) == 1;
     homeOrder = {
       ...(await _storageService.homeOrder()).where(sections.contains),

@@ -6,6 +6,7 @@ import 'package:tunomize/ui/core/track_selection.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'dart:io';
+import 'package:tunomize/ui/collection/widgets/track_list_view.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -138,6 +139,30 @@ void main() {
     expect(tab, 2);
     expect(result, 'Low Tide');
   });
+  testWidgets('song filter scopes search to the selected metadata field', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<CollectionViewModel>.value(value: _Library()),
+          ChangeNotifierProvider<PlaylistViewModel>.value(value: _Lists()),
+        ],
+        child: const MaterialApp(home: Scaffold(body: TrackListView())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter songs'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Avery');
+    await tester.tap(find.text('Title'));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching songs'), findsOneWidget);
+    await tester.tap(find.text('Artist'));
+    await tester.pumpAndSettle();
+    expect(find.text('After Hours'), findsOneWidget);
+    expect(find.text('Blue Meridian'), findsNothing);
+  });
   testWidgets('highlight follows current path and announces playback', (
     tester,
   ) async {
@@ -162,14 +187,17 @@ void main() {
     final highlighted = find.byWidgetPredicate(
       (w) =>
           w is DecoratedBox &&
-          w.position == DecorationPosition.foreground &&
-          (w.decoration as BoxDecoration).color != null &&
-          (w.decoration as BoxDecoration).border == null,
+          w.position == DecorationPosition.background &&
+          w.decoration is BoxDecoration &&
+          (w.decoration as BoxDecoration).gradient is LinearGradient,
     );
     expect(highlighted, findsNothing);
     for (final track in tracks.take(2)) {
       playback.currentTrack.value = track.clone();
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(highlighted, findsNWidgets(track == tracks.first ? 1 : 2));
+      await tester.pumpAndSettle();
       expect(highlighted, findsOneWidget);
       expect(find.bySemanticsLabel('Current track, paused'), findsOneWidget);
       playback.status.value = TrackStatus.PLAYING;
@@ -186,7 +214,7 @@ void main() {
       );
     }
     playback.currentTrack.value = null;
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(highlighted, findsNothing);
   });
   testWidgets('add both selected songs to existing or new playlist', (

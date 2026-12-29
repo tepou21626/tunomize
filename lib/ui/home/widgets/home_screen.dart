@@ -49,14 +49,14 @@ Widget _pressMotion(
   final duration = motionDuration(
     context,
     down
-        ? 65
+        ? 90
         : hover
-        ? 140
+        ? 120
         : 180,
   );
   return AnimatedScale(
     scale: down
-        ? 0.94
+        ? 0.96
         : hover
         ? 1.035
         : 1,
@@ -197,7 +197,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const _window = MethodChannel('tunomize/window');
   static const _navigation = MethodChannel('tunomize/navigation');
-  MaterialPageRoute<void>? _playerRoute;
+  PageRoute<void>? _playerRoute;
 
   Future<void> _openPlayer() async {
     final navigator = Navigator.of(context);
@@ -206,8 +206,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       navigator.popUntil((route) => route == existing);
       return;
     }
-    final route = MaterialPageRoute<void>(
-      builder: (_) => const ListeningScreen(),
+    final route = PageRouteBuilder<void>(
+      transitionDuration: motionDuration(context, 380),
+      reverseTransitionDuration: motionDuration(context, 280),
+      pageBuilder: (_, _, _) => const ListeningScreen(),
+      transitionsBuilder: (_, animation, _, child) {
+        final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+        return FadeTransition(
+          opacity: eased,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, .08),
+              end: Offset.zero,
+            ).animate(eased),
+            child: child,
+          ),
+        );
+      },
     );
     _playerRoute = route;
     await navigator.push(route);
@@ -330,6 +345,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   double railWidth = 224;
   bool dock = false;
+  double dockWidth = 370;
   bool? _extended;
   Future<void> _search() async {
     final track = await showDialog<Track>(
@@ -501,9 +517,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 icon: const Icon(Icons.tune_rounded),
                 onSelected: _action,
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'listen',
-                    child: Text('Immersive player'),
+                    child: Row(
+                      children: [
+                        const Text('Immersive player'),
+                        if (sidebar) ...[
+                          const Spacer(),
+                          Text(
+                            'Ctrl + P',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   if (Platform.isWindows)
                     const PopupMenuItem(
@@ -579,36 +606,38 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ),
           ),
           bottomNavigationBar: sidebar ? null : navigation,
-          body: Row(
-            children: [
-              if (sidebar) navigation,
-              if (extended)
-                MouseRegion(
-                  cursor: SystemMouseCursors.resizeColumn,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onHorizontalDragUpdate: (d) => setState(
-                      () =>
-                          railWidth = (railWidth + d.delta.dx).clamp(208, 320),
-                    ),
-                    child: const SizedBox(
-                      width: 8,
-                      child: VerticalDivider(width: 8),
-                    ),
-                  ),
-                ),
-              Expanded(
-                key: const ValueKey('content'),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    MusicBackground(preview: preview),
-                    Provider<OpenCollection>.value(
-                      value: _openCollection,
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: LazyNavigationStack(
+          body: Provider<OpenCollection>.value(
+            value: _openCollection,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (sidebar) navigation,
+                      if (extended)
+                        MouseRegion(
+                          cursor: SystemMouseCursors.resizeColumn,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onHorizontalDragUpdate: (d) => setState(
+                              () => railWidth = (railWidth + d.delta.dx).clamp(
+                                208,
+                                320,
+                              ),
+                            ),
+                            child: const SizedBox(
+                              width: 8,
+                              child: VerticalDivider(width: 8),
+                            ),
+                          ),
+                        ),
+                      Expanded(
+                        key: const ValueKey('content'),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            MusicBackground(preview: preview),
+                            LazyNavigationStack(
                               index: _selectedIndex,
                               pages: {
                                 0: _home,
@@ -623,39 +652,68 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 if (_selectedIndex == 7) 7: const ClipsScreen(),
                               },
                             ),
-                          ),
-                          PlayerScreen(
-                            onOpenPlayer: _openPlayer,
-                            isExpanded: _isPlayerPanelExpanded,
-                            onPlaylistSelected: _openPlaylist,
-                            onToggleExpanded: () => setState(() {
-                              _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
-                            }),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                      if (sidebar && width >= 1200 && _selectedIndex != 4)
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(end: dock ? 1.0 : 0.0),
+                          duration: motionDuration(context, 240),
+                          curve: Curves.easeInOutCubic,
+                          builder: (context, progress, child) {
+                            if (progress == 0) return const SizedBox.shrink();
+                            return ClipRect(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: progress,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: SizedBox(
+                            width: dockWidth.clamp(
+                              300.0,
+                              width - (extended ? railWidth : 90) - 510,
+                            ),
+                            child: Row(
+                              children: [
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.resizeColumn,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onHorizontalDragUpdate: (d) => setState(
+                                      () => dockWidth = (dockWidth - d.delta.dx)
+                                          .clamp(
+                                            300.0,
+                                            width -
+                                                (extended ? railWidth : 90) -
+                                                510,
+                                          ),
+                                    ),
+                                    child: const SizedBox(
+                                      width: 10,
+                                      child: VerticalDivider(width: 1),
+                                    ),
+                                  ),
+                                ),
+                                const Expanded(child: QueueScreen()),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              if (sidebar && width >= 1200 && _selectedIndex != 4)
-                TweenAnimationBuilder<double>(
-                  tween: Tween(end: dock ? 1.0 : 0.0),
-                  duration: motionDuration(context, 240),
-                  curve: Curves.easeInOutCubic,
-                  builder: (context, progress, child) {
-                    if (progress == 0) return const SizedBox.shrink();
-                    return ClipRect(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: progress,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: const SizedBox(width: 370, child: QueueScreen()),
+                PlayerScreen(
+                  onOpenPlayer: _openPlayer,
+                  isExpanded: _isPlayerPanelExpanded,
+                  onPlaylistSelected: _openPlaylist,
+                  onToggleExpanded: () => setState(() {
+                    _isPlayerPanelExpanded = !_isPlayerPanelExpanded;
+                  }),
                 ),
-            ],
+              ],
+            ),
           ),
           drawer: sidebar
               ? null
@@ -676,6 +734,16 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     brightness: brightness,
     dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
   );
+  final surface = switch ((brightness, seed.toARGB32())) {
+    (Brightness.dark, 0xffa99bff) => const Color(0xff101116),
+    (Brightness.dark, 0xff65c7f7) => const Color(0xff0c151c),
+    (Brightness.dark, 0xff70d6a0) => const Color(0xff101814),
+    (Brightness.dark, 0xffff91b8) => const Color(0xff1b1218),
+    (Brightness.dark, 0xffffad77) => const Color(0xff1b1512),
+    (Brightness.light, 0xff6750a4) => const Color(0xfff8f8fc),
+    _ => colors.surface,
+  };
+  colors = colors.copyWith(surface: surface);
   if (brightness == Brightness.dark && Option.amoled.enabled) {
     colors = colors.copyWith(
       surface: Colors.black,
@@ -698,15 +766,23 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     brightness: brightness,
     useMaterial3: true,
     textTheme: const TextTheme(
-      headlineSmall: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.5),
-      titleLarge: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -.35),
+      headlineSmall: TextStyle(fontWeight: FontWeight.w600, letterSpacing: -.5),
+      titleLarge: TextStyle(fontWeight: FontWeight.w600, letterSpacing: -.35),
       titleMedium: UiMetrics.songTitle,
       labelLarge: TextStyle(fontWeight: FontWeight.w600, letterSpacing: .1),
     ),
 
     hoverColor: hover,
+    focusColor: colors.primary.withValues(alpha: .20),
+    bottomSheetTheme: const BottomSheetThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(UiMetrics.dialogRadius),
+        ),
+      ),
+    ),
     dividerTheme: DividerThemeData(
-      color: colors.outlineVariant.withValues(alpha: .68),
+      color: colors.outlineVariant.withValues(alpha: .42),
       thickness: 1,
     ),
     listTileTheme: ListTileThemeData(
@@ -743,7 +819,9 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(UiMetrics.dialogRadius),
+      ),
     ),
     menuTheme: MenuThemeData(
       style: MenuStyle(
@@ -772,6 +850,10 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       filled: true,
       fillColor: colors.surfaceContainerHigh,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(width: 2, color: colors.primary),
+      ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: colors.outlineVariant),
@@ -793,7 +875,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
         color: colors.onSurface,
         fontSize: 22,
         letterSpacing: -.35,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
       ),
     ),
     cardTheme: CardThemeData(
@@ -815,7 +897,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       ),
       labelColor: colors.onPrimaryContainer,
       unselectedLabelColor: colors.onSurfaceVariant,
-      labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+      labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
       unselectedLabelStyle: const TextStyle(
         fontWeight: FontWeight.w600,
         fontSize: 14,

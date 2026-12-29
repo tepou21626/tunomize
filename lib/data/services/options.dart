@@ -29,6 +29,7 @@ enum Option {
   albumLayout(2, 3),
   indicator(2, 2),
   translucent(1),
+  adaptivePlayer(1),
   playerLayout(0, 2),
   shortcut(0, 4),
   customAccent(0, 0x1000000);

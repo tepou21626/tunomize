@@ -95,7 +95,7 @@ class _Bars extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final count = math.max(5, size.width ~/ 7);
+    final count = math.max(4, size.width ~/ 7);
     final step = size.width / count;
     final paint = Paint()
       ..color = color
@@ -124,14 +124,27 @@ class PlaybackIcon extends StatelessWidget {
   final bool playing;
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: motionDuration(context, 180),
-    transitionBuilder: (child, animation) =>
-        ScaleTransition(scale: animation, child: child),
-    child: Icon(
-      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-      key: ValueKey(playing),
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: playing ? 1.0 : 0.0),
+    duration: motionDuration(context, 200),
+    curve: Curves.easeOutCubic,
+    builder: (_, progress, _) => AnimatedIcon(
+      icon: AnimatedIcons.play_pause,
+      progress: AlwaysStoppedAnimation(progress),
     ),
+  );
+}
+
+class ModeIcon extends StatelessWidget {
+  const ModeIcon(this.icon, this.active, {super.key});
+  final IconData icon;
+  final bool active;
+  @override
+  Widget build(BuildContext context) => AnimatedRotation(
+    turns: active ? 1 : 0,
+    curve: Curves.easeOutCubic,
+    duration: motionDuration(context, 240),
+    child: Icon(icon),
   );
 }
 

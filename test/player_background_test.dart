@@ -48,7 +48,7 @@ void main() {
     source.dispose();
   });
 
-  testWidgets('hover expands the collapsed panel upward from the bottom', (
+  testWidgets('hover keeps player controls and library bounds steady', (
     tester,
   ) async {
     const controls = SizedBox(height: 76);
@@ -80,9 +80,9 @@ void main() {
     addTearDown(mouse.removePointer);
     await mouse.moveTo(tester.getCenter(panel));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(panel), origin + const Offset(0, -8));
+    expect(tester.getTopLeft(panel), origin);
     expect(tester.getBottomLeft(panel), origin + const Offset(0, 76));
-    expect(tester.getTopLeft(content), origin + const Offset(0, -4));
+    expect(tester.getTopLeft(content), origin);
     await show(false);
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(panel), origin + const Offset(-10, 8));

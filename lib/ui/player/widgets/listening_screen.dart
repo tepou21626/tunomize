@@ -40,6 +40,7 @@ class _ListeningScreenState extends State<ListeningScreen> {
   VisualStyle style = VisualStyle.off;
   final pages = PageController();
   int page = 0;
+  double panelFraction = .52;
   void go(int target) {
     if (!pages.hasClients) return;
     final duration = motionDuration(context, 240);
@@ -94,15 +95,18 @@ class _ListeningScreenState extends State<ListeningScreen> {
     Widget child,
   ) {
     final colors = Theme.of(context).colorScheme;
+    final black =
+        Option.amoled.enabled &&
+        Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colors.primaryContainer,
+            black ? Colors.black : colors.primaryContainer,
             colors.surface,
-            colors.secondaryContainer,
+            black ? Colors.black : colors.secondaryContainer,
           ],
         ),
       ),
@@ -116,26 +120,40 @@ class _ListeningScreenState extends State<ListeningScreen> {
             fit: StackFit.expand,
             children: [
               if (!compact &&
-                  cover != null &&
-                  cover.isNotEmpty &&
+                  !black &&
+                  Option.adaptivePlayer.enabled &&
                   Option.intensity.enabled)
-                Opacity(
-                  opacity: Option.intensity.value / 100,
-                  child: ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: sigma,
-                      sigmaY: sigma,
-                      tileMode: ui.TileMode.clamp,
-                    ),
-                    child: Image.memory(
-                      cover,
-                      fit: BoxFit.cover,
-                      cacheWidth: 600,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
+                AnimatedSwitcher(
+                  duration: motionDuration(context, 600),
+                  layoutBuilder: (current, previous) => Stack(
+                    fit: StackFit.expand,
+                    children: [...previous, ?current],
                   ),
+                  child: cover == null || cover.isEmpty
+                      ? null
+                      : Opacity(
+                          key: ObjectKey(cover),
+                          opacity: Option.intensity.value / 100,
+                          child: ImageFiltered(
+                            imageFilter: ui.ImageFilter.blur(
+                              sigmaX: sigma,
+                              sigmaY: sigma,
+                              tileMode: ui.TileMode.clamp,
+                            ),
+                            child: Image.memory(
+                              cover,
+                              fit: BoxFit.cover,
+                              cacheWidth: 600,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
                 ),
-              if (!compact && Option.intensity.enabled)
+              if (!compact &&
+                  !black &&
+                  Option.adaptivePlayer.enabled &&
+                  Option.intensity.enabled)
                 const IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -186,7 +204,11 @@ class _ListeningScreenState extends State<ListeningScreen> {
                   Option.corners.value.toDouble() / (compact ? 2 : 1),
                 ),
                 child: AnimatedSwitcher(
-                  duration: motionDuration(context, 320),
+                  layoutBuilder: (current, previous) => Stack(
+                    fit: StackFit.expand,
+                    children: [...previous, ?current],
+                  ),
+                  duration: motionDuration(context, 300),
                   child: cover == null || cover.isEmpty
                       ? ColoredBox(
                           color: colors.primaryContainer,
@@ -467,36 +489,65 @@ class _ListeningScreenState extends State<ListeningScreen> {
                                     child: Padding(
                                       padding: const EdgeInsets.all(16),
                                       child: FutureBuilder<Color?>(
-                                        future: cover == null || cover.isEmpty
+                                        future:
+                                            !Option.adaptivePlayer.enabled ||
+                                                cover == null ||
+                                                cover.isEmpty
                                             ? null
                                             : coverColor(cover),
-                                        builder: (_, sample) =>
-                                            AnimatedContainer(
-                                              duration: motionDuration(
-                                                context,
-                                                500,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      Option.corners.value
-                                                          .toDouble(),
+                                        builder: (_, sample) {
+                                          final accent =
+                                              Option.adaptivePlayer.enabled &&
+                                                  cover != null
+                                              ? sample.data ?? colors.primary
+                                              : colors.primary;
+                                          return Stack(
+                                            fit: StackFit.expand,
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              Positioned.fill(
+                                                left: -16,
+                                                right: -16,
+                                                top: -16,
+                                                bottom: -16,
+                                                child: IgnorePointer(
+                                                  child: TweenAnimationBuilder<double>(
+                                                    tween: Tween(
+                                                      end: playing ? 1.0 : 0.0,
                                                     ),
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color:
-                                                        (sample.data ??
-                                                                colors.primary)
-                                                            .withValues(
-                                                              alpha: .34,
-                                                            ),
-                                                    blurRadius: 36,
-                                                    offset: const Offset(0, 9),
+                                                    duration: motionDuration(
+                                                      context,
+                                                      420,
+                                                    ),
+                                                    curve: Curves.easeOutCubic,
+                                                    builder: (_, energy, _) =>
+                                                        PlaybackCanvas(
+                                                          playing:
+                                                              playing &&
+                                                              page == 0,
+                                                          period:
+                                                              const Duration(
+                                                                seconds: 9,
+                                                              ),
+                                                          painter: (phase) =>
+                                                              _CoverLights(
+                                                                phase,
+                                                                accent,
+                                                                colors.tertiary,
+                                                                energy,
+                                                                Option
+                                                                    .amoled
+                                                                    .enabled,
+                                                                Option
+                                                                    .corners
+                                                                    .value
+                                                                    .toDouble(),
+                                                              ),
+                                                        ),
                                                   ),
-                                                ],
+                                                ),
                                               ),
-                                              child:
-                                                  song == null ||
+                                              song == null ||
                                                       motionDuration(context) ==
                                                           Duration.zero
                                                   ? art
@@ -507,7 +558,9 @@ class _ListeningScreenState extends State<ListeningScreen> {
                                                       ),
                                                       child: art,
                                                     ),
-                                            ),
+                                            ],
+                                          );
+                                        },
                                       ),
                                     ),
                                   ),
@@ -566,6 +619,44 @@ class _ListeningScreenState extends State<ListeningScreen> {
                             heightFactor: wide ? null : 1,
                             child: SingleChildScrollView(child: details),
                           );
+                          if (wide &&
+                              theme.platform == TargetPlatform.windows &&
+                              box.maxWidth >= 700) {
+                            final available = box.maxWidth - 24;
+                            final left = (available * panelFraction).clamp(
+                              300.0,
+                              available - 320,
+                            );
+                            return Row(
+                              children: [
+                                SizedBox(width: left, child: image),
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.resizeColumn,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onHorizontalDragUpdate: (event) => setState(
+                                      () => panelFraction =
+                                          (left + event.delta.dx).clamp(
+                                            300.0,
+                                            available - 320,
+                                          ) /
+                                          available,
+                                    ),
+                                    child: const SizedBox(
+                                      width: 24,
+                                      child: Center(
+                                        child: SizedBox(
+                                          height: 56,
+                                          child: VerticalDivider(thickness: 3),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(child: info),
+                              ],
+                            );
+                          }
                           if (wide) {
                             return Row(
                               children: [
@@ -599,6 +690,90 @@ class _ListeningScreenState extends State<ListeningScreen> {
       ),
     );
   }
+}
+
+/// The light is confined to the margin around the cover. It never paints
+/// over the image or reaches the rectangular clip of the page viewport.
+class _CoverLights extends CustomPainter {
+  _CoverLights(
+    this.phase,
+    this.accent,
+    this.secondary,
+    this.energy,
+    this.amoled,
+    this.radius,
+  ) : super(repaint: phase);
+  final Animation<double> phase;
+  final Color accent, secondary;
+  final double energy, radius;
+  final bool amoled;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.shortestSide <= 36) return;
+    final rect = (Offset.zero & size).deflate(16);
+    final angle = phase.value * math.pi * 2;
+    final strength = (amoled ? .55 : 1.0) * (.25 + .75 * energy);
+    final light = Color.lerp(accent, Colors.white, .34)!;
+    final paint = Paint()..style = PaintingStyle.stroke;
+    final outline = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    // Concentric strokes taper to zero without clipping a blurred shadow.
+    paint.shader = SweepGradient(
+      colors: [light, accent, secondary, light, secondary, accent, light],
+      transform: GradientRotation(angle),
+    ).createShader(rect);
+    for (var i = 0; i < 14; i++) {
+      final falloff = 1 - i / 14;
+      paint
+        ..strokeWidth = 1.6
+        ..color = Colors.white.withValues(
+          alpha: strength * .38 * falloff * falloff,
+        );
+      canvas.drawRRect(outline.inflate(i.toDouble()), paint);
+    }
+    if (energy == 0) return;
+    final path = Path()..addRRect(outline.inflate(4));
+    final contour = path.computeMetrics().first;
+    paint
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2
+      ..color = Colors.white.withValues(alpha: strength * .94);
+    for (var i = 0; i < 2; i++) {
+      final start = contour.length * ((phase.value + i * .5) % 1);
+      final end = start + contour.length * (.09 + .025 * math.sin(angle * 3));
+      canvas.drawPath(contour.extractPath(start, end), paint);
+      if (end > contour.length) {
+        canvas.drawPath(contour.extractPath(0, end - contour.length), paint);
+      }
+    }
+    paint
+      ..shader = null
+      ..style = PaintingStyle.fill;
+    for (var i = 0; i < 24; i++) {
+      final pulse = (1 + math.sin(angle * (3 + i % 3) + i * 2.4)) * .5;
+      final tangent = contour.getTangentForOffset(
+        contour.length * ((i / 24 + phase.value) % 1),
+      )!;
+      final point =
+          tangent.position +
+          Offset(tangent.vector.dy, -tangent.vector.dx) * (3 + 6 * pulse);
+      paint.color = Color.lerp(
+        light,
+        Colors.white,
+        pulse,
+      )!.withValues(alpha: strength * pulse);
+      canvas.drawCircle(point, .5 + 1.3 * pulse, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CoverLights old) =>
+      phase != old.phase ||
+      accent != old.accent ||
+      secondary != old.secondary ||
+      energy != old.energy ||
+      amoled != old.amoled ||
+      radius != old.radius;
 }
 
 class _Visualizer extends StatefulWidget {
@@ -758,8 +933,26 @@ class _SeekSurface extends StatefulWidget {
 
 class _SeekState extends State<_SeekSurface> {
   late final envelope = loadEnvelope(widget.path);
+  bool dragging = false;
   @override
   Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => setState(() => dragging = true),
+      onPointerCancel: (_) => setState(() => dragging = false),
+      onPointerUp: (_) => setState(() => dragging = false),
+      child: TweenAnimationBuilder<double>(
+        duration: motionDuration(context, 120),
+        tween: Tween(end: dragging ? 8.0 : 4.0),
+        builder: (context, height, child) => SliderTheme(
+          data: SliderTheme.of(context).copyWith(trackHeight: height),
+          child: child!,
+        ),
+        child: _wave(context),
+      ),
+    );
+  }
+
+  Widget _wave(BuildContext context) {
     if (!widget.enabled) return widget.child;
     final theme = Theme.of(context).colorScheme;
     return FutureBuilder(

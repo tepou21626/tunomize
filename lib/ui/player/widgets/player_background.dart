@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'dart:typed_data';
 import 'package:tunomize/ui/core/album_accent.dart';
@@ -65,7 +66,7 @@ class _PlayerBackgroundState extends State<PlayerBackground> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final accent = _accent;
+    final accent = Option.adaptivePlayer.enabled ? _accent : null;
     final translucent = Option.translucent.enabled;
     final start = accent == null
         ? colors.primaryContainer
@@ -86,13 +87,13 @@ class _PlayerBackgroundState extends State<PlayerBackground> {
           curve: Curves.easeOutCubic,
           child: widget.child,
           builder: (context, t, child) => AnimatedContainer(
-            duration: motionDuration(context, 650),
+            duration: motionDuration(context, 600),
             curve: Curves.easeInOut,
             width: double.infinity,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               borderRadius: widget.collapsed
-                  ? BorderRadius.circular(Option.corners.value.toDouble())
+                  ? BorderRadius.circular(UiMetrics.playerRadius)
                   : null,
               gradient: LinearGradient(
                 colors: [
@@ -112,10 +113,7 @@ class _PlayerBackgroundState extends State<PlayerBackground> {
             ),
             child: ColoredBox(
               color: Colors.white.withValues(alpha: .09 * t),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 4 * t),
-                child: child,
-              ),
+              child: child,
             ),
           ),
         ),

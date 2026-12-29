@@ -52,7 +52,7 @@ class PlayerCover extends StatelessWidget {
           child: SizedBox.square(
             dimension: size,
             child: AnimatedSwitcher(
-              duration: motionDuration(context),
+              duration: motionDuration(context, 300),
               child: cover == null || cover!.isEmpty
                   ? placeholder
                   : Image.memory(

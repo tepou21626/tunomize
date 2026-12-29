@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:typed_data';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,6 +74,7 @@ void main() {
       for (final option in themeOptions) option.name: option.initial,
     };
     expect(decodeTheme(jsonEncode(theme)), theme);
+    expect(decodeTheme(jsonEncode({...theme, 'palette': 8}))['palette'], 2);
     final legacy = Map.of(theme);
     for (final option in extraThemeOptions) {
       legacy.remove(option.name);

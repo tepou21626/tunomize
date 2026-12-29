@@ -5,6 +5,9 @@ import 'package:tunomize/ui/core/track_sort.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/core/song_row_content.dart';
 import 'dart:async';
+import 'package:tunomize/ui/settings/settings_view_model.dart';
+import 'package:tunomize/ui/settings/widgets/settings_screen.dart';
+import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/core/indexed_scroll.dart';
 import 'package:tunomize/ui/core/track_artwork_widget.dart';
 
@@ -46,6 +49,19 @@ class _TrackListViewState extends State<TrackListView> {
   Timer? _settle;
   String _query = '';
   bool _searching = false;
+  bool _collapsed = false;
+  String _scope = 'All';
+  double _reverseDistance = 0;
+  bool _matches(Track track) {
+    bool matches(String? text) => text?.toLowerCase().contains(_query) ?? false;
+    return (_scope == 'All' || _scope == 'Title') && matches(track.title) ||
+        (_scope == 'All' || _scope == 'Artist') && matches(track.artist) ||
+        (_scope == 'All' || _scope == 'Album') && matches(track.album) ||
+        (_scope == 'All' || _scope == 'Genre') &&
+            (track.genres?.any(matches) ?? false) ||
+        (_scope == 'All' || _scope == 'Tags') && track.tags.any(matches);
+  }
+
   PlaylistSort _sort = PlaylistSort.title;
   List<Track>? _input, _ordered;
   List<Track> _songs(List<Track> input) {
@@ -59,6 +75,17 @@ class _TrackListViewState extends State<TrackListView> {
 
   bool _onScroll(ScrollUpdateNotification update) {
     if (update.depth != 0) return false;
+    if (widget.source == null && !_searching) {
+      final delta = update.scrollDelta ?? 0;
+      _reverseDistance = delta > 0 ? 0 : _reverseDistance - delta;
+      final hide =
+          update.metrics.pixels > 100 &&
+          _reverseDistance < 24 &&
+          update.metrics.maxScrollExtent > 180;
+      if (_collapsed != hide && (delta > 0 || !hide)) {
+        setState(() => _collapsed = hide);
+      }
+    }
     if (_settle == null &&
         (update.scrollDelta ?? 0).abs() <
             update.metrics.viewportDimension / 2) {
@@ -88,7 +115,7 @@ class _TrackListViewState extends State<TrackListView> {
         final all = widget.source ?? _songs(viewModel.tracks);
         if (all.isEmpty) {
           return Center(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(32),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -125,24 +152,26 @@ class _TrackListViewState extends State<TrackListView> {
                     textAlign: TextAlign.center,
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
+                  if (widget.source == null &&
+                      context.read<SettingsViewModel?>() != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SettingsScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.create_new_folder_outlined),
+                        label: const Text('Manage music directories'),
+                      ),
+                    ),
                 ],
               ),
             ),
           );
         }
-        final tracks = _query.isEmpty
-            ? all
-            : all
-                  .where(
-                    (t) => [
-                      t.title,
-                      t.artist,
-                      t.album ?? '',
-                      ...?t.genres,
-                      ...t.tags,
-                    ].any((text) => text.toLowerCase().contains(_query)),
-                  )
-                  .toList();
+        final tracks = _query.isEmpty ? all : all.where(_matches).toList();
         final extent = UiMetrics.songExtent(context);
         final list = NotificationListener<ScrollUpdateNotification>(
           onNotification: _onScroll,
@@ -204,49 +233,89 @@ class _TrackListViewState extends State<TrackListView> {
         };
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  if (_searching)
-                    Expanded(
-                      child: TextField(
-                        autofocus: true,
-                        decoration: const InputDecoration(
-                          hintText: 'Filter songs',
-                        ),
-                        onChanged: (v) =>
-                            setState(() => _query = v.trim().toLowerCase()),
-                      ),
-                    )
-                  else
-                    Expanded(
-                      child: Text(
-                        '${tracks.length} ${tracks.length == 1 ? 'song' : 'songs'}',
+            AnimatedSize(
+              duration: motionDuration(context, 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _collapsed && tracks.length > 10
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          if (_searching)
+                            Expanded(
+                              child: TextField(
+                                autofocus: true,
+                                decoration: const InputDecoration(
+                                  prefixIcon: Icon(Icons.search_rounded),
+                                  hintText: 'Filter songs',
+                                ),
+                                onChanged: (v) => setState(
+                                  () => _query = v.trim().toLowerCase(),
+                                ),
+                              ),
+                            )
+                          else
+                            Expanded(
+                              child: Text(
+                                '${tracks.length} ${tracks.length == 1 ? 'song' : 'songs'}',
+                              ),
+                            ),
+                          IconButton(
+                            tooltip: _searching
+                                ? 'Clear filter'
+                                : 'Filter songs',
+                            icon: Icon(
+                              _searching
+                                  ? Icons.close_rounded
+                                  : Icons.search_rounded,
+                            ),
+                            onPressed: () => setState(() {
+                              _query = '';
+                              _scope = 'All';
+                              _searching = !_searching;
+                            }),
+                          ),
+                          TrackSortButton(
+                            labels: labels,
+                            sort: _sort,
+                            tooltip: 'Sort songs',
+                            onSelected: (value) => setState(() {
+                              _sort = value;
+                              _ordered = null;
+                            }),
+                          ),
+                        ],
                       ),
                     ),
-                  IconButton(
-                    tooltip: _searching ? 'Clear filter' : 'Filter songs',
-                    icon: Icon(
-                      _searching ? Icons.close_rounded : Icons.search_rounded,
-                    ),
-                    onPressed: () => setState(() {
-                      _query = '';
-                      _searching = !_searching;
-                    }),
-                  ),
-                  TrackSortButton(
-                    labels: labels,
-                    sort: _sort,
-                    tooltip: 'Sort songs',
-                    onSelected: (value) => setState(() {
-                      _sort = value;
-                      _ordered = null;
-                    }),
-                  ),
-                ],
-              ),
             ),
+            if (_searching)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    for (final name in [
+                      'All',
+                      'Title',
+                      'Artist',
+                      'Album',
+                      'Genre',
+                      'Tags',
+                    ])
+                      ChoiceChip(
+                        label: Text(name),
+                        selected: _scope == name,
+                        onSelected: (_) => setState(() => _scope = name),
+                      ),
+                  ],
+                ),
+              ),
             Expanded(
               child: Stack(
                 fit: StackFit.expand,

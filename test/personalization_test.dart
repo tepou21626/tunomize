@@ -123,6 +123,7 @@ void main() {
       await repo.likeTracks(library);
       expect(library.every(repo.isLiked), isTrue);
       await repo.create('Manual');
+      final before = repo.playlists.firstWhere((p) => p.name == 'Manual');
       await repo.addTracks(
         repo.playlists.firstWhere((p) => p.name == 'Manual'),
         [...library, song],
@@ -130,6 +131,15 @@ void main() {
       expect(repo.playlists.firstWhere((p) => p.name == 'Manual').trackPaths, [
         'a',
         'b',
+      ]);
+      final after = repo.playlists.firstWhere((p) => p.name == 'Manual');
+      expect(await repo.undoAddition(before, after), isTrue);
+      final restored = repo.playlists.firstWhere((p) => p.name == 'Manual');
+      expect(restored.trackPaths, isEmpty);
+      await repo.addTrack(restored, song);
+      expect(await repo.undoAddition(before, after), isFalse);
+      expect(repo.playlists.firstWhere((p) => p.name == 'Manual').trackPaths, [
+        'a',
       ]);
       expect(repo.tracksFor(mix), [song]);
       expect(repo.playlists.firstWhere((p) => p.id == mix.id).trackPaths, [

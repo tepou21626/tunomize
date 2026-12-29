@@ -18,7 +18,8 @@ class CurrentTrackHighlight extends StatelessWidget {
   final Widget child;
 
   static bool isCurrent(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_CurrentSong>() != null;
+      context.dependOnInheritedWidgetOfExactType<_CurrentSong>()?.active ??
+      false;
 
   @override
   Widget build(BuildContext context) {
@@ -31,31 +32,43 @@ class CurrentTrackHighlight extends StatelessWidget {
       child: Material(type: MaterialType.transparency, child: child),
       builder: (_, song, content) {
         final active = song?.path == track.path;
-        if (!active) return content!;
         return ListenableBuilder(
-          listenable: Listenable.merge([player.status, options]),
-          child: _CurrentSong(child: content!),
+          listenable: active
+              ? Listenable.merge([player.status, options])
+              : const AlwaysStoppedAnimation(0),
+          child: _CurrentSong(active: active, child: content!),
           builder: (_, child) => Semantics(
-            container: true,
-            explicitChildNodes: true,
-            label: player.status.value == TrackStatus.PLAYING
+            container: active,
+            explicitChildNodes: active,
+            label: !active
+                ? null
+                : player.status.value == TrackStatus.PLAYING
                 ? 'Now playing'
                 : 'Current track, paused',
             child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
+              tween: Tween(begin: 0, end: active ? 1 : 0),
               duration: motionDuration(context, 220),
+              curve: Curves.easeOutCubic,
               child: child,
               builder: (_, t, content) => Stack(
                 children: [
                   DecoratedBox(
-                    position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: .09 * t),
+                      gradient: t == 0
+                          ? null
+                          : LinearGradient(
+                              begin: AlignmentDirectional.centerStart,
+                              end: AlignmentDirectional.centerEnd,
+                              colors: [
+                                accent.withValues(alpha: .13 * t),
+                                accent.withValues(alpha: .045 * t),
+                              ],
+                            ),
                       borderRadius: BorderRadius.circular(UiMetrics.rowRadius),
                     ),
                     child: content,
                   ),
-                  if (Option.indicator.enabled)
+                  if (t > 0 && Option.indicator.value == 1)
                     PositionedDirectional(
                       start: 0,
                       top: 10,
@@ -81,7 +94,8 @@ class CurrentTrackHighlight extends StatelessWidget {
 }
 
 class _CurrentSong extends InheritedWidget {
-  const _CurrentSong({required super.child});
+  const _CurrentSong({required this.active, required super.child});
+  final bool active;
   @override
-  bool updateShouldNotify(_CurrentSong oldWidget) => false;
+  bool updateShouldNotify(_CurrentSong oldWidget) => active != oldWidget.active;
 }

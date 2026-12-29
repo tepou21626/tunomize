@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'ui_metrics.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import '../collection/view_model/collection_view_model.dart';
@@ -174,7 +175,10 @@ class SelectableTrack extends StatelessWidget {
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onLongPress: toggle,
+          onLongPress: () {
+            HapticFeedback.selectionClick();
+            toggle();
+          },
           onTap: active ? toggle : null,
           child: Stack(
             alignment: Alignment.centerLeft,

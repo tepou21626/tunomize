@@ -1,5 +1,6 @@
 import 'package:tunomize/ui/core/ui_metrics.dart';
 import 'playback_motion.dart';
+import 'current_track_highlight.dart';
 import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'song_row_content.dart';
@@ -119,49 +120,47 @@ class _TrackListItemWidgetState extends State<TrackListItemWidget> {
                     child: SongRowContent(
                       showYear: widget.showYear,
                       track: track,
-                      leading: ListenableBuilder(
-                        listenable: Listenable.merge([
-                          playback?.currentTrack,
-                          playback?.status,
-                          options,
-                        ]),
-                        child: SongRowArtwork(
-                          track: track,
-                          colorIndex: widget.trackIndex,
-                        ),
-                        builder: (_, art) {
-                          if (Option.indicator.value != 2 ||
-                              playback == null ||
-                              playback.currentTrack.value?.path != track.path) {
-                            return art!;
+                      leading: Builder(
+                        builder: (context) {
+                          final art = SongRowArtwork(
+                            track: track,
+                            colorIndex: widget.trackIndex,
+                          );
+                          if (!CurrentTrackHighlight.isCurrent(context) ||
+                              playback == null) {
+                            return art;
                           }
-                          return Stack(
-                            children: [
-                              art!,
-                              Positioned(
-                                right: 2,
-                                bottom: 2,
-                                child: CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: colors.primary,
-                                  child: SizedBox.square(
-                                    dimension: 16,
-                                    child:
-                                        playback.status.value !=
-                                            TrackStatus.PLAYING
-                                        ? Icon(
-                                            Icons.pause_rounded,
-                                            size: 16,
-                                            color: colors.onPrimary,
-                                          )
-                                        : PlaybackWave(
-                                            playing: true,
-                                            color: colors.onPrimary,
-                                          ),
+                          return ListenableBuilder(
+                            listenable: Listenable.merge([
+                              options,
+                              playback.status,
+                            ]),
+                            child: art,
+                            builder: (_, art) {
+                              if (Option.indicator.value != 2) return art!;
+                              return Stack(
+                                children: [
+                                  art!,
+                                  Positioned(
+                                    right: 2,
+                                    bottom: 2,
+                                    child: CircleAvatar(
+                                      radius: 14,
+                                      backgroundColor: colors.primary,
+                                      child: SizedBox.square(
+                                        dimension: 16,
+                                        child: PlaybackWave(
+                                          playing:
+                                              playback.status.value ==
+                                              TrackStatus.PLAYING,
+                                          color: colors.onPrimary,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ],
+                                ],
+                              );
+                            },
                           );
                         },
                       ),

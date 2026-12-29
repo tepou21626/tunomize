@@ -19,6 +19,7 @@ class StudioTabs extends StatelessWidget {
     child: Column(
       children: [
         TabBar(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           tabs: [
             Tab(text: 'Appearance'),
             Tab(text: 'MP3 volume'),
@@ -33,6 +34,7 @@ class StudioTabs extends StatelessWidget {
 const extraThemeOptions = [
   Option.indicator,
   Option.translucent,
+  Option.adaptivePlayer,
   Option.playerLayout,
   Option.customAccent,
 ];
@@ -69,6 +71,9 @@ Map<String, dynamic> decodeTheme(String input) {
     }
   }
 
+  if (data['palette'] is int) {
+    data['palette'] = SettingsViewModel.resolvePalette(data['palette']);
+  }
   check('palette', SettingsViewModel.palettes.length - 1);
   for (final o in themeOptions) {
     if (extraThemeOptions.contains(o)) {
@@ -162,6 +167,7 @@ class _Appearance extends StatelessWidget {
       children: [
         Text('$label  ·  ${o.value}$unit', style: theme.textTheme.titleSmall),
         Slider(
+          mouseCursor: WidgetStateMouseCursor.clickable,
           value: o.value.toDouble(),
           max: o.max.toDouble(),
           divisions: o.max,
@@ -181,26 +187,42 @@ class _Appearance extends StatelessWidget {
             const SizedBox(height: 20),
             Text('Color palette', style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (i, p) in SettingsViewModel.palettes.entries.indexed)
-                  _PaletteCard(
-                    name: p.key,
-                    seed: p.value,
-                    selected:
-                        settings.palette == i &&
-                        !settings.artworkTheme &&
-                        !Option.customAccent.enabled,
-                    onTap: () {
-                      settings.setArtworkTheme(false);
-                      settings.setPalette(i);
-                    },
-                  ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = ((constraints.maxWidth + 8) / 96).floor().clamp(
+                  1,
+                  SettingsViewModel.palettes.length,
+                );
+                final width =
+                    (constraints.maxWidth - 8 * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (i, p)
+                        in SettingsViewModel.palettes.entries.indexed)
+                      SizedBox(
+                        width: width,
+                        child: _PaletteCard(
+                          name: p.key,
+                          seed: p.value,
+                          selected:
+                              settings.palette == i &&
+                              !settings.artworkTheme &&
+                              !Option.customAccent.enabled,
+                          onTap: () {
+                            settings.setArtworkTheme(false);
+                            settings.setPalette(i);
+                          },
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
+            const SizedBox(height: 12),
             ListTile(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               contentPadding: EdgeInsets.zero,
               leading: CircleAvatar(backgroundColor: settings.seed),
               title: const Text('Custom accent'),
@@ -257,18 +279,21 @@ class _Appearance extends StatelessWidget {
               },
             ),
             SwitchListTile(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               contentPadding: EdgeInsets.zero,
               title: const Text('Use album colors'),
               value: settings.artworkTheme,
               onChanged: settings.setArtworkTheme,
             ),
             SwitchListTile(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               contentPadding: EdgeInsets.zero,
               title: const Text('Dark mode'),
               value: settings.isDarkTheme,
               onChanged: settings.setDarkTheme,
             ),
             SwitchListTile(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               contentPadding: EdgeInsets.zero,
               title: const Text('Pure black surfaces'),
               subtitle: const Text('For OLED displays in dark mode'),
@@ -278,8 +303,11 @@ class _Appearance extends StatelessWidget {
                 Option.amoled.set(v ? 1 : 0);
               },
             ),
-            const Divider(height: 24),
+            const Divider(height: 32),
+            Text('Player', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
             SwitchListTile(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               contentPadding: EdgeInsets.zero,
               title: const Text('Preview next song in mini player'),
               value: Option.nextPreview.enabled,
@@ -287,16 +315,28 @@ class _Appearance extends StatelessWidget {
             ),
             if (Theme.of(context).platform == TargetPlatform.windows)
               SwitchListTile(
+                mouseCursor: WidgetStateMouseCursor.clickable,
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Show artwork in compact player'),
                 value: Option.compactArtwork.enabled,
                 onChanged: (v) => Option.compactArtwork.set(v ? 1 : 0),
               ),
             SwitchListTile(
+              mouseCursor: WidgetStateMouseCursor.clickable,
               contentPadding: EdgeInsets.zero,
               title: const Text('Translucent player panel'),
               value: Option.translucent.enabled,
               onChanged: (v) => Option.translucent.set(v ? 1 : 0),
+            ),
+            SwitchListTile(
+              mouseCursor: WidgetStateMouseCursor.clickable,
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Adaptive album colors'),
+              subtitle: const Text(
+                'Tint the player with the current cover independently of the app palette.',
+              ),
+              value: Option.adaptivePlayer.enabled,
+              onChanged: (v) => Option.adaptivePlayer.set(v ? 1 : 0),
             ),
             for (final (title, option, labels) in [
               (
@@ -309,15 +349,24 @@ class _Appearance extends StatelessWidget {
                 Option.playerLayout,
                 ['Automatic', 'Stacked', 'Side by side'],
               ),
+              (
+                'Layout density',
+                Option.density,
+                ['Compact', 'Comfortable', 'Spacious'],
+              ),
               ('Fourth navigation shortcut', Option.shortcut, shortcutNames),
             ]) ...[
               const SizedBox(height: 12),
               Text(title, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 8),
               Wrap(
+                runSpacing: 8,
                 spacing: 8,
                 children: [
                   for (final (index, label) in labels.indexed)
                     ChoiceChip(
+                      mouseCursor: WidgetStateMouseCursor.clickable,
+                      showCheckmark: false,
                       label: Text(label),
                       selected: option.value == index,
                       onSelected: (_) => option.set(index),
@@ -325,27 +374,10 @@ class _Appearance extends StatelessWidget {
                 ],
               ),
             ],
+            const Divider(height: 32),
             slider('Background opacity', Option.intensity, '%'),
             slider('Background blur', Option.blur, ''),
             slider('Artwork corners', Option.corners, ' px'),
-            Text('Layout density', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final (i, label) in [
-                  'Compact',
-                  'Comfortable',
-                  'Spacious',
-                ].indexed)
-                  ChoiceChip(
-                    mouseCursor: WidgetStateMouseCursor.clickable,
-                    label: Text(label),
-                    selected: Option.density.value == i,
-                    onSelected: (_) => Option.density.set(i),
-                  ),
-              ],
-            ),
             const SizedBox(height: 16),
             Center(
               child: Wrap(
@@ -395,7 +427,7 @@ class _PaletteCard extends StatelessWidget {
       selected: selected,
       button: true,
       child: SizedBox(
-        width: 104,
+        width: double.infinity,
         child: Card(
           margin: EdgeInsets.zero,
           color: palette.surfaceContainer,

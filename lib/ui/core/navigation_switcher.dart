@@ -42,7 +42,7 @@ class NavigationSwitcher extends StatelessWidget {
       ? child
       : ClipRect(
           child: AnimatedSwitcher(
-            duration: motionDuration(context, 320),
+            duration: motionDuration(context, 280),
             reverseDuration: motionDuration(context, 160),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeIn,

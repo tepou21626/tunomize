@@ -309,6 +309,18 @@ class PlaylistsRepository extends ChangeNotifier {
     ]);
   }
 
+  // Restore the exact previous order only if no later edits would be lost.
+  Future<bool> undoAddition(Playlist before, Playlist after) async {
+    if (before.id != after.id ||
+        !_playlists.contains(after) ||
+        _isSystemPlaylist(after) ||
+        after.rule != null) {
+      return false;
+    }
+    await _setPaths(after, before.trackPaths);
+    return true;
+  }
+
   Future<void> removeTrack(Playlist playlist, Track track) async {
     if (_isSystemPlaylist(playlist)) {
       throw StateError(

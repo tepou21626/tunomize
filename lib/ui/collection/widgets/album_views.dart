@@ -3,6 +3,7 @@ import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/core/overflow_label.dart';
 import 'package:tunomize/ui/core/track_selection.dart';
 import 'dart:math';
+import 'package:tunomize/ui/core/playback_motion.dart';
 import 'package:tunomize/ui/core/navigation_switcher.dart';
 import 'package:tunomize/ui/core/album_accent.dart';
 import 'package:tunomize/ui/core/album_edit_action_widget.dart';
@@ -149,7 +150,7 @@ class AlbumTabView extends StatelessWidget {
                           }
                           final columns =
                               (constraints.maxWidth /
-                                      [1, 126, 176, 240][layout])
+                                      [1, 136, 192, 264][layout])
                                   .floor()
                                   .clamp(layout == 3 ? 1 : 2, 9)
                                   .toInt();
@@ -272,7 +273,12 @@ class _AlbumCardState extends State<_AlbumCard> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          _AlbumArtwork(data: album),
+                          AnimatedScale(
+                            scale: hovered ? 1.055 : 1,
+                            duration: motionDuration(context, 220),
+                            curve: Curves.easeOutCubic,
+                            child: _AlbumArtwork(data: album),
+                          ),
                           if (hovered)
                             Center(
                               child: IconButton.filled(
@@ -342,10 +348,21 @@ class _AlbumArtwork extends StatelessWidget {
             ),
       builder: (_, snapshot) {
         final image = data.image ?? snapshot.data;
+        if (image == null &&
+            snapshot.connectionState == ConnectionState.waiting) {
+          return ColoredBox(color: colors.surfaceContainerHighest);
+        }
         if (image == null) return _placeholder(colors);
         return Image.memory(
           image,
-          cacheWidth: 480,
+          cacheWidth: 600,
+          frameBuilder: (context, child, frame, sync) => sync
+              ? child
+              : AnimatedOpacity(
+                  opacity: frame == null ? 0 : 1,
+                  duration: motionDuration(context, 180),
+                  child: child,
+                ),
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => _placeholder(colors),
         );
