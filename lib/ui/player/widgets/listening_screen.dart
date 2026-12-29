@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:tunomize/ui/core/album_accent.dart';
 import 'dart:isolate';
 import 'package:flutter/services.dart';
 import 'package:tunomize/data/services/tag_file.dart';
@@ -442,7 +443,11 @@ class _ListeningScreenState extends State<ListeningScreen> {
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                       child: LayoutBuilder(
                         builder: (_, box) {
-                          final wide = box.maxWidth > box.maxHeight * 1.25;
+                          final wide = switch (Option.playerLayout.value) {
+                            1 => false,
+                            2 => box.maxWidth >= 540,
+                            _ => box.maxWidth > box.maxHeight * 1.25,
+                          };
                           final image = PageView(
                             controller: pages,
                             onPageChanged: (i) => setState(() => page = i),
@@ -459,15 +464,52 @@ class _ListeningScreenState extends State<ListeningScreen> {
                                   },
                                   child: AspectRatio(
                                     aspectRatio: 1,
-                                    child:
-                                        song == null ||
-                                            motionDuration(context) ==
-                                                Duration.zero
-                                        ? art
-                                        : Hero(
-                                            tag: ('playing-cover', song.path),
-                                            child: art,
-                                          ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: FutureBuilder<Color?>(
+                                        future: cover == null || cover.isEmpty
+                                            ? null
+                                            : coverColor(cover),
+                                        builder: (_, sample) =>
+                                            AnimatedContainer(
+                                              duration: motionDuration(
+                                                context,
+                                                500,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      Option.corners.value
+                                                          .toDouble(),
+                                                    ),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color:
+                                                        (sample.data ??
+                                                                colors.primary)
+                                                            .withValues(
+                                                              alpha: .34,
+                                                            ),
+                                                    blurRadius: 36,
+                                                    offset: const Offset(0, 9),
+                                                  ),
+                                                ],
+                                              ),
+                                              child:
+                                                  song == null ||
+                                                      motionDuration(context) ==
+                                                          Duration.zero
+                                                  ? art
+                                                  : Hero(
+                                                      tag: (
+                                                        'playing-cover',
+                                                        song.path,
+                                                      ),
+                                                      child: art,
+                                                    ),
+                                            ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),

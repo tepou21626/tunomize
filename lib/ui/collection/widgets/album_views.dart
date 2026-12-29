@@ -99,43 +99,95 @@ class AlbumTabView extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Positioned.fill(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final items = viewModel.albums;
-                        if (layout == 0) {
-                          return IndexedScroll(
-                            key: const PageStorageKey('albumList'),
-                            count: items.length,
-                            extent: 84,
-                            label: (i) => titleInitial(items[i].name),
-                            builder: (controller) => SectionReveal(
-                              builder: (reveal) => ListView.builder(
-                                controller: controller,
-                                itemCount: items.length,
-                                itemExtent: 84,
-                                padding: const EdgeInsets.only(bottom: 96),
-                                itemBuilder: (_, i) {
-                                  final album = items[i];
-                                  return reveal(
-                                    i,
-                                    ListTile(
-                                      leading: SizedBox.square(
-                                        dimension: 56,
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            12,
+                    child: NavigationSwitcher(
+                      child: LayoutBuilder(
+                        key: ValueKey(layout),
+                        builder: (context, constraints) {
+                          final items = viewModel.albums;
+                          if (layout == 0) {
+                            return IndexedScroll(
+                              key: const PageStorageKey('albumList'),
+                              count: items.length,
+                              extent: 84,
+                              label: (i) => titleInitial(items[i].name),
+                              builder: (controller) => SectionReveal(
+                                builder: (reveal) => ListView.builder(
+                                  controller: controller,
+                                  itemCount: items.length,
+                                  itemExtent: 84,
+                                  padding: const EdgeInsets.only(bottom: 96),
+                                  itemBuilder: (_, i) {
+                                    final album = items[i];
+                                    return reveal(
+                                      i,
+                                      ListTile(
+                                        leading: SizedBox.square(
+                                          dimension: 56,
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                            child: _AlbumArtwork(data: album),
                                           ),
-                                          child: _AlbumArtwork(data: album),
                                         ),
+                                        title: Text(
+                                          album.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        subtitle: Text(
+                                          '${album.songs.length} ${album.songs.length == 1 ? "song" : "songs"}',
+                                        ),
+                                        onTap: () =>
+                                            viewModel.openAlbum(album.name),
                                       ),
-                                      title: Text(
-                                        album.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      subtitle: Text(
-                                        '${album.songs.length} ${album.songs.length == 1 ? "song" : "songs"}',
-                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            );
+                          }
+                          final columns =
+                              (constraints.maxWidth /
+                                      [1, 126, 176, 240][layout])
+                                  .floor()
+                                  .clamp(layout == 3 ? 1 : 2, 9)
+                                  .toInt();
+
+                          return IndexedScroll(
+                            key: PageStorageKey(layout),
+                            count: (items.length / columns).ceil(),
+                            extent:
+                                (constraints.maxWidth -
+                                        32 -
+                                        14 * (columns - 1)) /
+                                    columns /
+                                    0.76 +
+                                16,
+                            label: (i) => titleInitial(items[i * columns].name),
+                            builder: (controller) => SectionReveal(
+                              builder: (reveal) => GridView.builder(
+                                controller: controller,
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  16,
+                                  16,
+                                  96,
+                                ),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: columns,
+                                      crossAxisSpacing: 14,
+                                      mainAxisSpacing: 16,
+                                      childAspectRatio: 0.76,
+                                    ),
+                                itemCount: viewModel.albums.length,
+                                itemBuilder: (context, index) {
+                                  final album = viewModel.albums[index];
+                                  return reveal(
+                                    index,
+                                    _AlbumCard(
+                                      album: album,
                                       onTap: () =>
                                           viewModel.openAlbum(album.name),
                                     ),
@@ -144,54 +196,8 @@ class AlbumTabView extends StatelessWidget {
                               ),
                             ),
                           );
-                        }
-                        final columns =
-                            (constraints.maxWidth / [1, 126, 176, 240][layout])
-                                .floor()
-                                .clamp(layout == 3 ? 1 : 2, 9)
-                                .toInt();
-
-                        return IndexedScroll(
-                          key: PageStorageKey(layout),
-                          count: (items.length / columns).ceil(),
-                          extent:
-                              (constraints.maxWidth - 32 - 14 * (columns - 1)) /
-                                  columns /
-                                  0.76 +
-                              16,
-                          label: (i) => titleInitial(items[i * columns].name),
-                          builder: (controller) => SectionReveal(
-                            builder: (reveal) => GridView.builder(
-                              controller: controller,
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                16,
-                                16,
-                                96,
-                              ),
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: columns,
-                                    crossAxisSpacing: 14,
-                                    mainAxisSpacing: 16,
-                                    childAspectRatio: 0.76,
-                                  ),
-                              itemCount: viewModel.albums.length,
-                              itemBuilder: (context, index) {
-                                final album = viewModel.albums[index];
-                                return reveal(
-                                  index,
-                                  _AlbumCard(
-                                    album: album,
-                                    onTap: () =>
-                                        viewModel.openAlbum(album.name),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        );
-                      },
+                        },
+                      ),
                     ),
                   ),
                   FloatingLibraryActions(
@@ -263,7 +269,25 @@ class _AlbumCardState extends State<_AlbumCard> {
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(15),
-                      child: _AlbumArtwork(data: album),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _AlbumArtwork(data: album),
+                          if (hovered)
+                            Center(
+                              child: IconButton.filled(
+                                tooltip: 'Play album',
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                onPressed: () => context
+                                    .read<CollectionViewModel>()
+                                    .playCollection(
+                                      album.songs,
+                                      shuffled: false,
+                                    ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),

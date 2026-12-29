@@ -85,7 +85,7 @@ void main() {
     expect(tester.getTopLeft(content), origin + const Offset(0, -4));
     await show(false);
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(panel), origin);
+    expect(tester.getTopLeft(panel), origin + const Offset(-10, 8));
   });
 
   testWidgets(

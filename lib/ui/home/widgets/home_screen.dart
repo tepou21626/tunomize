@@ -405,6 +405,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    context.select<SettingsViewModel?, int>((_) => Option.shortcut.value);
     if (_compact) {
       return ListeningScreen(
         onRestore: _restore,
@@ -640,7 +641,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               if (sidebar && width >= 1200 && _selectedIndex != 4)
                 TweenAnimationBuilder<double>(
                   tween: Tween(end: dock ? 1.0 : 0.0),
-                  duration: const Duration(milliseconds: 240),
+                  duration: motionDuration(context, 240),
                   curve: Curves.easeInOutCubic,
                   builder: (context, progress, child) {
                     if (progress == 0) return const SizedBox.shrink();

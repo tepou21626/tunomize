@@ -2,6 +2,7 @@ import 'package:provider/provider.dart';
 import 'package:tunomize/domain/models/track.dart';
 import 'package:tunomize/ui/playlists/playlist_view_model.dart';
 import 'playback_motion.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/data/services/studio_preview.dart';
 import 'package:tunomize/ui/core/brand_surface.dart';
 import 'package:tunomize/ui/core/section_reveal.dart';
@@ -128,17 +129,27 @@ class _DrawerItem extends StatelessWidget {
   }
 }
 
-const _primary = [
+const _base = [
   (id: 0, label: 'Home', icon: Icons.home_rounded),
   (id: 1, label: 'Collection', icon: Icons.library_music_rounded),
   (id: 3, label: 'Playlists', icon: Icons.queue_music_rounded),
   (id: 4, label: 'Queue', icon: Icons.format_list_numbered_rounded),
 ];
-const _secondary = [
+const _more = [
   (id: 7, label: 'Clips', icon: Icons.content_cut),
   (id: 5, label: 'Studio', icon: Icons.graphic_eq_rounded),
   (id: 6, label: 'Library tools', icon: Icons.folder_copy_outlined),
   (id: 2, label: 'Settings', icon: Icons.tune_rounded),
+];
+
+final shortcutNames = [_base.last.label, for (final item in _more) item.label];
+typedef _Destination = ({int id, String label, IconData icon});
+_Destination get _shortcut =>
+    Option.shortcut.value == 0 ? _base.last : _more[Option.shortcut.value - 1];
+List<_Destination> get _primary => [..._base.take(3), _shortcut];
+List<_Destination> get _secondary => [
+  for (final item in [_base.last, ..._more])
+    if (item != _shortcut) item,
 ];
 
 class MusicNavigation extends StatelessWidget {

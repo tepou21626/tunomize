@@ -11,7 +11,7 @@ enum Option {
   silence,
   replayGain,
   blur(16, 40),
-  intensity(0, 60),
+  intensity(20, 60),
   motion(2, 3),
   slideText,
   articles,
@@ -26,7 +26,12 @@ enum Option {
   density(1, 2),
   nextPreview,
   compactArtwork(1),
-  albumLayout(2, 3);
+  albumLayout(2, 3),
+  indicator(2, 2),
+  translucent(1),
+  playerLayout(0, 2),
+  shortcut(0, 4),
+  customAccent(0, 0x1000000);
 
   const Option([this.initial = 0, this.max = 1]);
   final int initial, max;

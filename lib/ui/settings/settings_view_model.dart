@@ -190,8 +190,11 @@ class SettingsViewModel extends ChangeNotifier {
   }
 
   int palette = 0;
-  Color get seed => palettes.values.elementAt(palette);
+  Color get seed => Option.customAccent.enabled
+      ? Color(0xff000000 + Option.customAccent.value - 1)
+      : palettes.values.elementAt(palette);
   void setPalette(int i) {
+    if (Option.customAccent.enabled) Option.customAccent.set(0);
     palette = i;
     notifyListeners();
     _storageService.savePreference('palette', i);

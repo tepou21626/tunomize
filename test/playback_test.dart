@@ -7,6 +7,7 @@ import 'package:tunomize/ui/player/widgets/clips_dialog.dart';
 import 'package:tunomize/ui/player/widgets/player_screen.dart';
 import 'package:material_ui/material_ui.dart'
     show
+        Colors,
         MaterialApp,
         Scaffold,
         Dismissible,
@@ -27,6 +28,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:tunomize/data/services/playback_handler.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tunomize/ui/home/widgets/home_screen.dart' show appTheme;
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
@@ -462,6 +464,35 @@ void main() {
     await repo.setQueue([b, track]);
     expect(repo.queueChanged.value, revision + 1);
     expect(repo.queue, [b, track]);
+  });
+
+  testWidgets('queue drag preserves subtitle style through overlay and drop', (
+    tester,
+  ) async {
+    final b = track.clone()..path = 'b';
+    final c = track.clone()..path = 'c';
+    await repo.setQueue([track, b, c]);
+    await tester.pumpWidget(
+      Provider<PlaybackRepository>.value(
+        value: repo,
+        child: MaterialApp(
+          theme: appTheme(Colors.orange, Brightness.dark),
+          home: const Scaffold(body: QueueScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final handles = find.byIcon(Icons.drag_handle);
+    final delta =
+        tester.getCenter(handles.at(1)) - tester.getCenter(handles.last);
+    await tester.timedDrag(
+      handles.last,
+      delta,
+      const Duration(milliseconds: 600),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(repo.queue.map((song) => song.path), [track.path, c.path, b.path]);
   });
 
   testWidgets('queue swipe and undo preserve the current song', (tester) async {

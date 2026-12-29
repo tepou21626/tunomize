@@ -52,6 +52,8 @@ class _Playback extends Fake implements PlaybackRepository {
   @override
   final currentTrack = ValueNotifier<Track?>(null);
   @override
+  final recentlyPlayed = <String>[];
+  @override
   final shuffle = ValueNotifier(false);
   @override
   final shuffleMode = ValueNotifier(ShuffleMode.random);
@@ -204,7 +206,13 @@ void main() {
       expect(find.byType(MusicBackground), findsOneWidget);
       await tester.tap(find.text('Never played'));
       await tester.pumpAndSettle();
-      expect(find.byType(TrackArtworkWidget), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ListTile),
+          matching: find.byType(TrackArtworkWidget),
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Orbit'));
       expect(library.queue, library.tracks);
     },
@@ -896,8 +904,8 @@ void main() {
           .first;
       final bounds = tester.getRect(background);
       final screen = tester.getRect(find.byType(Scaffold));
-      expect(bounds.bottomLeft, screen.bottomLeft);
-      expect(bounds.bottomRight, screen.bottomRight);
+      expect(bounds.bottomLeft, screen.bottomLeft + const Offset(10, -8));
+      expect(bounds.bottomRight, screen.bottomRight + const Offset(-10, -8));
       expect(bounds.height, height);
     }
 

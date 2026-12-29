@@ -9,6 +9,7 @@ import 'package:tunomize/data/services/options.dart';
 import 'package:tunomize/ui/player/player_view_model.dart';
 import 'package:tunomize/ui/settings/settings_view_model.dart';
 import 'studio_screen.dart';
+import 'package:tunomize/ui/core/main_drawer.dart';
 
 class StudioTabs extends StatelessWidget {
   const StudioTabs({super.key});
@@ -29,7 +30,14 @@ class StudioTabs extends StatelessWidget {
   );
 }
 
+const extraThemeOptions = [
+  Option.indicator,
+  Option.translucent,
+  Option.playerLayout,
+  Option.customAccent,
+];
 const themeOptions = [
+  ...extraThemeOptions,
   Option.amoled,
   Option.blur,
   Option.intensity,
@@ -63,6 +71,9 @@ Map<String, dynamic> decodeTheme(String input) {
 
   check('palette', SettingsViewModel.palettes.length - 1);
   for (final o in themeOptions) {
+    if (extraThemeOptions.contains(o)) {
+      data.putIfAbsent(o.name, () => o.initial);
+    }
     check(o.name, o.max);
   }
   return data;
@@ -178,13 +189,72 @@ class _Appearance extends StatelessWidget {
                   _PaletteCard(
                     name: p.key,
                     seed: p.value,
-                    selected: settings.palette == i && !settings.artworkTheme,
+                    selected:
+                        settings.palette == i &&
+                        !settings.artworkTheme &&
+                        !Option.customAccent.enabled,
                     onTap: () {
                       settings.setArtworkTheme(false);
                       settings.setPalette(i);
                     },
                   ),
               ],
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(backgroundColor: settings.seed),
+              title: const Text('Custom accent'),
+              subtitle: Text(
+                '#${settings.seed.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+              ),
+              onTap: () async {
+                String hex = settings.seed
+                    .toARGB32()
+                    .toRadixString(16)
+                    .substring(2);
+                final key = GlobalKey<FormState>();
+                final rgb = await showDialog<int>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Custom accent'),
+                    content: Form(
+                      key: key,
+                      child: TextFormField(
+                        initialValue: hex,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          prefixText: '#',
+                          labelText: 'Hex color',
+                        ),
+                        onChanged: (v) =>
+                            hex = v.trim().replaceFirst(RegExp(r'^#'), ''),
+                        validator: (_) =>
+                            RegExp(r'^[a-fA-F0-9]{6}$').hasMatch(hex)
+                            ? null
+                            : 'Enter six hex digits',
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () {
+                          if (key.currentState!.validate()) {
+                            Navigator.pop(ctx, int.parse(hex, radix: 16));
+                          }
+                        },
+                        child: const Text('Apply'),
+                      ),
+                    ],
+                  ),
+                );
+                if (rgb != null && context.mounted) {
+                  settings.setArtworkTheme(false);
+                  Option.customAccent.set(rgb + 1);
+                }
+              },
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -222,6 +292,39 @@ class _Appearance extends StatelessWidget {
                 value: Option.compactArtwork.enabled,
                 onChanged: (v) => Option.compactArtwork.set(v ? 1 : 0),
               ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Translucent player panel'),
+              value: Option.translucent.enabled,
+              onChanged: (v) => Option.translucent.set(v ? 1 : 0),
+            ),
+            for (final (title, option, labels) in [
+              (
+                'Current track indicator',
+                Option.indicator,
+                ['Tint', 'Accent bar', 'Equalizer'],
+              ),
+              (
+                'Immersive player layout',
+                Option.playerLayout,
+                ['Automatic', 'Stacked', 'Side by side'],
+              ),
+              ('Fourth navigation shortcut', Option.shortcut, shortcutNames),
+            ]) ...[
+              const SizedBox(height: 12),
+              Text(title, style: theme.textTheme.titleMedium),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final (index, label) in labels.indexed)
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: option.value == index,
+                      onSelected: (_) => option.set(index),
+                    ),
+                ],
+              ),
+            ],
             slider('Background opacity', Option.intensity, '%'),
             slider('Background blur', Option.blur, ''),
             slider('Artwork corners', Option.corners, ' px'),

@@ -19,6 +19,8 @@ class _Settings extends Fake with ChangeNotifier implements SettingsViewModel {
   @override
   int palette = 0;
   @override
+  Color get seed => SettingsViewModel.palettes.values.elementAt(palette);
+  @override
   bool artworkTheme = false;
   @override
   bool isDarkTheme = false;
@@ -72,7 +74,14 @@ void main() {
       for (final option in themeOptions) option.name: option.initial,
     };
     expect(decodeTheme(jsonEncode(theme)), theme);
+    final legacy = Map.of(theme);
+    for (final option in extraThemeOptions) {
+      legacy.remove(option.name);
+    }
+    expect(decodeTheme(jsonEncode(legacy)), theme);
     for (final invalid in [
+      {'indicator': 3},
+      {'customAccent': 0x1000001},
       {'palette': -1},
       {'corners': 49},
       {'density': '1'},

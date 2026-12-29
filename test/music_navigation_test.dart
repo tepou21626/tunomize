@@ -2,7 +2,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tunomize/ui/core/main_drawer.dart';
 
+import 'package:tunomize/data/services/options.dart';
+
+import 'package:provider/provider.dart';
+import 'package:tunomize/domain/models/track.dart';
+import 'package:tunomize/ui/player/player_view_model.dart';
+
+class _Player extends Fake with ChangeNotifier implements PlayerViewModel {
+  @override
+  final selectedTrackStatus = ValueNotifier(TrackStatus.PAUSED);
+}
+
 void main() {
+  testWidgets('pinning Studio keeps Queue available in the drawer', (
+    tester,
+  ) async {
+    options.values[Option.shortcut] = 2;
+    addTearDown(() => options.values.remove(Option.shortcut));
+    final taps = <int>[];
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PlayerViewModel>(
+        create: (_) => _Player(),
+        child: MaterialApp(
+          home: Scaffold(
+            drawer: MainDrawer(selectedIndex: 0, onItemClicked: taps.add),
+            bottomNavigationBar: MusicNavigation(
+              selectedIndex: 0,
+              onItemClicked: taps.add,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Studio'));
+    tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Queue'));
+    expect(taps, [5, 4]);
+  });
   testWidgets('phone bar maps destinations to the existing screen IDs', (
     tester,
   ) async {

@@ -4,6 +4,7 @@ import 'package:tunomize/ui/core/overflow_label.dart';
 import 'extra_settings.dart';
 import 'package:tunomize/ui/core/desktop_hover.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tunomize/data/services/options.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -478,7 +479,9 @@ class _AppearanceSettings extends StatelessWidget {
                 mouseCursor: windowsClickCursor,
                 avatar: CircleAvatar(backgroundColor: entry.$2.value),
                 label: Text(entry.$2.key),
-                selected: settings.palette == entry.$1,
+                selected:
+                    !Option.customAccent.enabled &&
+                    settings.palette == entry.$1,
                 onSelected: (_) => settings.setPalette(entry.$1),
               ),
           ],

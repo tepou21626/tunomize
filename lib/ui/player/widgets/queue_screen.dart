@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tunomize/data/repositories/playback_repository.dart';
 import 'queue_tools.dart';
+import 'package:tunomize/ui/core/playback_motion.dart';
 
 Future<void> _chooseShuffle(
   BuildContext context,
@@ -263,6 +264,30 @@ class _QueueState extends State<QueueScreen> {
                           extent: extent,
                           label: (i) => '${i + offset + 1} / ${tracks.length}',
                           builder: (controller) => ReorderableListView.builder(
+                            proxyDecorator: (child, index, animation) =>
+                                AnimatedBuilder(
+                                  animation: animation,
+                                  child: child,
+                                  builder: (context, child) {
+                                    final t =
+                                        motionDuration(context) == Duration.zero
+                                        ? 0.0
+                                        : Curves.easeOut.transform(
+                                            animation.value,
+                                          );
+                                    return Transform.scale(
+                                      scale: 1 + .012 * t,
+                                      child: Material(
+                                        elevation: 8 * t,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.surfaceContainerHigh,
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                                ),
                             scrollController: controller,
                             itemExtent: extent,
                             buildDefaultDragHandles: false,
@@ -272,6 +297,7 @@ class _QueueState extends State<QueueScreen> {
                             itemBuilder: (context, row) {
                               final index = row + offset;
                               final track = tracks[index];
+                              final theme = Theme.of(context);
                               return Dismissible(
                                 key: ValueKey((
                                   track.path,
@@ -290,6 +316,12 @@ class _QueueState extends State<QueueScreen> {
                                 ),
                                 onDismissed: (_) => remove(index),
                                 child: ListTile(
+                                  // The drag overlay sits outside LibraryPanel's ListTileTheme.
+                                  // Keep both sides of the subtitle animation fully resolved.
+                                  subtitleTextStyle: theme.textTheme.bodyMedium!
+                                      .merge(
+                                        theme.listTileTheme.subtitleTextStyle,
+                                      ),
                                   selected: index == current,
                                   selectedTileColor: Theme.of(context)
                                       .colorScheme
